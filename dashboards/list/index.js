@@ -54,6 +54,7 @@ window.DASHBOARD_FILES = [
   'oral-histories',
   'phonics',
   'practice',
+  'pretranslate',
   'psychology',
   'question-builder',
   'questions',

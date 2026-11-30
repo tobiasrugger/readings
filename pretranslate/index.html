@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pre-translate status · all pages</title>
+<script src="/readings/icon.js" data-teacher></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<!-- ==========================================================================================
+     readings/pretranslate/ — T-505 (Nov 29 2026). ONE page that shows every 🌐 Pre-translate item on
+     the site: how much is translated, when, which lines failed and a best guess why, with fixes
+     (retry, type a translation, "English is fine"), links to the student page / dashboard / storage,
+     and a daily count of translations saved, to test the 1,500 soft limit.
+     SHORT version: reads only what the shared box (readings/pretr.js) already records —
+       pretr_runs (one row per item: item_key, page, langs, lang_codes, total, done, failed[], status, note, updated_at)
+       song_tr     (the translation cache: slug, lang, src, equiv, meaning, note, created_at)
+       news_translations (news taps + news runs; counted in the daily total, same as pretr.js)
+     It refreshes itself every 60 s, so a Pre-translate pressed on any dashboard shows up here.
+     Items that were never run show up only if listed in EXPECTED below (T-506 = items register themselves).
+     ========================================================================================== -->
+<style>
+  :root { --ink:#1d2433; --line:#2b3448; --muted:#5b6478; --green:#167a3e; --gbg:#e3f6ea; --red:#b3261e; --rbg:#fde8e6;
+          --amber:#8a5a00; --abg:#fff3d6; --grey:#6b7280; --xbg:#eef0f4; --blue:#1d4ed8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Nunito, system-ui, sans-serif; color:var(--ink); background:#f6f7fb; font-size:16px; }
+  a { color:var(--blue); }
+  .wrap { max-width:1150px; margin:0 auto; padding:14px 16px 60px; }
+  .top { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  .back { background:#fff; border:2px solid var(--line); border-radius:10px; padding:6px 12px; font-weight:800; text-decoration:none; color:var(--ink); box-shadow:2px 2px 0 rgba(0,0,0,.15); }
+  h1 { font-size:24px; margin:0; }
+  .box { background:#fff; border:2px solid var(--line); border-radius:12px; box-shadow:3px 3px 0 rgba(0,0,0,.12); padding:14px 16px; margin:14px 0; }
+  .lbl { font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 6px; }
+  .btn { font:inherit; font-weight:800; border:2px solid var(--line); background:#fff; border-radius:9px; padding:5px 11px; cursor:pointer; }
+  .btn:hover { background:#eef2ff; }
+  .btn.go { background:var(--green); color:#fff; border-color:#0f5a2d; }
+  .btn.sm { font-size:13px; padding:3px 8px; }
+  .btn[disabled] { opacity:.5; cursor:default; }
+  input[type=text], input[type=password], select { font:inherit; border:2px solid var(--line); border-radius:8px; padding:5px 8px; }
+  /* gate */
+  #gate { max-width:380px; margin:80px auto; text-align:center; }
+  #gateErr { color:var(--red); font-weight:700; min-height:1.4em; }
+  /* summary */
+  .sum { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .chip { border:2px solid var(--line); border-radius:999px; padding:4px 12px; font-weight:800; background:#fff; cursor:pointer; }
+  .chip.on { background:var(--ink); color:#fff; }
+  .sum .n { font-size:13px; opacity:.85; }
+  #q { flex:1; min-width:180px; }
+  /* counts */
+  .bars { display:flex; align-items:flex-end; gap:3px; height:150px; border-bottom:2px solid var(--line); padding-top:18px; position:relative; }
+  .bar { flex:1; background:#7aa2f7; position:relative; min-height:1px; border-radius:3px 3px 0 0; }
+  .bar.we { background:#b9c7e8; }
+  .bar.hit { background:var(--red); }
+  .bar .v { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); font-size:10px; font-weight:800; white-space:nowrap; }
+  .bar .x { position:absolute; top:100%; left:50%; transform:translateX(-50%); font-size:10px; color:var(--muted); white-space:nowrap; margin-top:2px; }
+  .softline { position:absolute; left:0; right:0; border-top:2px dashed var(--red); font-size:11px; color:var(--red); font-weight:800; }
+  .softline span { position:absolute; right:0; top:-16px; background:#fff; padding:0 4px; }
+  .cnote { font-size:14px; color:var(--muted); margin-top:26px; }
+  .hits { margin:8px 0 0; padding-left:18px; }
+  /* rows */
+  .row { border:2px solid var(--line); border-radius:12px; background:#fff; margin:10px 0; box-shadow:2px 2px 0 rgba(0,0,0,.1); overflow:hidden; }
+  .rh { display:grid; grid-template-columns:52px 1fr auto; gap:12px; align-items:center; padding:10px 14px; }
+  .mark { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:900; color:#fff; }
+  .row.ok .mark { background:var(--green); } .row.bad .mark { background:var(--red); } .row.run .mark { background:#d08a00; } .row.none .mark { background:#a0a7b4; }
+  .row.ok { border-left:8px solid var(--green); } .row.bad { border-left:8px solid var(--red); } .row.run { border-left:8px solid #d08a00; } .row.none { border-left:8px solid #a0a7b4; }
+  .title { font-weight:800; font-size:17px; }
+  .meta { font-size:14px; color:var(--muted); }
+  .meta b { color:var(--ink); }
+  .pct { font-size:22px; font-weight:900; text-align:right; }
+  .row.ok .pct { color:var(--green); } .row.bad .pct { color:var(--red); }
+  .prog { height:8px; background:var(--xbg); border-radius:4px; overflow:hidden; margin-top:5px; max-width:420px; }
+  .prog i { display:block; height:100%; background:var(--green); }
+  .row.bad .prog i { background:var(--red); }
+  .links { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; font-size:14px; }
+  .links a, .links button { font-size:13px; }
+  .hint { margin:0 14px 10px; padding:8px 12px; border-radius:8px; background:var(--abg); border:2px solid #e0b64a; font-size:14px; }
+  .detail { border-top:2px solid var(--line); padding:12px 14px; background:#fbfbfd; display:none; }
+  .row.open .detail { display:block; }
+  table.fl { border-collapse:collapse; width:100%; font-size:14px; }
+  table.fl th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); border-bottom:2px solid var(--line); padding:4px 6px; }
+  table.fl td { border-bottom:1px solid #d5d9e2; padding:6px; vertical-align:top; }
+  td.src { font-weight:700; max-width:360px; }
+  td.why { color:#4a5163; max-width:280px; }
+  td.act { white-space:nowrap; }
+  .tag { display:inline-block; font-size:11px; font-weight:800; padding:1px 7px; border-radius:6px; background:var(--xbg); margin-right:4px; }
+  .tag.name { background:#e9e2ff; } .tag.num { background:#dff3ff; } .tag.limit { background:var(--rbg); } .tag.twice { background:var(--abg); }
+  .fixed { color:var(--green); font-weight:800; }
+  .store { font-size:13px; background:#fff; border:2px dashed #9aa3b5; border-radius:8px; padding:8px 10px; margin-top:10px; }
+  .store code { background:var(--xbg); padding:1px 5px; border-radius:4px; }
+  .bulk { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .msg { font-weight:700; color:var(--blue); min-height:1.3em; margin:4px 0; }
+  .typed { width:220px; }
+  .sect { font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:18px 0 0; }
+  .row.none .rh { padding:6px 14px; } .row.none .mark { width:32px; height:32px; font-size:18px; } .row.none .title { font-size:15px; }
+  @media (max-width:700px) { .rh { grid-template-columns:44px 1fr; } .pct { grid-column:2; text-align:left; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="gate" class="box">
+    <h1>🌐 Pre-translate status</h1>
+    <p>Teacher page. Password:</p>
+    <input id="pw" type="password" autocomplete="current-password" aria-label="Password">
+    <button class="btn go" id="pwGo">Open</button>
+    <div id="gateErr"></div>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="top">
+      <a class="back" id="gal04-back" href="/readings/dashboards/">← All dashboards</a>
+      <h1>🌐 Pre-translate status</h1>
+      <button class="btn sm" id="reload" title="Read the records again">↻ Refresh</button>
+      <span class="meta" id="stamp"></span>
+    </div>
+
+    <div class="box">
+      <p class="lbl">Translations saved per day (site-wide, Pacific time)</p>
+      <div id="today" style="font-weight:800;font-size:18px"></div>
+      <div id="bars" class="bars" aria-label="Translations saved per day, last 30 days"></div>
+      <div class="cnote" id="cnote"></div>
+      <div id="hitsBox"></div>
+      <div style="margin-top:8px"><button class="btn sm" id="hourBtn">Show today by hour</button></div>
+      <div id="hours" class="bars" style="display:none;height:110px;margin-top:6px"></div>
+    </div>
+
+    <div class="box">
+      <p class="lbl">Every Pre-translate item</p>
+      <div class="sum">
+        <span class="chip on" data-f="todo">Needs work <span class="n" id="nTodo"></span></span>
+        <span class="chip" data-f="all">All <span class="n" id="nAll"></span></span>
+        <span class="chip" data-f="ok">✓ Done <span class="n" id="nOk"></span></span>
+        <span class="chip" data-f="none">Not run yet <span class="n" id="nNone"></span></span>
+        <input type="text" id="q" placeholder="Search: landlady, ep05, news…" aria-label="Search">
+      </div>
+      <p class="meta" style="margin:8px 0 0">Next thing to translate is on top: red rows (lowest % first), then rows never run, then green rows that still have a few missing lines. A row turns green at 95%. Press “Show the … missing” to see and fix those lines.</p>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div id="rows"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var SUPA_URL = 'https://lhmwtfyceilgndpygivj.supabase.co';
+  var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+  var PROXY = 'https://script.google.com/macros/s/AKfycbwbFr3oopIITlxKDhI5wGhEZdomWc3tmB5ZSK6NpBVisPAz-CMA4uKiruXDkCEU3T0Q/exec';
+  var SB_PROJECT = 'https://supabase.com/dashboard/project/lhmwtfyceilgndpygivj';
+  var PW = 'galileo2026', SOFT_DEFAULT = 1500, OK_AT = 0.95;
+  var QUOTA = /too many times|quota|daily limit|limit exceeded|Service invoked/i;
+
+  /* Dashboards that carry the shared 🌐 box. page = the dashboard path pretr.js records as rec.page. */
+  var DASH = [
+    { page: '/readings/reel-v2/', name: 'Story Reel episodes', course: '101', student: '/readings/reel-v2/' },
+    { page: '/readings/landlady/dashboard.html', name: 'The Landlady (all three versions)', course: '103', student: '/readings/landlady/' },
+    { page: '/readings/telltale/dashboard.html', name: 'The Tell-Tale Heart', course: '103', student: '/readings/telltale/' },
+    { page: '/readings/monkeyspaw/dashboard.html', name: 'The Monkey’s Paw', course: '103', student: '/readings/monkeyspaw/' },
+    { page: '/readings/landlady/places/dashboard.html', name: 'Landlady · Where will Billy sleep?', course: '103', student: '/readings/landlady/places/' },
+    { page: '/readings/landlady/words/dashboard.html', name: 'Landlady · 12 words', course: '103', student: '/readings/landlady/words/' },
+    { page: '/readings/telltale/words/dashboard.html', name: 'Tell-Tale · 12 words', course: '103', student: '/readings/telltale/words/' },
+    { page: '/readings/monkeyspaw/words/dashboard.html', name: 'Monkey’s Paw · 12 words', course: '103', student: '/readings/monkeyspaw/words/' },
+    { page: '/readings/thank-you-maam/dashboard.html', name: 'Thank You, Ma’am', course: '103', student: '/readings/thank-you-maam/' },
+    { page: '/readings/news/', name: 'This Week’s Reading (news)', course: '103', student: '/readings/news/' },
+    { page: '/readings/gratitude/dashboard.html', name: 'Gratitude', course: '103', student: '/readings/gratitude/' },
+    { page: '/readings/greater-good/dashboard.html', name: 'Greater Good', course: '103', student: '/readings/greater-good/' },
+    { page: '/readings/thanks/dashboard.html', name: 'Thanks', course: '103', student: '/readings/thanks/' },
+    { page: '/readings/thanksgiving/dashboard.html', name: 'Thanksgiving (ELD 101)', course: '101', student: '/readings/thanksgiving/' },
+    { page: '/readings/thanksgiving-103/dashboard.html', name: 'Thanksgiving (ELD 103)', course: '103', student: '/readings/thanksgiving-103/' },
+    { page: '/readings/taste/dashboard.html', name: 'Taste Test', course: 'both', student: '/readings/taste/' },
+    { page: '/readings/songs/enjoy-the-silence/dashboard.html', name: 'Song · Enjoy the Silence', course: '101', student: '/readings/songs/enjoy-the-silence/' }
+  ];
+  /* Items we know exist even before their first run (so they show as grey "not run yet"). */
+  var EP_TITLES = { ep01: 'The New Student', ep02: 'The Backpack', ep03: 'What Class Do We Have Now?', ep04: 'What’s for Lunch Today?', ep05: 'Where Is Room 318?' };
+  var STORY = { landlady: 'The Landlady', 'landlady-easy': 'The Landlady · Easier', 'landlady-hard': 'The Landlady · Harder', telltale: 'The Tell-Tale Heart', monkeyspaw: 'The Monkey’s Paw' };
+  var EXPECTED = [];
+  Object.keys(EP_TITLES).forEach(function (e) { EXPECTED.push({ key: 'reel-v2/' + e, page: '/readings/reel-v2/' }); });
+  Object.keys(STORY).forEach(function (f) { EXPECTED.push({ key: 'story/' + f, page: /^landlady/.test(f) ? '/readings/landlady/dashboard.html' : '/readings/' + f + '/dashboard.html' }); });
+
+  var $ = function (id) { return document.getElementById(id); };
+  function H(pref) { var h = { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' }; if (pref) h.Prefer = pref; return h; }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function getJSON(url) { return fetch(url, { headers: H() }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  function when(t) { if (!t) return ''; try { return new Date(t).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return t; } }
+  function sqlq(s) { return "'" + String(s).replace(/'/g, "''") + "'"; }
+
+  /* ---------- Pacific day boundaries ---------- */
+  function pacOffsetMin(d) {   /* minutes east of UTC, e.g. -480 in winter */
+    try { var p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'shortOffset' }).formatToParts(d);
+      var z = (p.filter(function (x) { return x.type === 'timeZoneName'; })[0] || {}).value || 'GMT-8';
+      var m = z.match(/GMT([+-]\d+)(?::(\d+))?/); return m ? (+m[1]) * 60 + (m[1][0] === '-' ? -1 : 1) * (+(m[2] || 0)) : -480; } catch (e) { return -480; }
+  }
+  function pacYMD(d) { var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); return p; }
+  function pacMidnight(ymd) {     /* Date at 00:00 Pacific on ymd */
+    var guess = new Date(ymd + 'T00:00:00Z'); var off = pacOffsetMin(new Date(guess.getTime() + 12 * 3600000));
+    return new Date(guess.getTime() - off * 60000);
+  }
+  function addDays(ymd, n) { var d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+  function countBetween(tbl, a, b) {
+    var h = H('count=exact'); h['Range-Unit'] = 'items'; h.Range = '0-0';
+    var url = SUPA_URL + '/rest/v1/' + tbl + '?select=created_at&created_at=gte.' + encodeURIComponent(a.toISOString()) + (b ? '&created_at=lt.' + encodeURIComponent(b.toISOString()) : '');
+    return fetch(url, { headers: h }).then(function (r) { if (!r.ok) return null; var cr = r.headers.get('content-range') || ''; var n = +(cr.split('/')[1] || NaN); return isNaN(n) ? null : n; }, function () { return null; });
+  }
+  function siteCount(a, b) { return Promise.all([countBetween('song_tr', a, b), countBetween('news_translations', a, b)]).then(function (x) { return x[0] == null && x[1] == null ? null : (x[0] || 0) + (x[1] || 0); }); }
+  function pool(tasks, n) {    /* run promise factories n at a time */
+    var out = new Array(tasks.length), i = 0;
+    function worker() { if (i >= tasks.length) return Promise.resolve(); var k = i++; return tasks[k]().then(function (v) { out[k] = v; return worker(); }); }
+    var ws = []; for (var j = 0; j < Math.min(n, tasks.length); j++) ws.push(worker());
+    return Promise.all(ws).then(function () { return out; });
+  }
+
+  /* ---------- state ---------- */
+  var RUNS = [], SOFT = SOFT_DEFAULT, FILTER = 'todo', OPEN = {}, SLUGCACHE = {}, BUSY = false;
+
+  function dashFor(page) { for (var i = 0; i < DASH.length; i++) if (DASH[i].page === page) return DASH[i]; return null; }
+  function itemTitle(key, d) {
+    var m = /^reel-v2\/(ep\d+)$/.exec(key); if (m) return 'Story Reel · Episode ' + (+m[1].slice(2)) + (EP_TITLES[m[1]] ? ': ' + EP_TITLES[m[1]] : '');
+    m = /^story\/(.+)$/.exec(key); if (m) return (STORY[m[1]] || m[1]) + ' · story page';
+    var base = d ? d.name : key;
+    var tail = key.replace(/^.*\//, '');
+    if (!d) return key;
+    if (/wordrows$/.test(key) || key === tail && d.student.indexOf('/' + key + '/') >= 0) return base;
+    return base + ' · ' + key;
+  }
+  function studentLink(key, d, page) {
+    var m = /^reel-v2\/(ep\d+)$/.exec(key); if (m) return '/readings/reel-v2/' + m[1] + '/';
+    m = /^story\/(.+)$/.exec(key); if (m) return '/readings/' + m[1] + '/';
+    if (d) return d.student;
+    return String(page || '').replace(/[^/]*$/, '');
+  }
+  function dashLink(page) { if (!page) return ''; return page; }
+  /* Where the lines of an item are saved (best guess from how each dashboard calls GAL.pretr). */
+  function slugsFor(key, page) {
+    var m = /^reel-v2\/(ep\d+)$/.exec(key); if (m) return ['tap:reel-v2/' + m[1], 'dir'];
+    m = /^story\/(.+)$/.exec(key); if (m) return ['story:' + m[1]];
+    if (/wordrows$/.test(key)) return [key];
+    if (key === 'thank-you-maam') return ['tap:thank-you-maam', 'tyma'];
+    if (/^gg\./.test(key) || key === 'greater-good') return ['tap:greater-good', 'dir'];
+    if (/^gr\./.test(key) || key === 'gratitude') return ['gratitude', 'dir'];
+    return [key];
+  }
+  function guessSlug(key, src) {   /* which slug a failed line lives under */
+    var s = slugsFor(key);
+    if (/^reel-v2\//.test(key)) return (String(src).trim().split(/\s+/).length === 1) ? s[0] : 'dir';
+    if (key === 'thank-you-maam') return String(src).trim().split(/\s+/).length <= 3 ? s[0] : 'tyma';
+    return s[0];
+  }
+  function codeFor(rec, label) {
+    var L = rec.langs || [], C = rec.lang_codes || [];
+    var i = L.indexOf(label); if (i >= 0 && C[i]) return C[i];
+    if (/simple english/i.test(label)) return 'en-simple';
+    return label;
+  }
+
+  /* ---------- best guess why a line failed ---------- */
+  var NAMES = /^(linh|mateo|amira|jun|paolo|billy|weaver|mulholland|temple|bath|swindon|london|mr\.?|mrs\.?|ms\.?|toby|galileo|white|herbert|morris|jones|roger|luella|bates|washington|poe|dahl|hughes|jacobs|maam|ma’am|ma'am|room)\b/i;
+  function why(f, rec) {
+    var s = String(f.src || '').trim(), w = s.split(/\s+/), tags = [], text;
+    if (/^[\d\s.,:%$#\/-]+$/.test(s) || /^room\s*\d+$/i.test(s)) { tags.push(['num', 'number']); text = 'A number or room number. The translator often gives it back unchanged. "English is fine" fixes it.'; }
+    else if (w.length <= 3 && (NAMES.test(s) || (/^[A-Z][a-z’']+$/.test(s) && w.length === 1))) { tags.push(['name', 'name']); text = 'Looks like a name. Names stay the same in every language, so the translator returns nothing new. "English is fine" fixes it.'; }
+    else if (/simple english/i.test(f.lang)) { tags.push(['', 'simple']); text = 'No simpler version found. Often the line is already simple. "English is fine" keeps it as is.'; }
+    else if (w.length === 1 && s.length <= 3) { tags.push(['', 'tiny word']); text = 'A very short word (a, I, OK…). The translator often echoes it.'; }
+    else if (s.length > 350) { tags.push(['', 'long']); text = 'A long passage. The translator may have timed out. Retry usually works.'; }
+    else if (/[_]{2,}|…|\.{3}/.test(s)) { tags.push(['', 'blank']); text = 'Has a blank (___) or dots, which confuse the translator. Type a translation, or "English is fine".'; }
+    else { text = 'The translator answered with nothing or an error. Usually a one-off: Retry.'; }
+    if (rec.retried) { tags.push(['twice', 'failed twice']); text += ' It also failed on the last retry, so typing it or "English is fine" is faster.'; }
+    return { tags: tags, text: text };
+  }
+
+  /* ---------- row model ---------- */
+  function model() {
+    var byKey = {}, out = [];
+    RUNS.forEach(function (r) { byKey[r.item_key] = r; });
+    EXPECTED.forEach(function (e) { if (!byKey[e.key]) out.push({ key: e.key, page: e.page, rec: null }); });
+    RUNS.forEach(function (r) { out.push({ key: r.item_key, page: r.page, rec: r }); });
+    var seenDash = {}; out.forEach(function (x) { seenDash[x.page] = 1; });
+    DASH.forEach(function (d) { if (!seenDash[d.page]) out.push({ key: '', page: d.page, rec: null, dashOnly: true }); });
+    out.forEach(function (x) {
+      var d = dashFor(x.page), r = x.rec;
+      x.d = d; x.title = x.dashOnly ? (d ? d.name : x.page) : itemTitle(x.key, d);
+      x.course = d ? d.course : '';
+      if (!r) { x.state = 'none'; x.pct = -1; return; }
+      var total = +r.total || 0, done = +r.done || 0, failed = (r.failed || []).length;
+      x.total = total; x.done = done; x.failed = failed; x.untried = Math.max(0, total - done - failed);
+      x.pct = total ? done / total : 1;
+      var stale = r.status === 'running' && (Date.now() - new Date(r.updated_at).getTime() > 120000);
+      x.state = (r.status === 'running' && !stale) ? 'run' : (x.pct >= OK_AT ? 'ok' : 'bad');
+      x.stale = stale;
+      x.left = x.state === 'ok' && (failed + x.untried) > 0;   /* green, but a few lines still missing */
+    });
+    var rank = { bad: 0, run: 1, none: 2, ok: 3 };
+    out.sort(function (a, b) { return rank[a.state] - rank[b.state] || (a.state === 'ok' ? (b.left ? 1 : 0) - (a.left ? 1 : 0) : 0) || (a.state === 'bad' ? a.pct - b.pct : 0) || String(b.rec && b.rec.updated_at || '').localeCompare(String(a.rec && a.rec.updated_at || '')) || a.title.localeCompare(b.title); });
+    return out;
+  }
+
+  function hintFor(x) {
+    var r = x.rec; if (!r || x.state === 'ok' && !x.failed && !x.untried) return '';
+    var dl = '<a href="' + esc(dashLink(x.page)) + '" target="_blank">its dashboard</a>';
+    if (r.note === 'daily limit reached') return '⛔ The daily limit stopped this run on ' + esc(when(r.updated_at)) + ' with ' + x.untried + ' lines not tried yet. After midnight Pacific, open ' + dl + ' and press Pre-translate again. It only asks for what is missing.';
+    if (x.stale) return '⏸ This run stopped part-way (the tab was probably closed) at ' + esc(when(r.updated_at)) + '. Open ' + dl + ' and press Pre-translate again; it only asks for what is missing.';
+    if (r.status === 'stopped' && x.untried) return '⏸ Stopped by hand with ' + x.untried + ' lines not tried. Open ' + dl + ' and press Pre-translate to finish.';
+    if (x.failed && x.state === 'bad' && x.failed / Math.max(1, x.total) > 0.2) return '⚠ Many lines failed (' + x.failed + '). That usually means the translator was close to its daily limit. Wait until tomorrow and use "Retry all" here, or press Pre-translate on ' + dl + '.';
+    if (x.failed) return (x.state === 'ok' ? '✓ Counts as done (95%+), but ' : 'Only ') + x.failed + ' line' + (x.failed === 1 ? '' : 's') + ' missing. Open the row: names and numbers → "English is fine"; the rest → Retry.';
+    return '';
+  }
+
+  /* ---------- draw ---------- */
+  function draw() {
+    var all = model(), q = $('q').value.trim().toLowerCase();
+    var n = { all: 0, ok: 0, none: 0, todo: 0 };
+    all.forEach(function (x) { n.all++; if (x.state === 'ok') n.ok++; else if (x.state === 'none') n.none++; if (x.state !== 'ok' || x.left) n.todo++; });
+    $('nAll').textContent = n.all; $('nOk').textContent = n.ok; $('nNone').textContent = n.none; $('nTodo').textContent = n.todo;
+    var list = all.filter(function (x) {
+      if (FILTER === 'ok' && x.state !== 'ok') return false;
+      if (FILTER === 'none' && x.state !== 'none') return false;
+      if (FILTER === 'todo' && x.state === 'ok' && !x.left) return false;
+      if (q && (x.title + ' ' + x.key + ' ' + x.page).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    var h = '';
+    if (!list.length) h = '<div class="box">Nothing here. ' + (FILTER === 'todo' ? 'Every item has been run and every line is saved. 🎉' : '') + '</div>';
+    list.forEach(function (x) {
+      var id = x.dashOnly ? 'dash:' + x.page : x.key, r = x.rec;
+      var pctTxt = x.state === 'none' ? '' : Math.floor(x.pct * 100) + '%';
+      var mark = { ok: '✓', bad: '✗', run: '…', none: '–' }[x.state];
+      var meta;
+      if (!r) meta = x.dashOnly ? 'No Pre-translate run recorded on this dashboard yet.' : 'Not run yet.';
+      else meta = '<b>' + esc(when(r.updated_at)) + '</b> · ' + esc((r.langs || []).join(', ')) + ' · <b>' + x.done + ' of ' + x.total + '</b> lines' +
+        (x.failed ? ' · <b style="color:var(--red)">' + x.failed + ' failed</b>' : '') + (x.untried ? ' · ' + x.untried + ' not tried' : '') +
+        (x.state === 'run' ? ' · <b>running now</b>' : '');
+      var links = '<a href="' + esc(studentLink(x.key, x.d, x.page)) + '" target="_blank">Student page ↗</a>' +
+                  '<a href="' + esc(dashLink(x.page)) + '" target="_blank">Dashboard ↗</a>' +
+                  (x.course ? '<span class="tag">ELD ' + esc(x.course) + '</span>' : '') +
+                  (r ? '<button class="btn sm" data-open="' + esc(id) + '">' + (OPEN[id] ? 'Hide details' : (x.failed ? 'Show the ' + x.failed + ' missing' : 'Details & storage')) + '</button>' : '');
+      var hint = hintFor(x);
+      h += '<div class="row ' + x.state + (OPEN[id] ? ' open' : '') + '" data-id="' + esc(id) + '">' +
+           '<div class="rh"><div class="mark" aria-hidden="true">' + mark + '</div><div><div class="title">' + esc(x.title) + '</div><div class="meta">' + meta + '</div>' +
+           (r ? '<div class="prog"><i style="width:' + Math.round(Math.min(1, x.pct) * 100) + '%"></i></div>' : '') +
+           '<div class="links">' + links + '</div></div><div class="pct">' + pctTxt + '</div></div>' +
+           (hint ? '<div class="hint">' + hint + '</div>' : '') +
+           (r ? '<div class="detail" id="d-' + esc(id) + '">' + (OPEN[id] ? detailHTML(x) : '') + '</div>' : '') + '</div>';
+    });
+    $('rows').innerHTML = h;
+    $('stamp').textContent = 'Read ' + when(new Date()) + ' · refreshes every minute';
+  }
+
+  function detailHTML(x) {
+    var r = x.rec, F = r.failed || [], h = '';
+    if (F.length) {
+      var names = F.filter(function (f) { var t = why(f, r).tags; return t.some(function (z) { return z[0] === 'name' || z[0] === 'num'; }); }).length;
+      h += '<div class="bulk"><button class="btn sm go" data-bulk="retry">↻ Retry all ' + F.length + '</button>' +
+           (names ? '<button class="btn sm" data-bulk="names">"English is fine" for the ' + names + ' names / numbers</button>' : '') + '</div>';
+      h += '<table class="fl"><tr><th>Language</th><th>Line</th><th>Best guess why</th><th>Fix</th></tr>';
+      F.forEach(function (f, i) {
+        var g = why(f, r);
+        h += '<tr data-i="' + i + '"><td>' + esc(f.lang) + '</td><td class="src">' + esc(f.src) + '</td><td class="why">' +
+             g.tags.map(function (t) { return '<span class="tag ' + t[0] + '">' + esc(t[1]) + '</span>'; }).join('') + esc(g.text) + '</td>' +
+             '<td class="act"><button class="btn sm" data-fix="retry">↻ Retry</button> <button class="btn sm" data-fix="eng">English is fine</button><br>' +
+             '<input type="text" class="typed" placeholder="Type the ' + esc(f.lang) + '…" aria-label="Type a translation"> <button class="btn sm" data-fix="type">Save</button></td></tr>';
+      });
+      h += '</table>';
+    } else if (x.untried) {
+      h += '<p>No line failed, but ' + x.untried + ' were never tried (the run stopped). Press Pre-translate on the dashboard to finish them.</p>';
+    } else h += '<p class="fixed">Every line is saved.</p>';
+    var slugs = slugsFor(x.key, x.page);
+    var sql = 'select slug, lang, src, equiv, note, created_at from song_tr\nwhere slug in (' + slugs.map(sqlq).join(', ') + ')\n  and lang in (' + (r.lang_codes || []).map(sqlq).join(', ') + ')\norder by created_at desc;\n\nselect * from pretr_runs where item_key = ' + sqlq(x.key) + ';';
+    h += '<div class="store"><b>Where these translations live:</b> Supabase table <code>song_tr</code>, ' +
+         'slug' + (slugs.length > 1 ? 's' : '') + ' ' + slugs.map(function (s) { return '<code>' + esc(s) + '</code>'; }).join(' + ') +
+         ', one row per line per language (lang = ' + (r.lang_codes || []).map(function (c) { return '<code>' + esc(c) + '</code>'; }).join(' ') + '). ' +
+         'Simple English goes to <code>simple-wk</code> (words) and <code>simple-s</code> (sentences). The run record is <code>pretr_runs</code>, item_key <code>' + esc(x.key) + '</code>.<br>' +
+         '<a href="' + SB_PROJECT + '/editor" target="_blank">Open Supabase tables ↗</a> · <a href="' + SB_PROJECT + '/sql/new" target="_blank">Open the SQL editor ↗</a> · ' +
+         '<button class="btn sm" data-copy="' + esc(sql) + '">Copy SQL to see these rows</button></div>';
+    return h;
+  }
+
+  /* ---------- fixes: write song_tr, then update the run record so the dashboard says COMPLETE too ---------- */
+  function sKey(src) {   /* Simple English keys, same as pretr.js keyFor */
+    var key = String(src || '').trim(), ws = key.split(/\s+/).filter(Boolean);
+    if (ws.length <= 2) { var w = ws.join(' ').replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, ''); if (w) return { slug: 'simple-wk', src: w.toLowerCase() }; }
+    return { slug: 'simple-s', src: key };
+  }
+  function resolveSlug(x, f) {
+    var k = x.key + '|' + f.src;
+    if (SLUGCACHE[k]) return Promise.resolve(SLUGCACHE[k]);
+    /* the same line usually saved fine in another language: that row shows the real slug */
+    return getJSON(SUPA_URL + '/rest/v1/song_tr?select=slug&src=eq.' + encodeURIComponent(f.src) + '&limit=50').then(function (rows) {
+      var mine = slugsFor(x.key), got = {}; (rows || []).forEach(function (r) { got[r.slug] = 1; });
+      var hit = mine.filter(function (s) { return got[s]; })[0] || guessSlug(x.key, f.src);
+      SLUGCACHE[k] = hit; return hit;
+    }, function () { return guessSlug(x.key, f.src); });
+  }
+  function save(slug, lang, src, equiv, note) {
+    return fetch(SUPA_URL + '/rest/v1/song_tr?on_conflict=slug,lang,src', { method: 'POST', headers: H('resolution=merge-duplicates,return=minimal'),
+      body: JSON.stringify([{ slug: slug, lang: lang, src: src, equiv: equiv, meaning: '', note: note }]) }).then(function (r) { return r.ok; }, function () { return false; });
+  }
+  function putRun(rec) {
+    return fetch(SUPA_URL + '/rest/v1/pretr_runs?on_conflict=item_key', { method: 'POST', headers: H('resolution=merge-duplicates,return=minimal'), body: JSON.stringify([rec]) })
+      .then(function (r) { return r.ok; }, function () { return false; });
+  }
+  function ask(src, lang) {
+    return new Promise(function (res) {
+      var mode = String(src).trim().split(/\s+/).length <= 3 ? 'word' : 'sentence';
+      var x = new XMLHttpRequest(), done = false; function fin(v) { if (!done) { done = true; res(v); } }
+      x.open('GET', PROXY + '?action=translate&mode=' + mode + '&idiom=' + encodeURIComponent(src) + '&meaning=&lang=' + encodeURIComponent(lang), true); x.timeout = 20000;
+      x.onload = function () { var b = x.responseText || '', d = null; try { d = JSON.parse(b); } catch (e) {}
+        if (d && d.translation) { var v = typeof d.translation === 'string' ? d.translation : (d.translation.equiv || d.translation.meaning || ''); if (String(v).trim()) return fin({ v: String(v).trim() }); }
+        fin({ fail: true, quota: QUOTA.test(d ? String(d.error || d.message || '') : b.slice(0, 400)) }); };
+      x.onerror = x.ontimeout = function () { fin({ fail: true }); };
+      x.send();
+    });
+  }
+  /* one fix → returns 'ok' | 'fail' | 'quota' */
+  function fixOne(x, f, how, typed) {
+    var lang = codeFor(x.rec, f.lang), simple = lang === 'en-simple';
+    return resolveSlug(x, f).then(function (slug) {
+      if (simple) { var k = sKey(f.src);
+        if (how === 'retry') return 'fail';
+        return save(k.slug, 'en-simple', k.src, how === 'type' ? typed : (k.slug === 'simple-wk' ? f.src : f.src), how === 'type' ? 'fixed by Mr. Toby (pretranslate page)' : 'same as English').then(function (ok) { return ok ? 'ok' : 'fail'; });
+      }
+      if (how === 'type') return save(slug, lang, f.src, typed, 'fixed by Mr. Toby (pretranslate page)').then(function (ok) { return ok ? 'ok' : 'fail'; });
+      if (how === 'eng') return save(slug, lang, f.src, f.src, 'English is fine (name/number) — pretranslate page').then(function (ok) { return ok ? 'ok' : 'fail'; });
+      return ask(f.src, lang).then(function (a) {
+        if (a.quota) return 'quota';
+        if (!a.v) return 'fail';
+        return save(slug, lang, f.src, a.v, '').then(function (ok) { return ok ? 'ok' : 'fail'; });
+      });
+    });
+  }
+  function applyFixed(x, fixedIdx) {   /* drop fixed lines from the record and count them done */
+    if (!fixedIdx.length) return Promise.resolve(true);
+    var r = x.rec, keep = [];
+    (r.failed || []).forEach(function (f, i) { if (fixedIdx.indexOf(i) < 0) keep.push(f); });
+    r.failed = keep; r.done = Math.min(+r.total || 0, (+r.done || 0) + fixedIdx.length);
+    if (!keep.length && r.done >= r.total) { r.status = 'complete'; r.note = ''; }
+    r.updated_at = new Date().toISOString();
+    return putRun(r);
+  }
+  function rowX(id) { var all = model(); for (var i = 0; i < all.length; i++) if (all[i].key === id) return all[i]; return null; }
+
+  function runFixes(id, list, how, typed) {   /* list = [index…] */
+    if (BUSY) return; var x = rowX(id); if (!x || !x.rec) return;
+    BUSY = true; var fixed = [], k = 0, quota = false, F = (x.rec.failed || []).slice();
+    function step() {
+      if (k >= list.length || quota) return finish();
+      var i = list[k++]; $('msg').textContent = (how === 'retry' ? 'Retrying ' : 'Saving ') + k + ' of ' + list.length + '…';
+      return fixOne(x, F[i], how, typed).then(function (res) { if (res === 'ok') fixed.push(i); if (res === 'quota') quota = true; }).then(function () { setTimeout(step, 80); });
+    }
+    function finish() {
+      applyFixed(x, fixed).then(function (ok) {
+        BUSY = false;
+        $('msg').textContent = quota ? '⛔ The translator hit its daily limit. ' + fixed.length + ' fixed; try the rest after midnight Pacific.'
+          : fixed.length + ' of ' + list.length + ' fixed' + (fixed.length < list.length ? '. The rest still failed: try "English is fine" or type them.' : '.') + (ok ? '' : ' (The record could not be updated; press Refresh.)');
+        draw(); loadCounts();
+      });
+    }
+    step();
+  }
+
+  /* ---------- daily counts ---------- */
+  function loadCounts() {
+    var today = pacYMD(new Date()), days = [];
+    for (var i = 29; i >= 0; i--) days.push(addDays(today, -i));
+    var tasks = days.map(function (d, j) { return function () { return siteCount(pacMidnight(d), j === days.length - 1 ? null : pacMidnight(addDays(d, 1))); }; });
+    var hits = RUNS.filter(function (r) { return r.note === 'daily limit reached' && r.updated_at; });
+    var hitDays = {}; hits.forEach(function (r) { hitDays[pacYMD(new Date(r.updated_at))] = r; });
+    pool(tasks, 6).then(function (vals) {
+      var max = Math.max(SOFT, 1); vals.forEach(function (v) { if (v > max) max = v; });
+      var h = '<div class="softline" style="bottom:' + (SOFT / max * 100) + '%"><span>soft limit ' + SOFT + '</span></div>';
+      days.forEach(function (d, j) {
+        var v = vals[j], dt = new Date(d + 'T12:00:00Z'), we = dt.getUTCDay() === 0 || dt.getUTCDay() === 6;
+        h += '<div class="bar' + (hitDays[d] ? ' hit' : (we ? ' we' : '')) + '" style="height:' + (v ? Math.max(1, v / max * 100) : 0) + '%" title="' + d + ': ' + (v == null ? '?' : v) + ' saved' + (hitDays[d] ? ' — daily limit hit' : '') + '">' +
+             (v ? '<span class="v">' + v + '</span>' : '') + ((j % 3 === 2 || j === days.length - 1) ? '<span class="x">' + (+d.slice(5, 7)) + '/' + (+d.slice(8)) + '</span>' : '') + '</div>';
+      });
+      $('bars').innerHTML = h;
+      var t = vals[vals.length - 1];
+      $('today').textContent = 'Today so far: ' + (t == null ? '?' : t) + ' translations saved · soft limit ' + SOFT;
+      $('cnote').innerHTML = 'Counts are rows saved in <code>song_tr</code> + <code>news_translations</code> (Pre-translate runs, student taps and Simple English). Calls that failed are not saved, so the translator’s real count is a little higher. Red bars = a run hit the daily limit that day. Pale bars = weekends.';
+      if (!hits.length) { $('hitsBox').innerHTML = '<p class="meta">No run has hit the daily limit in the records yet. When one does, it shows here with the count at that moment: that is your real limit.</p>'; return; }
+      var rows = hits.slice().sort(function (a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); });
+      pool(rows.map(function (r) { return function () { var d = pacYMD(new Date(r.updated_at)); return siteCount(pacMidnight(d), new Date(r.updated_at)); }; }), 4).then(function (cs) {
+        $('hitsBox').innerHTML = '<p class="lbl" style="margin-top:10px">Times the daily limit was hit</p><ul class="hits">' + rows.map(function (r, i) {
+          return '<li><b>' + esc(when(r.updated_at)) + '</b>: about <b>' + (cs[i] == null ? '?' : cs[i]) + '</b> saved that day so far (' + esc(r.item_key) + ')</li>'; }).join('') +
+          '</ul><p class="meta">If these numbers keep landing near the same value, that value is the real daily limit. Set the soft limit a few hundred below it.</p>';
+      });
+    });
+  }
+  function loadHours() {
+    var today = pacYMD(new Date()), m0 = pacMidnight(today), now = Date.now(), hrs = [];
+    for (var i = 0; i < 24; i++) { var a = new Date(m0.getTime() + i * 3600000); if (a.getTime() > now) break; hrs.push(a); }
+    pool(hrs.map(function (a) { return function () { return siteCount(a, new Date(a.getTime() + 3600000)); }; }), 6).then(function (vals) {
+      var max = Math.max.apply(null, vals.map(function (v) { return v || 0; }).concat([1])), h = '';
+      hrs.forEach(function (a, i) { var v = vals[i]; h += '<div class="bar" style="height:' + (v ? Math.max(1, v / max * 100) : 0) + '%" title="' + i + ':00 — ' + (v || 0) + '">' + (v ? '<span class="v">' + v + '</span>' : '') + (i % 3 === 0 ? '<span class="x">' + ((i % 12) || 12) + (i < 12 ? 'a' : 'p') + '</span>' : '') + '</div>'; });
+      $('hours').innerHTML = h || '<p class="meta">No hours yet today.</p>';
+    });
+  }
+
+  /* ---------- load ---------- */
+  function load() {
+    return Promise.all([
+      getJSON(SUPA_URL + '/rest/v1/pretr_runs?select=*&order=updated_at.desc&limit=2000'),
+      getJSON(SUPA_URL + '/rest/v1/gal_settings?key=eq.pretr_soft&select=value').then(function (rows) { var v = rows && rows[0] && rows[0].value; var n = +(v && (v.limit || v.n || v)); return n > 0 ? n : SOFT_DEFAULT; }, function () { return SOFT_DEFAULT; })
+    ]).then(function (a) { RUNS = a[0] || []; SOFT = a[1]; $('msg').textContent = ''; draw(); }, function (e) { $('msg').textContent = '⚠ Could not read the records (' + e.message + '). Check the internet and press Refresh.'; });
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-f]'); if (t) { FILTER = t.getAttribute('data-f'); Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) { c.classList.toggle('on', c === t); }); draw(); return; }
+    t = e.target.closest('[data-open]'); if (t) { var id = t.getAttribute('data-open'); OPEN[id] = !OPEN[id]; draw(); return; }
+    t = e.target.closest('[data-copy]'); if (t) { var s = t.getAttribute('data-copy'); (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(function () { t.textContent = '✓ Copied'; }, function () { window.prompt('Copy this SQL:', s); }); return; }
+    t = e.target.closest('[data-bulk]'); if (t) {
+      var row = t.closest('.row'), rid = row.getAttribute('data-id'), x = rowX(rid); if (!x) return;
+      var F = x.rec.failed || [], idx = [];
+      if (t.getAttribute('data-bulk') === 'retry') { F.forEach(function (f, i) { idx.push(i); }); runFixes(rid, idx, 'retry'); }
+      else { F.forEach(function (f, i) { if (why(f, x.rec).tags.some(function (z) { return z[0] === 'name' || z[0] === 'num'; })) idx.push(i); }); runFixes(rid, idx, 'eng'); }
+      return;
+    }
+    t = e.target.closest('[data-fix]'); if (t) {
+      var tr = t.closest('tr'), rw = t.closest('.row'), i = +tr.getAttribute('data-i'), how = t.getAttribute('data-fix'), typed = '';
+      if (how === 'type') { typed = tr.querySelector('.typed').value.trim(); if (!typed) { tr.querySelector('.typed').focus(); return; } }
+      runFixes(rw.getAttribute('data-id'), [i], how, typed);
+    }
+  });
+  $('q').addEventListener('input', draw);
+  $('reload').addEventListener('click', function () { load().then(loadCounts); });
+  $('hourBtn').addEventListener('click', function () { var on = $('hours').style.display === 'none'; $('hours').style.display = on ? 'flex' : 'none'; this.textContent = on ? 'Hide hours' : 'Show today by hour'; if (on) loadHours(); });
+
+  function start() {
+    $('gate').style.display = 'none'; $('app').style.display = '';
+    load().then(loadCounts);
+    setInterval(function () { if (!BUSY && document.visibilityState === 'visible' && !document.querySelector('.typed:focus')) load(); }, 60000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !BUSY) load(); });
+  }
+  function unlock() { if ($('pw').value === PW) { try { sessionStorage.setItem('pretr_pw', '1'); } catch (e) {} start(); } else $('gateErr').textContent = 'Not the right password.'; }
+  $('pwGo').addEventListener('click', unlock);
+  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') unlock(); });
+  try { if (sessionStorage.getItem('pretr_pw') === '1') start(); } catch (e) {}
+  window.PRETR_PAGE = { model: model, why: why, slugsFor: slugsFor, guessSlug: guessSlug, pacMidnight: pacMidnight };   /* tests */
+})();
+</script>
+</body>
+</html>
