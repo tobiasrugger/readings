@@ -17,7 +17,7 @@ button,select,input,textarea{font:inherit}
 .top h1{margin:0;font-size:1.3rem;font-weight:900;flex:1}
 .top a{color:#fff;font-weight:800}
 .wrap{max-width:1400px;margin:0 auto;padding:14px 18px 40px;display:grid;grid-template-columns:minmax(320px,1fr) minmax(380px,520px);gap:16px;align-items:start}
-@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}   /* T-510: minmax(0,…) stops a 48px sideways scroll on phones */
 .box{background:#fff;border:2px solid var(--dark);border-radius:14px;box-shadow:0 3px 0 rgba(0,0,0,.18);padding:14px 16px;margin-bottom:14px}
 h2{margin:0 0 8px;font-size:1.1rem;font-weight:900;color:var(--pine)}
 .search{display:flex;gap:8px;flex-wrap:wrap}
@@ -61,6 +61,22 @@ textarea{width:100%;border:2px solid var(--dark);border-radius:10px;padding:8px 
 .gate{max-width:380px;margin:70px auto;text-align:center;display:block}
 .gate input{width:100%;border:2px solid var(--dark);border-radius:10px;padding:9px 10px;margin:10px 0}
 .err{color:var(--red);font-weight:800}
+/* T-510: Recently made */
+#recent{border-color:var(--pine)}
+.rmhead{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.rmhead h2{margin:0}
+.rm{display:flex;gap:10px;align-items:center;border-top:1.5px solid #d4d8d5;padding:8px 0}
+.rm:first-child{border-top:0}
+.rm .tt{flex:1;min-width:0}
+.rm .tt b{display:block;font-size:1rem}
+.rm .tt .m{font-size:.8rem;color:var(--muted)}
+.rmwrap{max-height:70vh;overflow:auto;border:2px solid var(--dark);border-radius:10px;margin-top:10px}
+.rmtab{width:100%;border-collapse:collapse;font-size:.9rem}
+.rmtab th{position:sticky;top:0;background:var(--pine);color:#fff;text-align:left;padding:7px 8px;font-weight:900;z-index:1}
+.rmtab td{border-top:1.5px solid #d4d8d5;padding:6px 8px;vertical-align:middle}
+.rmtab td.dt{white-space:nowrap;color:var(--muted);font-weight:700}
+.pushed{font-weight:800;color:var(--green)}
+.notyet{display:inline-block;font-weight:900;color:#6b4a00;background:var(--gold-bg);border:2px solid var(--gold);border-radius:8px;padding:1px 8px;white-space:nowrap}
 .muted{color:var(--muted);font-size:.86rem}
 </style>
 <script src="/readings/icon.js" data-teacher></script>
@@ -77,6 +93,14 @@ textarea{width:100%;border:2px solid var(--dark);border-radius:10px;padding:8px 
 
 <div class="wrap hide" id="main">
   <div>
+    <!-- T-510: newest catalog pages first, so a page built on a Friday or a weekend doesn't get forgotten -->
+    <div class="box" id="recent">
+      <div class="rmhead"><h2>&#127381; Recently made</h2>
+        <button class="btn sm ghost" id="rmAll" aria-expanded="false">Show all</button></div>
+      <div id="rmList"><p class="muted">Loading&hellip;</p></div>
+      <div id="rmTools"></div><!-- room for filter + sort later (not built yet) -->
+      <div class="rmwrap hide" id="rmTable"></div>
+    </div>
     <div class="box">
       <div class="search">
         <input id="q" placeholder="Search: landlady, verbs, story 03, songs&hellip;" autocomplete="off">
@@ -109,7 +133,7 @@ textarea{width:100%;border:2px solid var(--dark);border-radius:10px;padding:8px 
       <textarea id="note" placeholder="Optional note students will see, e.g. Finish Part 3 today."></textarea>
       <p class="sumline" id="sum">Choose an activity and at least one period.</p>
       <button class="btn" id="go" disabled>Push to students</button>
-      <p class="muted" style="margin:8px 0 0">It appears at the top of each student&rsquo;s <b>My Page</b> (/readings/student/) under &ldquo;From Mr. Toby.&rdquo;</p>
+      <p class="muted" style="margin:8px 0 0">It appears at the top of each student&rsquo;s <b>Assignments</b> page (/readings/student/) under &ldquo;Do this next.&rdquo;</p>
     </div>
     <div class="box">
       <h2>Live right now</h2>
@@ -119,6 +143,7 @@ textarea{width:100%;border:2px solid var(--dark);border-radius:10px;padding:8px 
 </div>
 
 <script src="catalog.js"></script>
+<script src="added.js"></script>
 <script>
 var SUPA_URL = "https://lhmwtfyceilgndpygivj.supabase.co";
 var SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU";
@@ -166,7 +191,7 @@ function init(){
   /* T-231: ?pick=/readings/<page>/ opens with that page already chosen (the Year calendar's "Push it" button, T-224) */
   if(qs.get("pick")){ var pk=CAT.filter(function(a){return a.p===qs.get("pick");})[0]; if(pk) choose(pk); }
   if(qs.get("period")){ var l = $("pers").querySelector('[data-p="' + qs.get("period") + '"]'); if(l) l.click(); }
-  drawList(); loadLive();
+  drawList(); loadLive(); loadPushed();
 }
 function match(a, q){
   if(!q) return true;
@@ -236,7 +261,7 @@ $("go").onclick = function(){
   var rows = ps.map(function(p){ return { area: AREA, period: p, href: PICK.p, title: PICK.t, note: note, expires_at: exp }; });
   sb("class_assignments", { method: "POST", prefer: "return=minimal", body: rows }).then(function(r){
     toast(r === null ? "Could not save \u2014 check the connection." : "Pushed!");
-    btn.disabled = false; $("note").value = ""; loadLive();
+    btn.disabled = false; $("note").value = ""; loadLive(); loadPushed();
   });
 };
 
@@ -261,6 +286,71 @@ function loadLive(){
     drawList();
   });
 }
+/* ---------- T-510: Recently made + Pushed ----------
+   Made = the entry's own "added" (new entries carry it from Nov 30), else assign/added.js (filled once from git).
+   "edited" (optional) moves an entry up and shows beside the date. Entries with no date sit at the bottom.
+   Pushed = every push ever made for that exact path (expired ones too), from class_assignments: periods + latest time.
+   Desk pushes to single students (period "extra") show as "N students". */
+var MADE = window.CATALOG_ADDED || {}, PUSHED = null, RM_ALL = false;
+var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function madeOf(a){ return a.added || MADE[a.p] || ""; }
+function newest(a){ var m = madeOf(a), e = a.edited || ""; return e > m ? e : m; }
+function shortDay(d){ var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ""); return m ? MON[+m[2] - 1] + " " + (+m[3]) : ""; }
+function madeText(a){ var m = madeOf(a); if(!m) return "\u2014";
+  return shortDay(m) + (a.edited && a.edited > m ? " \u00b7 edited " + shortDay(a.edited) : ""); }
+function normHref(h){ h = String(h || "").replace(/^https?:\/\/[^\/]+/i, ""); return h.replace(/\/index\.html?(?=$|[?#])/, "/"); }
+function sortedCat(){
+  return CAT.map(function(a, i){ return { a: a, i: i, n: newest(a) }; }).sort(function(x, y){
+    if(x.n !== y.n){ if(!x.n) return 1; if(!y.n) return -1; return x.n < y.n ? 1 : -1; }
+    return x.i - y.i; });
+}
+function pushedText(a){
+  if(PUSHED === null) return '<span class="muted">Loading&hellip;</span>';
+  if(PUSHED === false) return '<span class="err">Could not load</span>';
+  var rows = PUSHED[normHref(a.p)];
+  if(!rows || !rows.length) return '<span class="notyet">Not pushed yet</span>';
+  var per = {}, kids = {}, last = "";
+  rows.forEach(function(r){
+    var p = String(r.period);
+    if(p === "extra") kids[String(r.email || "").toLowerCase().split("@")[0] || r.id] = 1; else per[p] = 1;
+    if((r.created_at || "") > last) last = r.created_at;
+  });
+  var ps = Object.keys(per).sort(function(x, y){ return x === "all" ? -1 : y === "all" ? 1 : x - y; })
+    .map(function(p){ return p === "all" ? "All periods" : "P" + p; });
+  var nk = Object.keys(kids).length; if(nk) ps.push(nk + (nk === 1 ? " student" : " students"));
+  var d = last ? new Date(last) : null;
+  var when = d ? MON[d.getMonth()] + " " + d.getDate() + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  return '<span class="pushed">Pushed &ndash; ' + esc(ps.join(", ")) + (when ? " &middot; " + esc(when) : "") + '</span>';
+}
+function pushBtn(i){ return '<button class="btn sm" data-rmpush="' + i + '">Push</button>'; }
+function drawRecent(){
+  var all = sortedCat();
+  $("rmList").innerHTML = all.slice(0, 6).map(function(x){
+    return '<div class="rm"><div class="tt"><b>' + esc(x.a.t) + '</b><div class="m">Made ' + esc(madeText(x.a)) + ' &middot; ' + pushedText(x.a) + '</div></div>' + pushBtn(x.i) + '</div>';
+  }).join("") || '<p class="muted">No pages in the catalog.</p>';
+  if(RM_ALL) $("rmTable").innerHTML = '<table class="rmtab"><thead><tr><th>Title</th><th>Made</th><th>Pushed</th><th>Push</th></tr></thead><tbody>' +
+    all.map(function(x){ return '<tr><td><b>' + esc(x.a.t) + '</b><div class="muted">' + esc(x.a.p) + '</div></td><td class="dt">' + esc(madeText(x.a)) + '</td><td>' + pushedText(x.a) + '</td><td>' + pushBtn(x.i) + '</td></tr>'; }).join("") +
+    '</tbody></table>';
+}
+function loadPushed(){
+  drawRecent();
+  sb("class_assignments?area=eq." + AREA + "&select=id,href,period,email,created_at&order=created_at.desc&limit=10000").then(function(rows){
+    if(rows === null){ PUSHED = false; drawRecent(); return; }
+    PUSHED = {};
+    rows.forEach(function(r){ var k = normHref(r.href); (PUSHED[k] = PUSHED[k] || []).push(r); });
+    drawRecent();
+  });
+}
+$("rmAll").onclick = function(){
+  RM_ALL = !RM_ALL; this.textContent = RM_ALL ? "Hide the full list" : "Show all"; this.setAttribute("aria-expanded", RM_ALL ? "true" : "false");
+  $("rmTable").classList.toggle("hide", !RM_ALL); drawRecent();
+};
+$("recent").addEventListener("click", function(e){
+  var b = e.target.closest("[data-rmpush]"); if(!b) return;
+  choose(CAT[+b.getAttribute("data-rmpush")]);
+  var step2 = $("pers").closest(".box"); if(step2) step2.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
 $("live").addEventListener("click", function(e){
   var b = e.target.closest("[data-clear]"); if(!b) return;
   b.disabled = true;
