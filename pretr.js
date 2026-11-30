@@ -8,7 +8,7 @@
        items:  [ { key:'reel-v2/ep03', title:'Episode 3 · …',
                    lines: function(){ return Promise|Array of {src, slug, meaning?, mode?} } } ],
        langs:  [[value,label],…] | function → Promise of that   // value = what the student page sends as lang
-       ticked: ['es','zh',…] | RegExp                // default ticks (Spanish, Mandarin, Arabic, Vietnamese)
+       ticked: ['es','zh',…] | RegExp                // default ticks (Spanish, Mandarin, Simple English — T-518)
        page:   '/readings/x/dashboard.html'         // optional (T-506): the dashboard to record, when the box runs elsewhere
      });
 
@@ -20,7 +20,7 @@
    the translator just to show a status. Counts are LINES (one text in one language), not words.
 
    T-423 (Nov 15 2026) — SIMPLE ENGLISH in every box. Every Pre-translate box gets a "Simple English" tick
-   (value 'en-simple', never ticked by default), whatever language list the page passes. It saves where
+   (value 'en-simple'; ticked by default since T-518, Nov 30), whatever language list the page passes. It saves where
    simple/simple.js looks first, NOT under the page's slug:
      - a 1–2 word line = a tappable word -> an easy definition, song_tr slug 'simple-wk', src lowercased.
        Simple English Wiktionary first (GAL_SIMPLE.wiktDefine, free, no translator quota), else the proxy
@@ -52,7 +52,9 @@
     'en-simple': 'Simple English' };
   var SIMPLE = 'en-simple', SIMPLE_LABEL = 'Simple English', SIMPLE_LLM = 'Simple English';
   function english(v, label) { return NAMES[v] || NAMES[String(v).split('-')[0]] || label || v; }
-  var DEFAULT_TICK = /^(es|zh|zh-CN|cmn|ar|vi)$|^(Spanish|Mandarin|Chinese|Arabic|Vietnamese)\b/i;
+  /* T-518 (Toby, Nov 30): default ticks = Spanish, Mandarin and Simple English, for ELD 101 and 103. Arabic, Thai,
+     Vietnamese and Nepali are a handful of students each (some read Simple English better) — ticked by hand when needed. */
+  var DEFAULT_TICK = /^(es|zh|zh-CN|cmn|en-simple)$|^(Spanish|Mandarin|Chinese|Simple English)\b/i;
   var QUOTA = /too many times|quota|daily limit|limit exceeded|Service invoked/i;
   var SOFT_DEFAULT = 1500;
   var REMIND = 'The translator has a daily limit. On Nov 5 it ran out and every translation on the site stopped until the next day. Leave room for class taps.';

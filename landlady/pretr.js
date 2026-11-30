@@ -18,7 +18,7 @@
   var LANGS = [['Spanish','Spanish'],['Chinese (Simplified)','Mandarin'],['Arabic','Arabic'],['Vietnamese','Vietnamese'],['Thai','Thai'],
                ['Nepali','Nepali'],['Russian','Russian'],['Urdu','Urdu'],['Tagalog','Tagalog'],['French','French'],['Korean','Korean'],
                ['Hindi','Hindi'],['Somali','Somali']];
-  var TICKED = ['Spanish','Chinese (Simplified)','Arabic','Vietnamese'];
+  /* T-518 (Nov 30): no own tick list — readings/pretr.js ticks Spanish, Mandarin and Simple English by default */
   var HAND = ['es','zh','ar','vi','th','ne'];   /* GLOSS words hand-written in all of these → left out */
   var NAMES = { landlady:'The Landlady', 'landlady-easy':'The Landlady · Easier', 'landlady-hard':'The Landlady · Harder',
                 telltale:'The Tell-Tale Heart', monkeyspaw:'The Monkey\u2019s Paw' };
@@ -69,8 +69,7 @@
           var f = folder(u);
           return { key: 'story/' + f, title: NAMES[f] || f, lines: function(){ return texts(u); } };
         }),
-        langs: LANGS,
-        ticked: TICKED
+        langs: LANGS
       });
     });
   }
