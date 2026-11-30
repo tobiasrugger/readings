@@ -1161,6 +1161,12 @@ async function loadInner(email){
   /* T-175: Launch Plus lessons score FIRST-TRY answers, so a finished lesson can sit at 89% for ever.
      Finish This uses how many items are DONE for those lessons instead. Read-only. */
   try{ DATA.lp=(await sb('launch_plus?email='+both+'&select=slug,score,max_score,turned_in,payload'))||[]; }catch(e){ DATA.lp=[]; }
+  /* T-514: Story Checks save turned_in in reel_tests. A turned-in check is finished whatever its score (it is a test),
+     so the band, Finish This and the grade all read it — loaded BEFORE the first paint so nothing switches later. */
+  DATA.turned={}; try{ ((await sb('reel_tests?email='+both+'&select=test_key,turned_in,scores'))||[]).forEach(function(r){
+    if(!r.test_key)return; var sc=r.scores||{}, secs=Object.keys(sc).filter(function(k){ return sc[k]&&typeof sc[k]==='object'&&'total' in sc[k]; });
+    var allParts=secs.length>0&&secs.every(function(k){ return (sc[k].done||0)>=(sc[k].total||0); });   /* every part ✓, even before Turn in */
+    if(r.turned_in||allParts)DATA.turned['reel-test/'+r.test_key]=1; }); }catch(e){}
   DATA.status=(await sb('student_skill_status?lp=eq.'+encodeURIComponent(lp.toLowerCase())+'&select=skill,latest_pct,rounds,star_round'))||[];
 
   document.getElementById('signin').classList.add('hide');
@@ -1256,7 +1262,9 @@ function welcomeBack(){
   if(!done){ [].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow, #pushDone .pushrow')).forEach(function(r){
       var a=r.querySelector('a.btn'); if(a&&samePath(a.getAttribute('href'),last)&&r.querySelector('.pp.done'))done=true; }); }
   if(done){ [].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow')).forEach(function(r){
-      var a=r.querySelector('a.btn'); if(!a||!samePath(a.getAttribute('href'),last)||r.querySelector('.pp.done'))return;
+      var a=r.querySelector('a.btn'); if(!a||!samePath(a.getAttribute('href'),last))return;
+      if(r.getAttribute('data-slug'))STICKY[r.getAttribute('data-slug')]=1;   /* T-514 */
+      if(r.querySelector('.pp.done'))return;
       var pp=r.querySelector('.pp'); var h='<div class="pp done">&#10003; Done</div>';
       if(pp)pp.outerHTML=h; else r.firstElementChild.insertAdjacentHTML('beforeend',h);
       a.innerHTML='Open &rarr;'; var f=r.querySelector('.from'); if(f)f.innerHTML='&#10003; Done'; }); sinkDone(); }
@@ -1437,9 +1445,21 @@ var GRADE_MIN=3;                /* fewer pushes than this = too early, the card 
 var G4_BANDS=[[95,4.5],[76,4],[56,3],[36,2],[15,1],[0,0]];
 function g4(p){ if(p==null)return null; p=Math.round(+p); var B=(window.GAL04&&GAL04.BANDS)||G4_BANDS;
   for(var i=0;i<B.length;i++) if(p>=B[i][0]) return B[i][1]; return 0; }
+/* T-514: a pushed Story Check (/readings/reel-test/ep03/, ?mode=test) logs its attempts as reel-test/ep03-practice or
+   reel-test/ep03-test (GAL_SLUG_KEEP). The bare folder slug never matched, so the row said "Start" on every visit,
+   and only the "✓ Done!" toast after a Turn in made it Done until the next load (Qiqian, Nov 30). */
+function pushSlug(slug,href){ var m=/^reel-test\/(ep\d+)$/.exec(slug); return m?slug+'-'+(/[?&]mode=test\b/.test(String(href||''))?'test':'practice'):slug; }
+/* T-514: once anything says a row is finished, it stays finished for this visit (never back to "to do") */
+var STICKY={};
+/* Toby, Nov 30: a push can be the practice version while the student turned in the test (or the reverse) —
+   a Story Check matches by EPISODE, so finishing either version counts. */
+function slugAlts(slug){ var m=/^(reel-test\/ep\d+)-(practice|test)$/.exec(String(slug||'')); return m?[m[1]+'-practice',m[1]+'-test']:[slug]; }
+/* T-514: one key per activity — a Story Check is one episode, practice and test alike (one push = one row) */
+function pushKey(href){ var g=gSlug(href); return g.slug?g.slug.replace(/^(reel-test\/ep\d+)-(practice|test)$/,'$1')+'|'+g.prefix:String(href||''); }
+function isTurned(slug){ return slugAlts(slug).some(function(x){ return !!((DATA.turned&&DATA.turned[x])||STICKY[x]); }); }
 function gSlug(href){
   var h=String(href||'').replace(/^https?:\/\/[^\/]+/i,''), path=h.split('#')[0].split('?')[0];
-  var slug=path.replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');
+  var slug=pushSlug(path.replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,''),h);
   var prefix='', ONE={news:'a',fluency:'p',teachme:'set',group:'deck'};
   if(ONE.hasOwnProperty(slug)){
     var item=''; try{ item=new URLSearchParams(h.split('#')[0].split('?')[1]||'').get(ONE[slug])||''; }catch(e){}
@@ -1452,11 +1472,12 @@ function gBest(r){
   var lpc=lpDone(m.slug); if(lpc!=null) return {pct:lpc,done:lpc>0};
   var since=m.prefix&&r.created_at?new Date(r.created_at):null, best=null, done=false;
   (DATA.atts||[]).forEach(function(a){
-    var as=String(a.slug||''); if(!(as===m.slug||(m.prefix&&as.indexOf(m.prefix)===0)))return;
+    var as=String(a.slug||''); if(!(slugAlts(m.slug).indexOf(as)>-1||(m.prefix&&as.indexOf(m.prefix)===0)))return;
     if(since&&a.completed_at&&new Date(a.completed_at)<since)return;
     done=true;
     if(a.max_score>0&&a.score!=null){ var p=Math.round(100*a.score/a.max_score); if(best==null||p>best)best=p; }
   });
+  if(isTurned(m.slug)){ done=true; if(best==null)best=90; }   /* T-514: a turned-in Story Check is done */
   if(done&&best==null)best=90;   /* T-314: done but no number = a 4, as before (not a 4.5) */
   return {pct:best,done:done};
 }
@@ -1500,13 +1521,13 @@ async function loadGrade(email){
     rows.forEach(function(r){
       if(!r.href||isQuill(r.href))return;   /* T-317: Quill never counts */
       if(String(r.period)==='all'&&otherCourse(r.href,r.title,scP))return;
-      var k=gSlug(r.href); var key=k.slug+'|'+k.prefix; if(!k.slug||seen[key])return;
+      var k=gSlug(r.href); var key=pushKey(r.href); if(!k.slug||seen[key])return;
       if(isDataCheck(k.slug,{url:r.href,title:r.title}))return;
       seen[key]=1; var b=gBest(r); items.push({r:r,pct:b.pct,done:b.done,m:b.pct==null?0:g4(b.pct)});
     });
     /* T-435: work Mr. Toby gave this student alone counts exactly like a period push */
     (ex||[]).forEach(function(r){
-      if(!r.href||isQuill(r.href))return; var k=gSlug(r.href), key=k.slug+'|'+k.prefix; if(!k.slug||seen[key])return; seen[key]=1;
+      if(!r.href||isQuill(r.href))return; var k=gSlug(r.href), key=pushKey(r.href); if(!k.slug||seen[key])return; seen[key]=1;
       if(isDataCheck(k.slug,{url:r.href,title:r.title}))return;
       var b=gBest(r); items.push({r:r,pct:b.pct,done:b.done,m:b.pct==null?0:g4(b.pct)});
     });
@@ -1586,14 +1607,14 @@ async function loadPushed(email){
     rows=rows||[];
     /* T-269: a push to "all" periods skips the other course's pages; a push to this student's own period always stays */
     var scP=courseOfPeriod(p); rows=rows.filter(function(r){ return !(String(r.period)==='all'&&otherCourse(r.href,r.title,scP)); });
-    var seen={}; rows=rows.filter(function(r){if(seen[r.href])return false;seen[r.href]=1;return true;});
+    var seen={}; rows=rows.filter(function(r){var k=pushKey(r.href); if(seen[k])return false;seen[k]=1;return true;});   /* T-514: by activity, not raw href */
     /* T-435 (Toby, Nov 16): work Mr. Toby gives ONE student from the Teacher's Desk (period 'extra') is usually work
        they missed (a newcomer, a tech problem) — it is NOT extra. It looks and sorts exactly like a period push.
        The same page pushed to the period too shows once. */
     var lpx=email.split('@')[0], ex=[];
     try{ ex=await sb('class_assignments?area=eq.site&period=eq.extra&email=in.('+encodeURIComponent(lpx+'@s.sfusd.edu')+','+encodeURIComponent(lpx+'@sfusd.edu')+')'+
       '&or=(expires_at.is.null,expires_at.gt.'+encodeURIComponent(now)+')&order=created_at.desc&select=*')||[]; }catch(e){ ex=[]; }
-    ex=ex.filter(function(r){ if(!r.href||seen[r.href])return false; seen[r.href]=1; return true; });
+    ex=ex.filter(function(r){ if(!r.href)return false; var k=pushKey(r.href); if(seen[k])return false; seen[k]=1; return true; });
     rows=rows.concat(ex).sort(function(a,b){ return String(b.created_at||'').localeCompare(String(a.created_at||'')); });
     /* T-135: posts copied from Google Classroom come first, soonest due date first; undated pushes keep their order */
     rows=rows.map(function(r,i){r._i=i;return r;}).sort(function(a,b){
@@ -1613,7 +1634,7 @@ async function loadPushed(email){
     }));
     function attemptSince(r){
       var href=String(r.href||'').replace(/^https?:\/\/[^\/]+/i,''), path=href.split('?')[0].split('#')[0];
-      var slug=path.replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');
+      var slug=pushSlug(path.replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,''),href);   /* T-514 */
       if(!slug)return null;
       /* T-290: one-folder pages log one slug per item (news/<article>, fluency/<passage>…, see paramUrl).
          A push of one item (?a=sleep) matches only that slug; a push of the bare folder counts ANY item. */
@@ -1630,7 +1651,7 @@ async function loadPushed(email){
       if(daily){var t=new Date();t.setHours(0,0,0,0);if(t>since)since=t; prefix=slug+'/';}   /* T-347: today's row is logged as basics/DATE (T-275) */
       var best=null;
       (DATA.atts||[]).forEach(function(a){
-        var as=String(a.slug||''); if(!(as===slug||(prefix&&as.indexOf(prefix)===0)))return; var when=a.completed_at?new Date(a.completed_at):null;
+        var as=String(a.slug||''); if(!(slugAlts(slug).indexOf(as)>-1||(prefix&&as.indexOf(prefix)===0)))return; var when=a.completed_at?new Date(a.completed_at):null;
         if(!when||when<since)return;
         var pc=a.max_score>0?(a.score||0)/a.max_score:-1, bp=best?(best.max>0?best.score/best.max:-1):-2;
         if(!best||pc>bp||(pc===bp&&(a.score||0)>best.score))best={score:a.score||0,max:a.max_score||0,daily:daily,slug:as};   /* T-435: best = best PERCENT */
@@ -1649,7 +1670,11 @@ async function loadPushed(email){
       } else {
         /* T-131: any other pushed page (Daily Basics, practice pages…) counts as done when the student has a
            finished attempt for it since it was pushed. Daily Basics is a daily job: only today's attempt counts. */
-        var at=attemptSince(r);
+        var at=attemptSince(r), rs=gSlug(r.href).slug;
+        if(rs&&isTurned(rs)&&!(at&&at.daily)){
+          /* T-514: turned in (or already shown Done this visit) = Done, whatever the score */
+          STICKY[rs]=1; line='<div class="pp done">&#10003; Done'+(at&&at.max?' &middot; score '+at.score+' of '+at.max:'')+'</div>';
+        }
         /* T-347 (Toby, Nov 6): track.js logs a Daily Basics attempt seconds after the FIRST answer, so "any attempt
            today" folded the row while the student was still working. A daily row is done only when today's best
            attempt reaches its max (Daily Basics gives 20/20 when a level is finished, misses included). */
@@ -1658,6 +1683,7 @@ async function loadPushed(email){
           if(at.max>0&&at.score>=at.max) line='<div class="pp done dailyok">&#10003; Done today &middot; more levels optional</div>';
           else { started=true; line='<div class="pp dailyip">In progress today'+(at.max?' &middot; score '+at.score+' of '+at.max:'')+'</div>'; }
         }
+        else if(line){}
         else if(at){
           /* T-435: ✓ Done only at FINISH_AT (the same 90% Finish This uses), so the band and Finish This never disagree.
              Under that the row stays here with its percent, "Keep going" and a bar; Finish This then skips it (DATA.bandSlugs).
@@ -1665,13 +1691,13 @@ async function loadPushed(email){
           var pc=at.lp!=null?at.lp:(at.max>0?Math.round(100*at.score/at.max):null);
           if(pc!=null&&pc<FINISH_AT){ started=true; (DATA.bandSlugs=DATA.bandSlugs||{})[at.slug]=1;
             line='<div class="pp">'+pc+'% &middot; keep going<span class="pbar"><i style="width:'+pc+'%"></i></span></div>'; }
-          else line='<div class="pp done">&#10003; Done'+(at.max?' &middot; score '+at.score+' of '+at.max:'')+'</div>';
+          else { if(rs)STICKY[rs]=1; line='<div class="pp done">&#10003; Done'+(at.max?' &middot; score '+at.score+' of '+at.max:'')+'</div>'; }
         }
       }
       var quill=isQuill(r.href);  /* T-317 */
       if(quill) line='<div class="pp quillnote">Opens Quill in a new tab. Sign in to Quill the way you always do.</div>';
       var url=quill?r.href:r.href+(r.href.indexOf('?')>-1?'&':'?')+'email='+encodeURIComponent(TV_EMAIL||email)+(TV_EMAIL?'&view=teacher':'');  /* T-285 */
-      return '<div class="pushrow'+(r.cls?' classrow':'')+(r.extra?' extrarow':'')+'"><div><div class="from">'+(/pp done/.test(line)?'&#10003; Done':r.cls?'&#128101; Your class is doing this':'&#11088; Most important')+(quill?' <span class="quilltag">&#9999;&#65039; Quill</span>':'')+(r.source==='classroom'?' <span class="clstag">from Classroom'+(r.due_at?' &middot; due '+esc(new Date(r.due_at).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})):'')+'</span>':'')+'</div><div class="pt">'+esc(cleanTitle(quill?(r.title||'Quill practice'):r.source==='classroom'?catTitle(String(r.href).split('?')[0],r.title||r.href).replace(/\s+[\u2014\u00b7|].*$/,''):(r.title||r.href)))+'</div>'+
+      return '<div class="pushrow'+(r.cls?' classrow':'')+(r.extra?' extrarow':'')+'" data-slug="'+esc(gSlug(r.href).slug)+'"><div><div class="from">'+(/pp done/.test(line)?'&#10003; Done':r.cls?'&#128101; Your class is doing this':'&#11088; Most important')+(quill?' <span class="quilltag">&#9999;&#65039; Quill</span>':'')+(r.source==='classroom'?' <span class="clstag">from Classroom'+(r.due_at?' &middot; due '+esc(new Date(r.due_at).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})):'')+'</span>':'')+'</div><div class="pt">'+esc(cleanTitle(quill?(r.title||'Quill practice'):r.source==='classroom'?catTitle(String(r.href).split('?')[0],r.title||r.href).replace(/\s+[\u2014\u00b7|].*$/,''):(r.title||r.href)))+'</div>'+
         (r.note?'<div class="pn">'+esc(r.note)+'</div>':'')+line+'</div>'+
         (quill?'<a class="btn noprint" href="'+esc(url)+'" target="_blank" rel="noopener">Open Quill &#8599;</a></div>':'')+
         (quill?'':'<a class="btn noprint" href="'+esc(url)+'">'+(line.indexOf('Turned in')>-1||line.indexOf('pp done')>-1?'Open &rarr;':started?'Keep going &rarr;':'Start &rarr;')+'</a></div>');
@@ -2352,6 +2378,7 @@ function renderFinish(){
     /* T-347: today's Daily Basics sits in the band when Mr. Toby pushed it; never list it twice */
     if(DATA.dailyBand&&(slug===DAILY_SLUGS[0]||slug===DAILY_SLUGS[0]+'/'+todayISO()))return;
     if(DATA.bandSlugs&&DATA.bandSlugs[slug])return;   /* T-435: shown once, in the band */
+    if(isTurned(slug))return;   /* T-514: a turned-in Story Check is finished, not "finish this" */
     var lpc=lpDone(slug);
     if(lpc!=null){ if(lpc>=100)return; best=lpc; }
     /* T-175: turned in again and the score didn't move -> nothing left to earn here; stop asking */
