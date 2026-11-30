@@ -71,8 +71,8 @@ try{if(sessionStorage.getItem('llt_t')==='1'){$('gate').style.display='none';loa
 $('reload').onclick=load; $('view').onchange=function(){ setView(this.value); OPEN={}; load(); }; $('per').onchange=draw; $('q').oninput=draw;
 
 function scoreOf(p){
-  if(p.practice&&p.score){ var Ep=(typeof p.eScore==='number')?p.eScore:null; var t=p.score.auto+(Ep||0);
-    return {A:p.score.A,B:p.score.B,C:p.score.C,D:p.score.D,E:Ep,total:t,max:40+(Ep==null?0:4)}; }
+  /* T-521: practice rows count any-try too (recomputed from the answers, so rows saved before T-521 are fixed);
+     first-try score kept as s.first (new rows: score.first; older rows: their saved first-try score) */
   var a=p.ans||{}, A=0,B=0,C=0,D=0;
   ITEMS.A1.concat(ITEMS.A2).forEach(function(it){if(a[it.id]===0)A++;});
   var ord=a.b||[]; ITEMS.B.events.forEach(function(e,i){if(ord[i]===e.id)B++;});
@@ -81,6 +81,8 @@ function scoreOf(p){
   var E=(typeof p.eScore==='number')?p.eScore:null;
   return {A:A,B:B,C:C,D:D,E:E,total:A+B+C+D+(E||0),max:40+(E==null?0:4)};
 }
+/* T-521: first-try auto score of a practice row (new rows: score.first; rows saved before T-521: score was first-try) */
+function firstTry(p){ var s=p&&p.score; if(!s) return null; if(s.first) return s.first.auto; return (typeof s.auto==='number')?s.auto:null; }
 /* T-310: the one 0–4 scale (T-302) lives in grade04.js — 0..4 plus 4.5; never keep our own cut points */
 function band(pct){ pct=Math.round(pct); if(window.GAL04&&GAL04.band) return GAL04.band(pct);
   var B=[[95,4.5],[76,4],[56,3],[36,2],[15,1],[0,0]]; for(var i=0;i<B.length;i++) if(pct>=B[i][0]) return B[i][1]; return 0; }
@@ -119,7 +121,7 @@ function draw(){
        '<td>'+s.A+'</td><td>'+s.B+'</td><td>'+s.C+'</td><td>'+s.D+'</td><td>'+(s.E==null?(r.submitted?'<span class="flag">score it</span>':'—'):s.E)+'</td>'+
        '<td><b>'+s.total+'</b>/'+s.max+'</td><td><span class="pill '+bandCls(band(pct))+'" title="'+Math.round(pct)+'%">'+band(pct)+'</span></td>'+
        '<td>'+(((p.leaves||0)+(p.fsExits||0))?'<span class="flag">'+(p.leaves||0)+'× tab, '+(p.fsExits||0)+'× full screen · '+Math.round(p.away||0)+' s</span>':'—')+'</td>'+
-       '<td>'+(trn||'—')+(p.practice?'<div class="small">'+Object.keys(p.miss||{}).reduce(function(a,k){return a+(p.miss[k]||0);},0)+' misses</div>':'')+'</td><td class="small">'+new Date(r.updated_at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</td></tr>';
+       '<td>'+(trn||'—')+(p.practice?'<div class="small">'+Object.keys(p.miss||{}).reduce(function(a,k){return a+(p.miss[k]||0);},0)+' misses'+(firstTry(p)==null?'':' · first try '+firstTry(p)+'/40')+'</div>':'')+'</td><td class="small">'+new Date(r.updated_at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</td></tr>';
     if(OPEN[k]) h+='<tr class="det"><td colspan="14">'+detail(r)+'</td></tr>';
   });
   $('rows').innerHTML=h||'<tr><td colspan="14">Nobody yet.</td></tr>';

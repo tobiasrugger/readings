@@ -431,14 +431,18 @@ function orderA1(){
 
 /* ---------- scoring ---------- */
 function score(){
-  var A=0,B=0,C=0,D=0, P=window.PRACTICE;
-  function ok(id,good){ return good && !(P && S.miss[id]); }   /* practice: first try only */
-  ITEMS.A1.concat(ITEMS.A2).forEach(function(it){ if(ok(it.id,S.ans[it.id]===0)) A++; });
+  /* T-521: practice counts an item solved on ANY try (fair-score rule); first-try results go in .first for the dashboard.
+     The real test is unchanged: one try, its answer as given. */
+  var A=0,B=0,C=0,D=0, P=window.PRACTICE, fA=0,fC=0,fD=0;
+  function first(id,good){ return good && !S.miss[id]; }
+  ITEMS.A1.concat(ITEMS.A2).forEach(function(it){ var g=S.ans[it.id]===0; if(g) A++; if(first(it.id,g)) fA++; });
   var ord=S.ans.b||[];
-  if(P) B=S.bfirst||0; else ITEMS.B.events.forEach(function(e,i){ if(ord[i]===e.id) B++; });
-  ITEMS.C.forEach(function(it){ if(ok(it.id,S.ans[it.id]===0)) C++; });
-  ITEMS.D.clues.forEach(function(c){ if(ok(c.id,S.ans[c.id]===c.ans)) D++; });
-  return {A:A,B:B,C:C,D:D,auto:A+B+C+D,autoMax:ITEMS.A1.length+ITEMS.A2.length+ITEMS.B.events.length+ITEMS.C.length+ITEMS.D.clues.length};
+  ITEMS.B.events.forEach(function(e,i){ if(ord[i]===e.id) B++; });
+  ITEMS.C.forEach(function(it){ var g=S.ans[it.id]===0; if(g) C++; if(first(it.id,g)) fC++; });
+  ITEMS.D.clues.forEach(function(c){ var g=S.ans[c.id]===c.ans; if(g) D++; if(first(c.id,g)) fD++; });
+  var out={A:A,B:B,C:C,D:D,auto:A+B+C+D,autoMax:ITEMS.A1.length+ITEMS.A2.length+ITEMS.B.events.length+ITEMS.C.length+ITEMS.D.clues.length};
+  if(P){ var fB=S.bfirst||0; out.first={A:fA,B:fB,C:fC,D:fD,auto:fA+fB+fC+fD}; }
+  return out;
 }
 function answered(){
   var n=0, t=0;
