@@ -453,3 +453,66 @@ NEWS_ART_SET['science-of-happiness'] = {cap:'UC Berkeley', svg:
 '<g transform="translate(118 132)"><circle cx="0" cy="-12" r="3" fill="#c98f65"/><path d="M-3 -9 h6 l1 8 h-8z" fill="#003262"/><path d="M-2 -1 v6 M2 -1 v6" stroke="#333" stroke-width="1.5"/></g>'+
 '<g transform="translate(130 132)"><circle cx="0" cy="-12" r="3" fill="#f0c8a4"/><path d="M-3 -9 h6 l1 8 h-8z" fill="#fdb515"/><path d="M-2 -1 v6 M2 -1 v6" stroke="#333" stroke-width="1.5"/></g>'+
 '</svg>'};
+
+/* ================= BIG HOLIDAYS (T-511, Nov 30 2026) — ELD 101 stretch: Lunar New Year · Christmas in Guatemala and Mexico · Eid al-Fitr ================= */
+NEWS_ART['big-holidays-101'] = (function(){
+var INK='#22263a';
+function svg(vb,body,label){return '<svg viewBox="'+vb+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+label+'">'+body+'</svg>';}
+function kid(x,y,s,skin,hair,shirt,extra){return '<g transform="translate('+x+' '+y+') scale('+s+')">'+
+ '<rect x="-9" y="-30" width="7" height="29" rx="3" fill="#33415c"/><rect x="2" y="-30" width="7" height="29" rx="3" fill="#33415c"/>'+
+ '<rect x="-12" y="-58" width="24" height="31" rx="8" fill="'+shirt+'"/><circle cx="0" cy="-69" r="11" fill="'+skin+'"/>'+
+ '<path d="M-11,-71 Q-12,-84 0,-83 Q12,-84 11,-71 Q8,-78 0,-77 Q-8,-78 -11,-71Z" fill="'+hair+'"/>'+
+ '<circle cx="-4" cy="-70" r="1.4" fill="#1d1620"/><circle cx="4" cy="-70" r="1.4" fill="#1d1620"/><path d="M-4,-64.5 Q0,-61 4,-64.5" fill="none" stroke="#3b1e1e" stroke-width="1.4" stroke-linecap="round"/>'+
+ (extra||'')+'</g>';}
+function firework(x,y,r,c){var g='<g stroke="'+c+'" stroke-width="2.4" stroke-linecap="round">';for(var i=0;i<12;i++){var a=i*Math.PI/6;g+='<line x1="'+(x+Math.cos(a)*r*.35).toFixed(1)+'" y1="'+(y+Math.sin(a)*r*.35).toFixed(1)+'" x2="'+(x+Math.cos(a)*r).toFixed(1)+'" y2="'+(y+Math.sin(a)*r).toFixed(1)+'"/>';}
+ return g+'</g><circle cx="'+x+'" cy="'+y+'" r="'+(r*.15)+'" fill="'+c+'"/>';}
+function lantern(x,y,s){return '<g transform="translate('+x+' '+y+') scale('+s+')"><line x1="0" y1="-30" x2="0" y2="-14" stroke="#7a5233" stroke-width="1.5"/><rect x="-6" y="-16" width="12" height="4" fill="#d4a017"/>'+
+ '<ellipse cx="0" cy="0" rx="15" ry="13" fill="#d63b2a"/><path d="M-7,-12 Q-11,0 -7,12 M0,-13 L0,13 M7,-12 Q11,0 7,12" stroke="#a52418" stroke-width="1.2" fill="none"/><rect x="-6" y="12" width="12" height="4" fill="#d4a017"/>'+
+ '<path d="M-3,16 L-4,26 M0,16 L0,27 M3,16 L4,26" stroke="#d4a017" stroke-width="1.2"/></g>';}
+function envelope(x,y,s,rot){return '<g transform="translate('+x+' '+y+') rotate('+(rot||0)+') scale('+s+')"><rect x="-14" y="-20" width="28" height="40" rx="2" fill="#d63b2a" stroke="#8c1f14" stroke-width="1.2"/>'+
+ '<path d="M-14,-12 L0,-2 L14,-12" fill="none" stroke="#8c1f14" stroke-width="1.2"/><circle cx="0" cy="6" r="7" fill="#d4a017"/><text x="0" y="10" text-anchor="middle" font-size="9" font-weight="900" fill="#8c1f14" font-family="serif">福</text></g>';}
+function tamale(x,y,s){return '<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M-22,0 Q-24,-12 -8,-14 L18,-10 Q26,-4 18,4 L-8,10 Q-22,10 -22,0Z" fill="#6f8f3a" stroke="#4c6526" stroke-width="1.2"/>'+
+ '<path d="M-14,-6 L16,-4 M-14,2 L16,0" stroke="#4c6526" stroke-width="1"/><path d="M-6,-10 L-4,8" stroke="#c9a24a" stroke-width="2.4"/><path d="M10,-8 L12,6" stroke="#c9a24a" stroke-width="2.4"/></g>';}
+function moon(x,y,r,bg){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#f6e7a6"/><circle cx="'+(x+r*.42)+'" cy="'+(y-r*.18)+'" r="'+(r*.86)+'" fill="'+bg+'"/>';}
+function sweets(x,y,s){var g='<g transform="translate('+x+' '+y+') scale('+s+')"><ellipse cx="0" cy="6" rx="34" ry="8" fill="#c9cfd8" stroke="#8a93a1"/><ellipse cx="0" cy="3" rx="34" ry="8" fill="#e9edf2" stroke="#8a93a1"/>';
+ [[-18,-2],[0,-4],[18,-2],[-9,-10],[9,-10]].forEach(function(p,i){g+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="8" fill="'+(i%2?'#e7b86a':'#d9a056')+'" stroke="#9a6a2e"/><path d="M'+(p[0]-4)+','+(p[1]-2)+' L'+(p[0]+4)+','+(p[1]+2)+' M'+(p[0]-4)+','+(p[1]+2)+' L'+(p[0]+4)+','+(p[1]-2)+'" stroke="#9a6a2e" stroke-width=".9"/>';});
+ return g+'</g>';}
+var SK=['#f0c9a4','#d49a6a','#b07a52','#8a5a3b'];
+/* hero: three panels side by side, each a holiday night */
+var p1='<rect x="0" y="0" width="213" height="260" fill="#5a1414"/><rect x="0" y="200" width="213" height="60" fill="#3d0f0f"/>'+lantern(40,52,1.1)+lantern(110,44,1)+lantern(178,56,1.1)+
+ '<rect x="20" y="168" width="170" height="14" rx="4" fill="#8a5a36"/><rect x="34" y="182" width="7" height="40" fill="#5e3c22"/><rect x="170" y="182" width="7" height="40" fill="#5e3c22"/>'+
+ '<ellipse cx="105" cy="164" rx="34" ry="9" fill="#fff" stroke="#bbb"/><path d="M80,163 Q105,150 130,163 Q105,172 80,163Z" fill="#c98a4a"/><path d="M128,163 l10,-6 l0,12Z" fill="#c98a4a"/><circle cx="88" cy="161" r="1.6" fill="#222"/>'+
+ '<g fill="#f4efe4" stroke="#bbb"><path d="M44,166 q6,-8 12,0Z"/><path d="M56,168 q6,-8 12,0Z"/><path d="M150,166 q6,-8 12,0Z"/></g>'+
+ kid(60,222,1,SK[0],'#151010','#d63b2a')+kid(152,222,1,SK[1],'#151010','#d4a017','<g transform="translate(20 -46)">'+envelope(0,0,.45,8)+'</g>')+
+ firework(170,100,24,'#f2c063')+'<text x="106" y="252" text-anchor="middle" font-family="Nunito,Arial" font-weight="900" font-size="15" fill="#f2c063">Lunar New Year</text>';
+var p2='<rect x="213" y="0" width="214" height="260" fill="#16213e"/><rect x="213" y="200" width="214" height="60" fill="#232a3f"/>'+firework(260,60,26,'#ff6b6b')+firework(340,40,22,'#7ed6ff')+firework(395,84,18,'#f2c063')+
+ '<g><path d="M248,200 L248,140 L290,112 L332,140 L332,200Z" fill="#e8c27a" stroke="'+INK+'" stroke-width="1.5"/><rect x="282" y="160" width="18" height="40" fill="#7a5233"/><rect x="258" y="150" width="16" height="16" fill="#fff3c4" stroke="'+INK+'"/><rect x="306" y="150" width="16" height="16" fill="#fff3c4" stroke="'+INK+'"/></g>'+
+ '<g transform="translate(370 150)"><path d="M-14,-10 L0,-30 L14,-10 L22,-14 L14,8 L-14,8 L-22,-14Z" fill="#e85d9a" stroke="'+INK+'" stroke-width="1.5"/><path d="M-14,-2 L14,-2" stroke="#f2c063" stroke-width="3"/><line x1="0" y1="-30" x2="0" y2="-50" stroke="#555" stroke-width="1.2"/></g>'+
+ '<rect x="350" y="186" width="56" height="10" rx="3" fill="#8a5a36"/>'+tamale(366,182,.6)+tamale(392,182,.6)+
+ kid(260,228,.95,SK[2],'#1a1210','#2f6fbd')+kid(410,228,.95,SK[3],'#1a1210','#e0a21f')+'<text x="320" y="252" text-anchor="middle" font-family="Nunito,Arial" font-weight="900" font-size="14" fill="#f2c063">Christmas · Guatemala, Mexico</text>';
+var p3='<rect x="427" y="0" width="213" height="260" fill="#173a37"/><rect x="427" y="200" width="213" height="60" fill="#102a28"/>'+moon(600,50,22,'#173a37')+
+ '<g fill="#fff" opacity=".8"><circle cx="470" cy="30" r="1.4"/><circle cx="520" cy="60" r="1"/><circle cx="560" cy="24" r="1.3"/><circle cx="455" cy="90" r="1"/></g>'+
+ '<g><rect x="452" y="110" width="80" height="90" fill="#e9e3d0" stroke="'+INK+'" stroke-width="1.5"/><path d="M462,110 Q492,70 522,110Z" fill="#2f8a6a" stroke="'+INK+'" stroke-width="1.5"/><rect x="540" y="92" width="12" height="108" fill="#e9e3d0" stroke="'+INK+'" stroke-width="1.5"/><path d="M540,92 L546,78 L552,92Z" fill="#2f8a6a"/>'+
+ '<path d="M480,200 L480,160 Q492,146 504,160 L504,200Z" fill="#7a5233"/></g>'+
+ sweets(590,180,.8)+
+ kid(470,228,1,SK[1],'#120c0a','#7a3fb0')+'<g transform="translate(600 228)">'+
+ '<rect x="-9" y="-30" width="7" height="29" rx="3" fill="#33415c"/><rect x="2" y="-30" width="7" height="29" rx="3" fill="#33415c"/><rect x="-12" y="-58" width="24" height="31" rx="8" fill="#e0701f"/>'+
+ '<path d="M-14,-68 Q-14,-86 0,-85 Q14,-86 14,-68 L16,-50 Q0,-44 -16,-50Z" fill="#2f6f6a"/><circle cx="0" cy="-68" r="10" fill="'+SK[2]+'"/>'+
+ '<path d="M-11,-70 Q-11,-84 0,-83.5 Q11,-84 11,-70 Q8,-78 0,-78 Q-8,-78 -11,-70Z" fill="#2f6f6a"/><circle cx="-4" cy="-69" r="1.4" fill="#1d1620"/><circle cx="4" cy="-69" r="1.4" fill="#1d1620"/><path d="M-4,-63.5 Q0,-60 4,-63.5" fill="none" stroke="#3b1e1e" stroke-width="1.4"/></g>'+
+ '<text x="533" y="252" text-anchor="middle" font-family="Nunito,Arial" font-weight="900" font-size="15" fill="#f2c063">Eid al-Fitr</text>';
+var hero=svg('0 0 640 260',p1+p2+p3+'<rect x="211" y="0" width="4" height="260" fill="'+INK+'"/><rect x="425" y="0" width="4" height="260" fill="'+INK+'"/>',
+ 'Three holiday nights side by side: red lanterns and a fish dinner for Lunar New Year; fireworks, a piñata and tamales for Christmas; a crescent moon, a mosque and a plate of sweets for Eid.');
+/* small pictures beside paragraphs */
+var pEnv=svg('0 0 200 160','<rect width="200" height="160" fill="#fdecea"/><rect y="126" width="200" height="34" fill="#f3cfc8"/>'+envelope(62,70,1.4,-10)+envelope(112,74,1.4,8)+
+ kid(160,150,1,SK[0],'#151010','#2f6fbd','<path d="M10,-54 L22,-60" stroke="#2f6fbd" stroke-width="6.5" stroke-linecap="round"/>')+
+ '<g fill="#d4a017"><circle cx="30" cy="30" r="5"/><circle cx="44" cy="20" r="4"/><circle cx="178" cy="28" r="4"/></g>','Two red envelopes with money, and a happy child.');
+var pTam=svg('0 0 200 160','<rect width="200" height="160" fill="#fff4e0"/><rect y="104" width="200" height="56" fill="#9a6a43"/><ellipse cx="100" cy="104" rx="78" ry="16" fill="#fff" stroke="#bbb"/>'+
+ tamale(64,98,1.1)+tamale(110,94,1.1)+tamale(140,104,1)+'<path d="M90,60 q-6,-12 0,-24 M104,60 q-6,-12 0,-24" stroke="#c9c2b4" stroke-width="3" fill="none" stroke-linecap="round"/>'+
+ '<rect x="150" y="40" width="26" height="40" rx="4" fill="#b5523b" stroke="'+INK+'"/><rect x="150" y="40" width="26" height="8" fill="#e8c26a"/>','A plate of tamales wrapped in green leaves, hot and steaming.');
+var pMoon=svg('0 0 200 160','<rect width="200" height="160" fill="#1f2f4a"/><rect y="118" width="200" height="42" fill="#2a3a52"/>'+moon(150,40,22,'#1f2f4a')+
+ '<g fill="#fff" opacity=".8"><circle cx="30" cy="24" r="1.4"/><circle cx="70" cy="50" r="1"/><circle cx="110" cy="18" r="1.3"/></g>'+
+ '<path d="M0,118 Q50,100 100,110 T200,104 L200,160 L0,160Z" fill="#3b4c66"/><circle cx="40" cy="112" r="14" fill="#f2b33d" opacity=".9"/><path d="M0,118 L200,118" stroke="#f2b33d" stroke-width="2" opacity=".5"/>'+
+ '<rect x="60" y="78" width="80" height="12" rx="4" fill="#8a5a36"/>'+'<g transform="translate(78 76)"><rect x="-8" y="-14" width="16" height="14" rx="3" fill="#cfe7f3" stroke="#7a8a99"/></g>'+
+ '<g transform="translate(118 76)"><ellipse cx="0" cy="-4" rx="10" ry="5" fill="#7a3a22"/><ellipse cx="-4" cy="-6" rx="3" ry="2" fill="#a0522d"/><ellipse cx="4" cy="-6" rx="3" ry="2" fill="#a0522d"/></g>','The sun goes down and the moon comes up: water and dates on the table, time to eat after a day of fasting.');
+return {hero:hero,pics:[{near:['red envelopes','envelope'],svg:pEnv},{near:['tamales'],svg:pTam},{near:['sunset','fast'],svg:pMoon}]};
+})();
