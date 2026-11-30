@@ -7,6 +7,7 @@
 (function(){
   var FILES = [
  "advice",
+ "advice-101",
  "alphabet",
  "arrival",
  "basics",
