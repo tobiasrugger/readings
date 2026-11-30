@@ -399,8 +399,9 @@ $('btnSign').onclick=function(){
     if(typed!==S.email) sb('student_aliases?on_conflict=alias_email',{method:'POST',prefer:'resolution=ignore-duplicates,return=minimal',body:[{alias_email:typed,email:S.email}]}).catch(function(){});
     var row=mine.sort(function(a,b){return JSON.stringify(b.payload||{}).length-JSON.stringify(a.payload||{}).length;})[0];
     var qm=(new URLSearchParams(location.search).get('mode')||'').toLowerCase();
+    var hadRow=false;   /* T-517: "Welcome back" only when saved work really came back */
     if(row && row.payload && row.payload.perm){
-      var p=row.payload; S.mode=p.mode||'easy'; S.perm=p.perm; S.order0=p.order0||makeOrder(); S.ans=p.ans||{}; S.aLocked=!!p.aLocked;
+      var p=row.payload; hadRow=true; S.mode=p.mode||'easy'; S.perm=p.perm; S.order0=p.order0||makeOrder(); S.ans=p.ans||{}; S.aLocked=!!p.aLocked;
       S.leaves=p.leaves||0; S.away=p.away||0; S.fsExits=p.fsExits||0; S.tr=p.tr||{}; S.startedAt=p.startedAt||''; S.eScore=p.eScore;
       S.events=p.events||null; S.dOrder=p.dOrder||null; S.screen=p.screen||0; S.submitted=!!row.submitted;
       S.miss=p.miss||{}; S.wrong=p.wrong||{}; S.bok=p.bok||[]; S.bfirst=(p.bfirst==null?null:p.bfirst);
@@ -415,7 +416,7 @@ $('btnSign').onclick=function(){
     orderA1();
     $('whoName').textContent=S.name+' · Period '+S.period;
     if(S.submitted){ trDirs(); show('scrDone'); return; }
-    $('introMsg').textContent=S.startedAt&&Object.keys(S.ans).length?'Welcome back. Your answers are saved.':'';
+    $('introMsg').textContent=hadRow&&Object.keys(S.ans).length?'Welcome back. Your answers are saved.':'';
     trDirs(); show('scrIntro');
   }).catch(function(e){
     console.warn(e); $('srvbar').classList.remove('hidden');
@@ -458,19 +459,39 @@ function payload(){
     fsExits:S.fsExits,tr:S.tr,startedAt:S.startedAt,screen:S.screen,score:sc,eScore:S.eScore,lang:S.lang,at:new Date().toISOString(),
     practice:!!window.PRACTICE,miss:S.miss,wrong:S.wrong,bok:S.bok,bfirst:S.bfirst};
 }
+/* T-517: one place builds the row, for normal saves and leave saves */
+function rowNow(extra){
+  var a=answered(), row={email:S.email,student_name:S.name,period:S.period,guide_key:GUIDE_KEY,mode:S.mode,lang:S.lang,
+    payload:payload(),answered:a.n,total:a.t,updated_at:new Date().toISOString()};
+  if(extra) for(var k in extra) row[k]=extra[k];
+  return row;
+}
 function save(extra){
   if(!GAL_LOADED){ return Promise.resolve(false); }
   if(saving){ dirty=true; return Promise.resolve(false); }
   saving=true; dirty=false; $('saveState').textContent='Saving…';
-  var a=answered(), row={email:S.email,student_name:S.name,period:S.period,guide_key:GUIDE_KEY,mode:S.mode,lang:S.lang,
-    payload:payload(),answered:a.n,total:a.t,updated_at:new Date().toISOString()};
-  if(extra) for(var k in extra) row[k]=extra[k];
+  var row=rowNow(extra);
   return fetch(SUPA_URL+'/rest/v1/'+TABLE+'?on_conflict=email,guide_key',{method:'POST',headers:H('resolution=merge-duplicates,return=minimal'),body:JSON.stringify([row])})
     .then(function(r){ saving=false; if(!r.ok) throw new Error('save '+r.status);
       $('saveState').textContent='Saved '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}); $('srvbar').classList.add('hidden'); return true; })
     .catch(function(e){ saving=false; dirty=true; console.warn(e); $('saveState').textContent='Not saved'; $('srvbar').classList.remove('hidden'); return false; });
 }
-function touch(){ dirty=true; drawTabs(); }
+/* T-517: an answer reaches the server within about a second */
+var t517=null;
+function touch(){ dirty=true; drawTabs(); clearTimeout(t517); t517=setTimeout(function(){ if(dirty&&GAL_LOADED&&!S.submitted) save(); },1000); }
+/* T-517: leaving (tab closed, app switched, iPad home button) never waits for an earlier save:
+   if anything is unsaved or a save is still on its way, the whole work goes again now, with keepalive. */
+function leaveSave(){
+  if(!GAL_LOADED||!S.email||S.submitted) return;
+  if(!dirty&&!saving) return;
+  try{
+    var body=JSON.stringify([rowNow()]); dirty=false;
+    fetch(SUPA_URL+'/rest/v1/'+TABLE+'?on_conflict=email,guide_key',{method:'POST',headers:H('resolution=merge-duplicates,return=minimal'),body:body,keepalive:true})
+      .catch(function(){ dirty=true; });
+  }catch(e){ dirty=true; }
+}
+window.addEventListener('pagehide',leaveSave);
+document.addEventListener('visibilitychange',function(){ if(document.hidden) leaveSave(); });
 setInterval(function(){ if(dirty&&GAL_LOADED&&!S.submitted) save(); }, 20000);
 setInterval(function(){ if(dirty&&GAL_LOADED&&!S.submitted) save(); }, 4000);   /* answers reach the server within seconds */
 
