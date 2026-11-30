@@ -16,7 +16,11 @@
        song_tr     (the translation cache: slug, lang, src, equiv, meaning, note, created_at)
        news_translations (news taps + news runs; counted in the daily total, same as pretr.js)
      It refreshes itself every 60 s, so a Pre-translate pressed on any dashboard shows up here.
-     Items that were never run show up only if listed in EXPECTED below (T-506 = items register themselves).
+     T-506 (Nov 29): every 🌐 box now registers its items + lines in pretr_items when its dashboard opens, so new
+     pages/episodes appear here on their own (grey, with their line count) before anyone presses Pre-translate.
+     Each registered item can be pre-translated right here (the real box from /readings/pretr.js, recorded under
+     its own dashboard), shows "text changed since the last run", and has a weekend auto-translate switch
+     (pretr_items.auto) read by weekend.gs. EXPECTED below is only a fallback for items no dashboard has registered.
      ========================================================================================== -->
 <style>
   :root { --ink:#1d2433; --line:#2b3448; --muted:#5b6478; --green:#167a3e; --gbg:#e3f6ea; --red:#b3261e; --rbg:#fde8e6;
@@ -91,6 +95,12 @@
   .typed { width:220px; }
   .sect { font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:18px 0 0; }
   .row.none .rh { padding:6px 14px; } .row.none .mark { width:32px; height:32px; font-size:18px; } .row.none .title { font-size:15px; }
+  .chgtag { color:#6d28d9; font-weight:900; }
+  .auto { font-size:13px; display:inline-flex; align-items:center; gap:4px; border:2px solid #9aa3b5; border-radius:999px; padding:1px 9px; background:#fff; cursor:pointer; }
+  .here { margin-top:10px; }
+  .wk { font-size:14px; margin-top:8px; }
+  details.notes { margin-top:8px; font-size:14px; } details.notes summary { cursor:pointer; font-weight:800; color:var(--blue); }
+  details.notes ol { margin:6px 0 0 18px; padding:0; }
   @media (max-width:700px) { .rh { grid-template-columns:44px 1fr; } .pct { grid-column:2; text-align:left; } }
 </style>
 </head>
@@ -119,6 +129,17 @@
       <div class="cnote" id="cnote"></div>
       <div id="hitsBox"></div>
       <div style="margin-top:8px"><button class="btn sm" id="hourBtn">Show today by hour</button></div>
+      <div class="wk" id="wk"></div>
+      <details class="notes"><summary>Weekend auto-translate: how it works and how to set it up (once)</summary>
+        <p>A small Google Apps Script runs every hour on Saturdays and Sundays. It translates every missing line of every item whose 🤖 switch is on, in the languages that item was last run in (or its box's default ticks), saves them where the student pages look, and updates the rows here. It stops at its own budget (1,200 a day by default) or at the translator's daily limit, and picks up where it left off an hour later.</p>
+        <ol>
+          <li>Open <a href="https://script.google.com/home/projects/create" target="_blank">script.google.com → New project</a> while signed in to the Google account that runs the translator.</li>
+          <li>Delete the sample code. Paste everything from <a href="https://github.com/tobiasrugger/readings/blob/main/pretranslate/weekend.gs" target="_blank">weekend.gs</a> (on that page, the ⧉ "Copy raw file" button copies it all). Save. Name it "Weekend pre-translate".</li>
+          <li>In the function menu at the top pick <b>setup</b> and press ▶ Run. Allow the permissions Google asks for.</li>
+          <li>Optional: pick <b>tryNow</b> and press ▶ Run to do one round right away (it ignores the weekend rule once).</li>
+        </ol>
+        <p>To stop it: run <b>stopAll</b>, or turn items' 🤖 switches off here.</p>
+      </details>
       <div id="hours" class="bars" style="display:none;height:110px;margin-top:6px"></div>
     </div>
 
@@ -209,7 +230,7 @@
   }
 
   /* ---------- state ---------- */
-  var RUNS = [], SOFT = SOFT_DEFAULT, FILTER = 'todo', OPEN = {}, SLUGCACHE = {}, BUSY = false;
+  var RUNS = [], ITEMS = {}, WEEKEND = null, SOFT = SOFT_DEFAULT, FILTER = 'todo', OPEN = {}, SLUGCACHE = {}, BUSY = false;
 
   function dashFor(page) { for (var i = 0; i < DASH.length; i++) if (DASH[i].page === page) return DASH[i]; return null; }
   function itemTitle(key, d) {
@@ -270,22 +291,24 @@
   function model() {
     var byKey = {}, out = [];
     RUNS.forEach(function (r) { byKey[r.item_key] = r; });
-    EXPECTED.forEach(function (e) { if (!byKey[e.key]) out.push({ key: e.key, page: e.page, rec: null }); });
-    RUNS.forEach(function (r) { out.push({ key: r.item_key, page: r.page, rec: r }); });
+    RUNS.forEach(function (r) { out.push({ key: r.item_key, page: r.page || (ITEMS[r.item_key] || {}).page, rec: r, reg: ITEMS[r.item_key] || null }); });
+    Object.keys(ITEMS).forEach(function (k) { if (!byKey[k]) out.push({ key: k, page: ITEMS[k].page, rec: null, reg: ITEMS[k] }); });
+    EXPECTED.forEach(function (e) { if (!byKey[e.key] && !ITEMS[e.key]) out.push({ key: e.key, page: e.page, rec: null }); });
     var seenDash = {}; out.forEach(function (x) { seenDash[x.page] = 1; });
     DASH.forEach(function (d) { if (!seenDash[d.page]) out.push({ key: '', page: d.page, rec: null, dashOnly: true }); });
     out.forEach(function (x) {
       var d = dashFor(x.page), r = x.rec;
-      x.d = d; x.title = x.dashOnly ? (d ? d.name : x.page) : itemTitle(x.key, d);
+      x.d = d; x.title = x.dashOnly ? (d ? d.name : x.page) : (/^(reel-v2|story)\//.test(x.key) || !x.reg ? itemTitle(x.key, d) : String(x.reg.title || x.key).replace(/^Pre-translate\s*/i, ''));
       x.course = d ? d.course : '';
       if (!r) { x.state = 'none'; x.pct = -1; return; }
+      x.changed = !!(x.reg && x.reg.hash && r.hash && x.reg.hash !== r.hash);
       var total = +r.total || 0, done = +r.done || 0, failed = (r.failed || []).length;
       x.total = total; x.done = done; x.failed = failed; x.untried = Math.max(0, total - done - failed);
       x.pct = total ? done / total : 1;
       var stale = r.status === 'running' && (Date.now() - new Date(r.updated_at).getTime() > 120000);
       x.state = (r.status === 'running' && !stale) ? 'run' : (x.pct >= OK_AT ? 'ok' : 'bad');
       x.stale = stale;
-      x.left = x.state === 'ok' && (failed + x.untried) > 0;   /* green, but a few lines still missing */
+      x.left = x.state === 'ok' && ((failed + x.untried) > 0 || x.changed);   /* green, but a few lines still missing */
     });
     var rank = { bad: 0, run: 1, none: 2, ok: 3 };
     out.sort(function (a, b) { return rank[a.state] - rank[b.state] || (a.state === 'ok' ? (b.left ? 1 : 0) - (a.left ? 1 : 0) : 0) || (a.state === 'bad' ? a.pct - b.pct : 0) || String(b.rec && b.rec.updated_at || '').localeCompare(String(a.rec && a.rec.updated_at || '')) || a.title.localeCompare(b.title); });
@@ -293,7 +316,9 @@
   }
 
   function hintFor(x) {
-    var r = x.rec; if (!r || x.state === 'ok' && !x.failed && !x.untried) return '';
+    var r = x.rec;
+    if (r && x.changed) return '✏ The text changed after this run (lines were added or edited). Open the row and press Pre-translate: it only asks for the new lines.';
+    if (!r || x.state === 'ok' && !x.failed && !x.untried) return '';
     var dl = '<a href="' + esc(dashLink(x.page)) + '" target="_blank">its dashboard</a>';
     if (r.note === 'daily limit reached') return '⛔ The daily limit stopped this run on ' + esc(when(r.updated_at)) + ' with ' + x.untried + ' lines not tried yet. After midnight Pacific, open ' + dl + ' and press Pre-translate again. It only asks for what is missing.';
     if (x.stale) return '⏸ This run stopped part-way (the tab was probably closed) at ' + esc(when(r.updated_at)) + '. Open ' + dl + ' and press Pre-translate again; it only asks for what is missing.';
@@ -323,28 +348,32 @@
       var pctTxt = x.state === 'none' ? '' : Math.floor(x.pct * 100) + '%';
       var mark = { ok: '✓', bad: '✗', run: '…', none: '–' }[x.state];
       var meta;
-      if (!r) meta = x.dashOnly ? 'No Pre-translate run recorded on this dashboard yet.' : 'Not run yet.';
+      if (!r) meta = x.dashOnly ? 'No item from this dashboard has registered yet. Open the dashboard once and its items appear here.'
+        : (x.reg ? 'Not run yet \u00b7 <b>' + (x.reg.line_count || 0) + ' lines</b>' + ((x.reg.lang_labels || []).length ? ' \u00d7 ' + esc(x.reg.lang_labels.join(', ')) : '') + ' \u00b7 registered ' + esc(when(x.reg.seen_at)) : 'Not run yet.');
       else meta = '<b>' + esc(when(r.updated_at)) + '</b> · ' + esc((r.langs || []).join(', ')) + ' · <b>' + x.done + ' of ' + x.total + '</b> lines' +
         (x.failed ? ' · <b style="color:var(--red)">' + x.failed + ' failed</b>' : '') + (x.untried ? ' · ' + x.untried + ' not tried' : '') +
-        (x.state === 'run' ? ' · <b>running now</b>' : '');
+        (x.state === 'run' ? ' \u00b7 <b>running now</b>' : '') + (x.changed ? ' \u00b7 <span class="chgtag">text changed since this run</span>' : '');
       var links = '<a href="' + esc(studentLink(x.key, x.d, x.page)) + '" target="_blank">Student page ↗</a>' +
                   '<a href="' + esc(dashLink(x.page)) + '" target="_blank">Dashboard ↗</a>' +
                   (x.course ? '<span class="tag">ELD ' + esc(x.course) + '</span>' : '') +
-                  (r ? '<button class="btn sm" data-open="' + esc(id) + '">' + (OPEN[id] ? 'Hide details' : (x.failed ? 'Show the ' + x.failed + ' missing' : 'Details & storage')) + '</button>' : '');
+                  ((r || x.reg) ? '<button class="btn sm" data-open="' + esc(id) + '">' + (OPEN[id] ? 'Hide details' : (x.failed ? 'Show the ' + x.failed + ' missing' : (r ? 'Details & storage' : 'Pre-translate here'))) + '</button>' : '') +
+                  (x.reg ? '<label class="auto" title="Weekend auto-translate"><input type="checkbox" data-auto="' + esc(x.key) + '"' + (x.reg.auto === false ? '' : ' checked') + '> 🤖 weekends</label>' : '');
       var hint = hintFor(x);
       h += '<div class="row ' + x.state + (OPEN[id] ? ' open' : '') + '" data-id="' + esc(id) + '">' +
            '<div class="rh"><div class="mark" aria-hidden="true">' + mark + '</div><div><div class="title">' + esc(x.title) + '</div><div class="meta">' + meta + '</div>' +
            (r ? '<div class="prog"><i style="width:' + Math.round(Math.min(1, x.pct) * 100) + '%"></i></div>' : '') +
            '<div class="links">' + links + '</div></div><div class="pct">' + pctTxt + '</div></div>' +
            (hint ? '<div class="hint">' + hint + '</div>' : '') +
-           (r ? '<div class="detail" id="d-' + esc(id) + '">' + (OPEN[id] ? detailHTML(x) : '') + '</div>' : '') + '</div>';
+           ((r || x.reg) ? '<div class="detail" id="d-' + esc(id) + '">' + (OPEN[id] ? detailHTML(x) : '') + '</div>' : '') + '</div>';
     });
     $('rows').innerHTML = h;
+    mountHere();
     $('stamp').textContent = 'Read ' + when(new Date()) + ' · refreshes every minute';
   }
 
   function detailHTML(x) {
-    var r = x.rec, F = r.failed || [], h = '';
+    var r = x.rec || { failed: [], lang_codes: (x.reg && x.reg.langs) || [], langs: (x.reg && x.reg.lang_labels) || [] }, F = r.failed || [], h = '';
+    if (!x.rec) h += '<p>Not run yet. The box below shows how many of its lines are already saved (other pages often share words) and translates the rest.</p>';
     if (F.length) {
       var names = F.filter(function (f) { var t = why(f, r).tags; return t.some(function (z) { return z[0] === 'name' || z[0] === 'num'; }); }).length;
       h += '<div class="bulk"><button class="btn sm go" data-bulk="retry">↻ Retry all ' + F.length + '</button>' +
@@ -358,9 +387,10 @@
              '<input type="text" class="typed" placeholder="Type the ' + esc(f.lang) + '…" aria-label="Type a translation"> <button class="btn sm" data-fix="type">Save</button></td></tr>';
       });
       h += '</table>';
+    } else if (!x.rec) {
     } else if (x.untried) {
       h += '<p>No line failed, but ' + x.untried + ' were never tried (the run stopped). Press Pre-translate on the dashboard to finish them.</p>';
-    } else h += '<p class="fixed">Every line is saved.</p>';
+    } else if (!x.changed) h += '<p class="fixed">Every line is saved.</p>';
     var slugs = slugsFor(x.key, x.page);
     var sql = 'select slug, lang, src, equiv, note, created_at from song_tr\nwhere slug in (' + slugs.map(sqlq).join(', ') + ')\n  and lang in (' + (r.lang_codes || []).map(sqlq).join(', ') + ')\norder by created_at desc;\n\nselect * from pretr_runs where item_key = ' + sqlq(x.key) + ';';
     h += '<div class="store"><b>Where these translations live:</b> Supabase table <code>song_tr</code>, ' +
@@ -369,6 +399,8 @@
          'Simple English goes to <code>simple-wk</code> (words) and <code>simple-s</code> (sentences). The run record is <code>pretr_runs</code>, item_key <code>' + esc(x.key) + '</code>.<br>' +
          '<a href="' + SB_PROJECT + '/editor" target="_blank">Open Supabase tables ↗</a> · <a href="' + SB_PROJECT + '/sql/new" target="_blank">Open the SQL editor ↗</a> · ' +
          '<button class="btn sm" data-copy="' + esc(sql) + '">Copy SQL to see these rows</button></div>';
+    if (x.reg) h += '<div class="here" data-here="' + esc(x.key) + '"><p class="meta">Loading the Pre-translate box\u2026</p></div>';
+    else h += '<p class="meta" style="margin-top:8px">To pre-translate it from here, open <a href="' + esc(x.page) + '" target="_blank">its dashboard</a> once so it registers its lines.</p>';
     return h;
   }
 
@@ -455,6 +487,48 @@
     step();
   }
 
+  /* ---------- T-506: the real 🌐 box for one registered item, recorded under its own dashboard ---------- */
+  var ptP = null, MOUNTED = {};
+  function loadPretr() {
+    if (window.GAL && window.GAL.pretr) return Promise.resolve();
+    if (ptP) return ptP;
+    window.GAL_PRETR_NOREG = true;   /* this page must never register items under its own path */
+    ptP = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = '/readings/pretr.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+    return ptP;
+  }
+  function mountHere() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-here]'), function (el) {
+      var key = el.getAttribute('data-here'), reg = ITEMS[key]; if (!reg) return;
+      if (MOUNTED[key] && MOUNTED[key].box) { el.replaceWith(MOUNTED[key].box); return; }   /* keep a running box across redraws */
+      if (MOUNTED[key]) return;
+      MOUNTED[key] = { el: el };
+      loadPretr().then(function () {
+        var cur = document.querySelector('[data-here="' + key.replace(/"/g, '') + '"]') || el;
+        cur.innerHTML = '';
+        var run = null; RUNS.forEach(function (r) { if (r.item_key === key) run = r; });
+        var codes = (run && run.lang_codes && run.lang_codes.length) ? run.lang_codes : (reg.langs || []);
+        var labels = (run && run.lang_codes && run.lang_codes.length) ? run.langs : (reg.lang_labels || []);
+        var L = codes.length ? codes.map(function (c, i) { return [c, labels[i] || c]; }) : null;
+        window.GAL.pretr({ host: cur, title: '\ud83c\udf10 Pre-translate here \u00b7 ' + (reg.title || key), page: reg.page,
+          langs: L || undefined, ticked: codes.length ? codes : undefined,
+          items: [{ key: key, title: reg.title || key, lines: function () {
+            return getJSON(SUPA_URL + '/rest/v1/pretr_items?item_key=eq.' + encodeURIComponent(key) + '&select=lines').then(function (rows) { return (rows && rows[0] && rows[0].lines) || []; });
+          } }] });
+        MOUNTED[key].box = cur;
+      }, function () { el.innerHTML = '<p class="meta">Could not load the Pre-translate box. Use the dashboard instead.</p>'; delete MOUNTED[key]; });
+    });
+  }
+  function setAuto(key, on) {
+    return fetch(SUPA_URL + '/rest/v1/pretr_items?item_key=eq.' + encodeURIComponent(key), { method: 'PATCH', headers: H('return=minimal'), body: JSON.stringify({ auto: on }) })
+      .then(function (r) { if (r.ok && ITEMS[key]) ITEMS[key].auto = on; $('msg').textContent = r.ok ? (on ? '🤖 Weekend auto-translate ON for ' : 'Weekend auto-translate OFF for ') + (ITEMS[key] ? ITEMS[key].title : key) + '.' : '⚠ Could not save the switch.'; drawWeekend(); }, function () { $('msg').textContent = '⚠ Could not save the switch.'; });
+  }
+  function drawWeekend() {
+    var n = Object.keys(ITEMS).length, on = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].auto !== false; }).length;
+    var w = WEEKEND;
+    $('wk').innerHTML = '🤖 <b>Weekend auto-translate:</b> ' + (n ? on + ' of ' + n + ' registered items switched on. ' : 'no items registered yet (open any dashboard with a 🌐 box). ') +
+      (w ? 'Last round ' + esc(when(w.updated_at)) + ': ' + esc(w.note || '') : 'It has not run yet (set it up below).');
+  }
+
   /* ---------- daily counts ---------- */
   function loadCounts() {
     var today = pacYMD(new Date()), days = [];
@@ -497,12 +571,21 @@
   function load() {
     return Promise.all([
       getJSON(SUPA_URL + '/rest/v1/pretr_runs?select=*&order=updated_at.desc&limit=2000'),
+      getJSON(SUPA_URL + '/rest/v1/pretr_items?select=item_key,page,title,line_count,hash,langs,lang_labels,seen_at,auto&order=seen_at.desc&limit=2000').catch(function () { return []; }),
       getJSON(SUPA_URL + '/rest/v1/gal_settings?key=eq.pretr_soft&select=value').then(function (rows) { var v = rows && rows[0] && rows[0].value; var n = +(v && (v.limit || v.n || v)); return n > 0 ? n : SOFT_DEFAULT; }, function () { return SOFT_DEFAULT; })
-    ]).then(function (a) { RUNS = a[0] || []; SOFT = a[1]; $('msg').textContent = ''; draw(); }, function (e) { $('msg').textContent = '⚠ Could not read the records (' + e.message + '). Check the internet and press Refresh.'; });
+    ]).then(function (a) {
+      var all = a[0] || []; WEEKEND = null;
+      RUNS = all.filter(function (r) { if (r.item_key === '__weekend__') { WEEKEND = r; return false; } return !/^__/.test(r.item_key); });
+      ITEMS = {}; (a[1] || []).forEach(function (it) { ITEMS[it.item_key] = it; });
+      SOFT = a[2]; if (!BUSY) $('msg').textContent = ''; draw(); drawWeekend(); }, function (e) { $('msg').textContent = '⚠ Could not read the records (' + e.message + '). Check the internet and press Refresh.'; });
   }
 
   /* ---------- events ---------- */
+  document.addEventListener('change', function (e) {
+    var t = e.target.closest && e.target.closest('[data-auto]'); if (t) setAuto(t.getAttribute('data-auto'), t.checked);
+  });
   document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('.auto')) return;
     var t = e.target.closest('[data-f]'); if (t) { FILTER = t.getAttribute('data-f'); Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) { c.classList.toggle('on', c === t); }); draw(); return; }
     t = e.target.closest('[data-open]'); if (t) { var id = t.getAttribute('data-open'); OPEN[id] = !OPEN[id]; draw(); return; }
     t = e.target.closest('[data-copy]'); if (t) { var s = t.getAttribute('data-copy'); (navigator.clipboard ? navigator.clipboard.writeText(s) : Promise.reject()).then(function () { t.textContent = '✓ Copied'; }, function () { window.prompt('Copy this SQL:', s); }); return; }
@@ -526,7 +609,7 @@
   function start() {
     $('gate').style.display = 'none'; $('app').style.display = '';
     load().then(loadCounts);
-    setInterval(function () { if (!BUSY && document.visibilityState === 'visible' && !document.querySelector('.typed:focus')) load(); }, 60000);
+    setInterval(function () { if (!BUSY && document.visibilityState === 'visible' && !document.querySelector('.typed:focus') && !document.querySelector('.gpt-stop:not([style*="none"])')) load(); }, 60000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !BUSY) load(); });
   }
   function unlock() { if ($('pw').value === PW) { try { sessionStorage.setItem('pretr_pw', '1'); } catch (e) {} start(); } else $('gateErr').textContent = 'Not the right password.'; }

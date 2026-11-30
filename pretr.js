@@ -9,6 +9,7 @@
                    lines: function(){ return Promise|Array of {src, slug, meaning?, mode?} } } ],
        langs:  [[value,label],…] | function → Promise of that   // value = what the student page sends as lang
        ticked: ['es','zh',…] | RegExp                // default ticks (Spanish, Mandarin, Arabic, Vietnamese)
+       page:   '/readings/x/dashboard.html'         // optional (T-506): the dashboard to record, when the box runs elsewhere
      });
 
    It draws: a yellow "Today so far" line, the 15 language ticks, one status line under each item's title
@@ -31,6 +32,11 @@
      GAL.simpleTr.keyFor(src) -> {slug, src, word} | null
      GAL.simpleTr.have(srcs)  -> Promise of {src: 1} for lines already saved (or needing nothing)
      GAL.simpleTr.one(src, meaning) -> Promise of {ok} | {same} | {fail, quota}
+   T-506 (Nov 29 2026) — EVERY BOX REGISTERS ITSELF. When a box draws, it already reads each item's lines to show
+   the status line. It now also saves them in pretr_items (item_key, page, title, lines [{src,slug,mode,meaning}],
+   line_count, hash, langs = the ticked language values, lang_labels, seen_at) — once a day per item, or at once when
+   the text changed. readings/pretranslate/ lists every registered item line by line, and the weekend script
+   (readings/pretranslate/weekend.gs) translates what is missing. If the table doesn't exist yet, nothing breaks.
    ============================================================================================ */
 (function () {
   window.GAL = window.GAL || {};
@@ -101,6 +107,29 @@
   function putRun(rec) {
     return fetch(SUPA_URL + '/rest/v1/pretr_runs?on_conflict=item_key', { method: 'POST', headers: H('resolution=merge-duplicates,return=minimal'), body: JSON.stringify([rec]) })
       .then(function (r) { return r.ok; }, function () { return false; });
+  }
+  /* T-506: register an item + its lines (cheap: the box already read them). Once a day per item, or when the text changed. */
+  var regSeen = null;
+  function regKnown() {
+    if (regSeen) return regSeen;
+    regSeen = getJSON(SUPA_URL + '/rest/v1/pretr_items?select=item_key,hash,seen_at,langs&page=eq.' + encodeURIComponent(location.pathname) + '&limit=500')
+      .then(function (rows) { var o = {}; (rows || []).forEach(function (r) { o[r.item_key] = r; }); return o; }, function () { return null; });
+    return regSeen;
+  }
+  function register(it, ls, h, langs, labels) {
+    if (!it || !it.key || !ls || !ls.length || window.GAL_PRETR_NOREG) return Promise.resolve(false);
+    return regKnown().then(function (known) {
+      if (known === null) return false;                       /* table missing or unreachable: skip quietly */
+      var k = known[it.key], fresh = k && k.hash === h && (Date.now() - new Date(k.seen_at).getTime() < 20 * 3600000) &&
+              (!langs.length || JSON.stringify(k.langs || []) === JSON.stringify(langs));
+      if (fresh) return false;
+      var row = { item_key: it.key, page: location.pathname, title: String(it.title || it.key).slice(0, 300),
+                  lines: ls.map(function (l) { var o = { src: l.src, slug: l.slug }; if (l.mode) o.mode = l.mode; if (l.meaning) o.meaning = String(l.meaning).slice(0, 300); return o; }),
+                  line_count: ls.length, hash: h, seen_at: new Date().toISOString() };
+      if (langs.length) { row.langs = langs; row.lang_labels = labels; }
+      return fetch(SUPA_URL + '/rest/v1/pretr_items?on_conflict=item_key', { method: 'POST', headers: H('resolution=merge-duplicates,return=minimal'), body: JSON.stringify([row]) })
+        .then(function (r) { if (r.ok) known[it.key] = { item_key: it.key, hash: h, seen_at: row.seen_at, langs: row.langs || (k && k.langs) }; return r.ok; }, function () { return false; });
+    });
   }
   function savedSet(slugs, langs, ls) {
     var have = {}, jobs = [];
@@ -279,7 +308,7 @@
     function tickedLangs() { return [].map.call(q('.gpt-langs').querySelectorAll('input:checked'), function (c) { return c.value; }); }
     function langLabel(v) { var c = q('.gpt-langs input[value="' + String(v).replace(/"/g, '') + '"]'); return (c && c.getAttribute('data-en')) || english(v); }
     /* languages */
-    Promise.resolve(typeof opt.langs === 'function' ? opt.langs() : (opt.langs || LANGS15)).then(function (L) {
+    var langsReady = Promise.resolve(typeof opt.langs === 'function' ? opt.langs() : (opt.langs || LANGS15)).then(function (L) {
       L = (L && L.length) ? L : LANGS15;
       if (opt.simple !== false && !L.some(function (x) { return x[0] === SIMPLE; })) L = L.concat([[SIMPLE, SIMPLE_LABEL]]);   /* T-423 */
       var tick = opt.ticked || DEFAULT_TICK;
@@ -298,6 +327,8 @@
       var it = items[i], el = q('.gpt-item[data-i="' + i + '"] .gpt-st');
       return getRun(it.key).then(function (rec) {
         return getLines(it).then(function (ls) {
+          var tl = tickedLangs().filter(function (v) { return v !== SIMPLE; });
+          register(it, ls, lineHash(ls), tl, tl.map(langLabel));     /* T-506 */
           if (rec) { el.innerHTML = statusHTML(rec, lineHash(ls)); return; }
           var langs = tickedLangs(); if (!langs.length) { el.innerHTML = statusHTML(null); return; }
           var slugs = {}; ls.forEach(function (l) { slugs[l.slug] = 1; });
@@ -310,7 +341,7 @@
     }
     function paintAll() { var i = 0; (function next() { if (i < items.length) paint(i++).then(next, next); })(); }
     refreshToday();
-    setTimeout(paintAll, 300);
+    langsReady.then(function () { setTimeout(paintAll, 100); }, function () { setTimeout(paintAll, 100); });
     q('.gpt-stop').addEventListener('click', function () { stop = true; q('.gpt-msg').textContent = 'Stopping after the current line\u2026'; });
     box.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-run]'); if (b && !busy) run(+b.dataset.run); });
 
@@ -331,7 +362,7 @@
               !window.confirm('Today so far: ' + today + ' translations saved site-wide. This run adds ' + jobs.length + ', past your soft limit of ' + soft + '.\n\n' + REMIND + '\n\nRun anyway?')) {
             finish(); msg.textContent = 'Not run. Try after school or tomorrow.'; return;
           }
-          var rec = { item_key: it.key, page: location.pathname, langs: langs.map(langLabel), lang_codes: langs, total: total, done: savedBefore,
+          var rec = { item_key: it.key, page: opt.page || location.pathname, langs: langs.map(langLabel), lang_codes: langs, total: total, done: savedBefore,
                       failed: [], retried: false, hash: lineHash(ls), status: 'running', note: '', started_at: new Date().toISOString(), updated_at: new Date().toISOString() };
           var bar = item.querySelector('.gpt-bar'), fill = bar.querySelector('i'), k = 0, sinceSave = 0, quota = false, retriedAll = true, prevCount = Object.keys(prevFailed).length;
           bar.style.display = 'block';
