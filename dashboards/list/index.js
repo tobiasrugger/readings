@@ -13,6 +13,7 @@
  */
 window.DASHBOARD_FILES = [
   'advice',
+  'advice-101',
   'arrival',
   'assign',
   'atlas',
