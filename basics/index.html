@@ -821,14 +821,54 @@ var TIPTOK=0;
 function hideTip(){TIPTOK++;$('wtip').classList.remove('show');}
 function galWtSkip(t){if(!t||!t.closest)return false;if(t.closest('button,input,select,textarea,label,a,[role="button"],[contenteditable],[onclick],[draggable="true"],#sayMount'))return true;for(var e=t;e&&e!==document.body;e=e.parentElement){if(typeof e.onclick==='function')return true;}try{if(getComputedStyle(t).cursor==='pointer')return true;}catch(x){}return false;}
 document.addEventListener('click',function(ev){if(!WT)return;if(galWtSkip(ev.target))return;var host=ev.target.closest&&(ev.target.closest('[translate="no"]')||ev.target.closest('.dir'));if(!host)return;
- ev.preventDefault();ev.stopPropagation();var w=pickWord(ev);if(w)showWord(w,ev.clientX,ev.clientY);},true);
+ ev.preventDefault();ev.stopPropagation();var w=pickWord(ev);if(w)showWord(w,ev.clientX,ev.clientY,tapSentence(ev.target,w));},true);
 function pickWord(ev){var t=ev.target,txt=(t.textContent||'').trim();if(txt&&txt.split(/\s+/).length===1)return txt.replace(/^[^\w']+|[^\w']+$/g,'');
  var r=null;if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(ev.clientX,ev.clientY);else if(document.caretPositionFromPoint){var cp=document.caretPositionFromPoint(ev.clientX,ev.clientY);if(cp){r=document.createRange();r.setStart(cp.offsetNode,cp.offset);}}
  if(!r||!r.startContainer||r.startContainer.nodeType!==3)return '';var s=r.startContainer.textContent,i=r.startOffset,a=i,b=i;
  while(a>0&&/[\w']/.test(s.charAt(a-1)))a--;while(b<s.length&&/[\w']/.test(s.charAt(b)))b++;return s.slice(a,b);}
-function showWord(word,x,y){var tip=$('wtip');$('wtipW').textContent=word;$('wtipT').textContent='\u2026';tip.classList.add('show');
+/* T-513: a tapped word goes to the translator WITH its sentence, so it gets the sense it has there.
+   Zhi Cong (ELD 101) found "the bell rings" → 戒指 (a finger ring): the word went alone, with no sentence.
+   SENSE = clearer English for Basics words with two meanings (gloss.js covers class, break, check, period…;
+   it reads the sentence we now send as meaning=). Cache key = word + sentence + language: a word-only answer
+   never answers a word tapped inside a sentence. An answer that is just the English word again, or (in a
+   non-Latin language) still has English words in it ("figure out"), is a miss: one retry, then the word in grey. */
+function tapSentence(el,w){var box=el&&el.closest?el.closest('.q,.passage,.why,.dir,p,li,label,.card'):null;if(!box)return '';
+ var t=(box.getAttribute&&box.getAttribute('data-en'))||box.textContent||'';t=t.replace(/ +/g,' ___ ').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'').replace(/\s+/g,' ').trim();
+ if(t.length>220){var i=t.toLowerCase().indexOf(String(w).toLowerCase());t=t.slice(Math.max(0,i-100),i+120);}
+ return t.toLowerCase()===String(w).toLowerCase()?'':t;}
+var SENSE={
+ ring:{ifs:[[/bell|phone|alarm|sound|door/i,'ring (a bell or phone makes a sound)'],[/finger|wear|gold|jewel/i,'ring (jewelry on your finger)']],def:'ring (a bell makes a sound)'},
+ rings:{ifs:[[/bell|phone|alarm|sound|door/i,'rings (a bell or phone makes a sound)'],[/finger|wear|gold|jewel/i,'rings (jewelry on your finger)']],def:'rings (a bell makes a sound)'},
+ bell:{def:'bell (the school bell that rings between classes)'},
+ office:{def:'office (a room at school, like the main office)'},
+ offices:{def:'offices (rooms at school)'},
+ right:{ifs:[[/turn|left|go|side|hand/i,'right (the direction)']],def:'right (correct)'},
+ left:{ifs:[[/turn|right|go|side|hand/i,'left (the direction)']],def:'left (went away)'},
+ play:{def:'play (a sport or a game)'},plays:{def:'plays (a sport or a game)'},
+ figure:{ifs:[[/picture|look|see|drawing|image|diagram/i,'figure (a picture or drawing)'],[/out\b/i,'figure out (understand)']],def:'figure (a number)'},
+ figures:{ifs:[[/picture|look|see|drawing|image|diagram/i,'figures (pictures or drawings)']],def:'figures (numbers)'},
+ mean:{def:'mean (to have the meaning)'},means:{def:'means (has the meaning)'},
+ light:{def:'light (from the sun or a lamp)'}
+};
+function senseOf(w,sent){var e=SENSE[String(w).toLowerCase()];if(!e)return '';var c=String(sent||'').replace(new RegExp('\\b'+w+'\\b','ig'),' ');
+ if(e.ifs&&c.trim())for(var i=0;i<e.ifs.length;i++)if(e.ifs[i][0].test(c))return e.ifs[i][1];return e.def;}
+var LATIN_LANGS=/spanish|french|tagalog|somali|vietnamese|portuguese/i;
+function trMiss(t,w,lg){t=String(t||'').trim();if(!t)return true;var tl=t.toLowerCase().replace(/[^a-z' ]/g,'').trim();
+ if(tl&&tl===String(w).toLowerCase())return true;if(!LATIN_LANGS.test(lg)&&/[a-z]{3,}/i.test(t))return true;return false;}
+var wcache={};
+function trCall(idiom,ctx,lg,cb){var u=PROXY+'?action=translate&mode=word&idiom='+encodeURIComponent(idiom)+'&meaning='+encodeURIComponent(ctx||'')+'&lang='+encodeURIComponent(lg);
+ var done=false,tm=setTimeout(function(){if(done)return;done=true;cb('');},10000);
+ fetch(u).then(function(r){return r.json();}).then(function(d){if(done)return;done=true;clearTimeout(tm);var t=d&&d.translation?(d.translation.equiv||d.translation.meaning||(typeof d.translation==='string'?d.translation:'')):'';cb(String(t||'').trim());})
+ .catch(function(){if(done)return;done=true;clearTimeout(tm);cb('');});}
+function trWord(w,sent,lg,cb){if(!lg){cb('');return;}var k=lg+'|'+String(w).toLowerCase()+'|'+sent;if(wcache[k]){cb(wcache[k]);return;}
+ var hint=senseOf(w,sent);
+ trCall(hint||w,sent,lg,function(t1){if(!trMiss(t1,w,lg)){wcache[k]=t1;cb(t1);return;}
+  /* retry: the other way round (plain word if the hint missed, the hint if the plain word missed) */
+  trCall(hint?w:(senseOf(w,'')||w),sent||w,lg,function(t2){if(!trMiss(t2,w,lg)){wcache[k]=t2;cb(t2);return;}cb('');});});}
+window.__T513={trWord:trWord,senseOf:senseOf,tapSentence:tapSentence,trMiss:trMiss};
+function showWord(word,x,y,sent){var tip=$('wtip');$('wtipW').textContent=word;$('wtipT').textContent='\u2026';tip.classList.add('show');
  var w=tip.offsetWidth||220,h=tip.offsetHeight||60;tip.style.left=Math.max(8,Math.min(x-w/2,window.innerWidth-w-8))+'px';tip.style.top=(y-h-14<8?y+18:y-h-14)+'px';
- var tok=++TIPTOK;tr(word,lang(),function(t){if(tok!==TIPTOK)return;(function(e){e.textContent='';var b=document.createElement('b');b.style.textDecoration='underline';if(!t)b.style.color='#6b7280';b.textContent=t||word;e.appendChild(b);})($('wtipT'));});}
+ var tok=++TIPTOK;trWord(word,sent||'',lang(),function(t){if(tok!==TIPTOK)return;(function(e){e.textContent='';var b=document.createElement('b');b.style.textDecoration='underline';if(!t)b.style.color='#6b7280';b.textContent=t||word;e.appendChild(b);})($('wtipT'));});}
 document.addEventListener('scroll',hideTip,true);
 
 /* ===================== BROWSER-TRANSLATION CANARY ===================== */
