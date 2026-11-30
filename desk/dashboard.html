@@ -231,12 +231,14 @@ function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};for(var k
 function getAll(path){var out=[],from=0,step=1000;function next(){return fetch(SUPA_URL+'/rest/v1/'+path,{headers:H({Range:from+'-'+(from+step-1),'Range-Unit':'items'})}).then(function(r){return r.ok?r.json():[];}).then(function(rows){out=out.concat(rows||[]);if(rows&&rows.length===step){from+=step;return next();}return out;});}return next();}
 function lp(e){return String(e||'').trim().toLowerCase().split('@')[0];}
 function slugBase(href){var p=String(href||'').split('?')[0].split('#')[0];return p.replace(/^https?:\/\/[^/]+/,'').replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');}
-/* T-515 (Nov 30): a Story Check saves to the gradebook as reel-test/epNN-practice or reel-test/epNN-test (GAL_SLUG_KEEP),
-   but its push link is /readings/reel-test/epNN/ (or ?mode=test), so the desk matched nobody (P1 Story Check 3:
-   pile "0 of 25", header "not started", while the Story Check dashboard showed 55/67 turned in). Toby: practice and
-   test both count for the episode, so all three spellings become reel-test/epNN, and the student's best of them wins. */
-function canonSlug(sl){return String(sl||'').replace(/^(reel-test\/ep\d+)-(practice|test)$/,'$1');}
-function slugOf(href){return canonSlug(slugBase(href));}
+/* T-515 + T-519 (Nov 30): a Story Check saves to the gradebook as reel-test/epNN-practice or reel-test/epNN-test (GAL_SLUG_KEEP),
+   but its push link is /readings/reel-test/epNN/ (practice) or /readings/reel-test/epNN/?mode=test, so the desk used to match nobody.
+   Toby (T-519): practice and test are TWO assignments, each scored on its own. So the practice link -> epNN-practice,
+   the ?mode=test link -> epNN-test, and old plain reel-test/epNN rows count as practice. */
+function canonSlug(sl){return String(sl||'').replace(/^(reel-test\/ep\d+)$/,'$1-practice');}
+/* the page link for a slug: reel-test/ep03-test -> /readings/reel-test/ep03/?mode=test (no folder is called ep03-practice) */
+function hrefOf(sl){var m=/^(reel-test\/ep\d+)-(practice|test)$/.exec(sl);if(m)return '/readings/'+m[1]+'/'+(m[2]==='test'?'?mode=test':'');return '/readings/'+sl+'/';}
+function slugOf(href){var sl=slugBase(href);if(/^reel-test\/ep\d+$/.test(sl))return sl+(/[?&]mode=test\b/.test(String(href||''))?'-test':'-practice');return sl;}
 function band(c){ if(!c)return 'r'; var p=c.pct; if(p==null) return c.completion?'g':'y'; p=+p; return p>=100?'g':p>=70?'y':'r'; }
 function pctTxt(c){ if(!c)return 'not started'; if(c.pct==null) return c.completion?'done':'started'; return Math.round(+c.pct)+'%'; }
 
@@ -289,7 +291,7 @@ function pick(p){
   /* 2. what at least two students in this period worked on recently */
   var cnt={},title={};
   kids.forEach(function(s){var m=BEST[s.k]||{};Object.keys(m).forEach(function(sl){var c=m[sl];if(!c.last_at||Date.parse(c.last_at)<cutoff)return;if(/dashboard|^teacher|^assign|^student$/.test(sl))return;cnt[sl]=(cnt[sl]||0)+1;title[sl]=title[sl]||c.title;});});
-  Object.keys(cnt).filter(function(sl){return cnt[sl]>=2&&!have[sl];}).sort(function(a,b){return cnt[b]-cnt[a];}).forEach(function(sl){list.push({slug:sl,title:title[sl]||sl,pushed:false,href:'/readings/'+sl+'/'});});
+  Object.keys(cnt).filter(function(sl){return cnt[sl]>=2&&!have[sl];}).sort(function(a,b){return cnt[b]-cnt[a];}).forEach(function(sl){list.push({slug:sl,title:title[sl]||sl,pushed:false,href:hrefOf(sl)});});
   list=list.slice(0,MAX_STATIONS);
   /* 3. T-142 v3: extra work you gave to chosen students in this period (blue) */
   var xs={},kk={};kids.forEach(function(s){kk[s.k]=s;});
@@ -334,7 +336,7 @@ function sheet(it,j){var x=STATIONS[curSt]&&STATIONS[curSt].a.x;return '<button 
 var DASHC={};
 function dashFor(slug){
   if(DASHC.hasOwnProperty(slug))return DASHC[slug];
-  var best=null,bl=-1,s=slug.replace(/\/+$/,'')+'/';
+  var best=null,bl=-1,s=slug.replace(/\/+$/,'').replace(/^(reel-test\/ep\d+)-(practice|test)$/,'$1')+'/';
   (window.DASHBOARDS||[]).forEach(function(d){var u=String(d.url||'');if(!/dashboard\.html$/.test(u)||/^desk\//.test(u)||u==='dashboard.html')return;
     var f=u.replace(/dashboard\.html$/,'');if(f&&s.indexOf(f)===0&&f.length>bl){bl=f.length;best={url:'/readings/'+u,name:d.name||u};}});
   if(!best&&WORK[slug])best={url:'/readings/'+WORK[slug][0],name:slug};
@@ -455,7 +457,7 @@ function drawBook(){
     h+='<th class="col'+(c.on?'':' off')+(c.x?' x':'')+'" draggable="true" data-slug="'+esc(c.key)+'" data-st="'+c.i+'"><div class="row1"><button type="button" class="mv" data-mv="-1" aria-label="Move left">\u25c0</button>'+
       '<input type="checkbox" class="inc" data-slug="'+esc(c.key)+'"'+(c.on?' checked':'')+' title="Count this in the average"><button type="button" class="mv" data-mv="1" aria-label="Move right">\u25b6</button></div>'+
       (c.x?'<span class="xt">\u2795 '+Object.keys(a.who).length+' student'+(Object.keys(a.who).length===1?'':'s')+'</span>':'')+
-      '<a class="ttl" href="'+esc(a.href||('/readings/'+a.slug+'/'))+'" target="_blank" rel="noopener">'+esc(a.title)+'</a><button type="button" class="cls" data-st="'+c.i+'">class</button>'+
+      '<a class="ttl" href="'+esc(a.href||hrefOf(a.slug))+'" target="_blank" rel="noopener">'+esc(a.title)+'</a><button type="button" class="cls" data-st="'+c.i+'">class</button>'+
       (db?'<a class="db" href="'+esc(db.url)+'" target="_blank" rel="noopener" title="Open the whole-class dashboard: '+esc(db.name)+'">\ud83d\udcca</a>':'')+'<br><button type="button" class="cp" data-cp="'+esc(c.key)+'" title="Copy this column for Synergy, in the order shown">copy</button></th>';});
   h+='</tr></thead><tbody>';
   var shown=0;
@@ -550,7 +552,7 @@ function openMenu(i,x,y){
   var a=STATIONS[i].a,db=dashFor(a.slug),m=$('menu');
   m.innerHTML='<button type="button" data-x="'+i+'">\u2795 Give to some students\u2026</button>'+
     (db?'<a href="'+esc(db.url)+'" target="_blank" rel="noopener">\ud83d\udcca Open the dashboard</a>':'')+
-    '<a href="'+esc(a.href||('/readings/'+a.slug+'/'))+'" target="_blank" rel="noopener">\u2197 Open the activity</a>'+
+    '<a href="'+esc(a.href||hrefOf(a.slug))+'" target="_blank" rel="noopener">\u2197 Open the activity</a>'+
     '<button type="button" data-cls="'+i+'">\u25a6 Spread every sheet</button>'+
     (a.pushed&&!a.x?'<button type="button" data-back="'+i+'">\u21a9 Take it back from Period '+esc(cur)+'</button>':'');
   m.style.left=Math.min(x,innerWidth-270)+'px';m.style.top=Math.min(y,innerHeight-190)+'px';m.classList.add('on');
@@ -566,7 +568,7 @@ document.addEventListener('click',function(e){
   if(LPfired&&stIndexFrom(e.target)!=null){e.preventDefault();e.stopPropagation();LPfired=false;return;}
   var m=e.target.closest('#menu');
   if(!m){closeMenu();}
-  else{var b=e.target.closest('[data-x]');if(b){closeMenu();var a=STATIONS[+b.dataset.x].a;xChoose({p:a.href||('/readings/'+a.slug+'/'),t:a.title});return;}
+  else{var b=e.target.closest('[data-x]');if(b){closeMenu();var a=STATIONS[+b.dataset.x].a;xChoose({p:a.href||hrefOf(a.slug),t:a.title});return;}
     var c=e.target.closest('[data-cls]');if(c){closeMenu();spread(+c.dataset.cls);return;}
     var bk=e.target.closest('[data-back]');if(bk){closeMenu();takeBack(+bk.dataset.back);return;}
     setTimeout(closeMenu,50);}
@@ -585,7 +587,7 @@ function xPick(){
 }
 function xList(q){
   q=q.toLowerCase().trim();var seen={},out=[];
-  STATIONS.forEach(function(st){var a=st.a,p=a.href||('/readings/'+a.slug+'/');if(seen[slugOf(p)])return;seen[slugOf(p)]=1;out.push({p:p,t:a.title,d:'on this desk'});});
+  STATIONS.forEach(function(st){var a=st.a,p=a.href||hrefOf(a.slug);if(seen[slugOf(p)])return;seen[slugOf(p)]=1;out.push({p:p,t:a.title,d:'on this desk'});});
   (window.CATALOG||[]).forEach(function(c){if(seen[slugOf(c.p)])return;seen[slugOf(c.p)]=1;out.push({p:c.p,t:c.t,d:c.g||''});});
   if(q)out=out.filter(function(o){return (o.t+' '+o.p+' '+o.d).toLowerCase().indexOf(q)>-1;});
   $('xl').innerHTML=out.slice(0,60).map(function(o,i){return '<button type="button" data-p="'+esc(o.p)+'" data-t="'+esc(o.t)+'"><b>'+esc(o.t)+'</b> <small>'+esc(slugOf(o.p))+(o.d?' \u00b7 '+esc(o.d):'')+'</small></button>';}).join('')||'<p style="padding:8px">Nothing matches.</p>';
