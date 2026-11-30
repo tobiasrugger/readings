@@ -230,7 +230,13 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};for(var k in x)h[k]=x[k];return h;}
 function getAll(path){var out=[],from=0,step=1000;function next(){return fetch(SUPA_URL+'/rest/v1/'+path,{headers:H({Range:from+'-'+(from+step-1),'Range-Unit':'items'})}).then(function(r){return r.ok?r.json():[];}).then(function(rows){out=out.concat(rows||[]);if(rows&&rows.length===step){from+=step;return next();}return out;});}return next();}
 function lp(e){return String(e||'').trim().toLowerCase().split('@')[0];}
-function slugOf(href){var p=String(href||'').split('?')[0].split('#')[0];return p.replace(/^https?:\/\/[^/]+/,'').replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');}
+function slugBase(href){var p=String(href||'').split('?')[0].split('#')[0];return p.replace(/^https?:\/\/[^/]+/,'').replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');}
+/* T-515 (Nov 30): a Story Check saves to the gradebook as reel-test/epNN-practice or reel-test/epNN-test (GAL_SLUG_KEEP),
+   but its push link is /readings/reel-test/epNN/ (or ?mode=test), so the desk matched nobody (P1 Story Check 3:
+   pile "0 of 25", header "not started", while the Story Check dashboard showed 55/67 turned in). Toby: practice and
+   test both count for the episode, so all three spellings become reel-test/epNN, and the student's best of them wins. */
+function canonSlug(sl){return String(sl||'').replace(/^(reel-test\/ep\d+)-(practice|test)$/,'$1');}
+function slugOf(href){return canonSlug(slugBase(href));}
 function band(c){ if(!c)return 'r'; var p=c.pct; if(p==null) return c.completion?'g':'y'; p=+p; return p>=100?'g':p>=70?'y':'r'; }
 function pctTxt(c){ if(!c)return 'not started'; if(c.pct==null) return c.completion?'done':'started'; return Math.round(+c.pct)+'%'; }
 
@@ -261,8 +267,8 @@ function load(){
     var seen={};STU=[];NOPER=[];
     (r[0]||[]).forEach(function(s){var k=lp(s.email);if(!k||seen[k])return;
       if(!s.period){if(s.kind!=='test'&&s.kind!=='teacher'){seen[k]=1;NOPER.push(((s.first_name||k)+' '+(s.last_name||'')).trim());}return;}seen[k]=1;STU.push({k:k,email:k+'@sfusd.edu',first:s.first_name||k,last:s.last_name||'',period:String(s.period),ro:(s.roster_order==null?null:+s.roster_order)});});
-    BEST={};(r[1]||[]).forEach(function(c){var k=lp(c.email);BEST[k]=BEST[k]||{};var o=BEST[k][c.slug];
-      if(!o||(+c.pct||0)>(+o.pct||0)||(o.pct==null&&c.pct!=null))BEST[k][c.slug]=c;});
+    BEST={};(r[1]||[]).forEach(function(c){var k=lp(c.email),sl=canonSlug(c.slug);if(sl!==c.slug)c=Object.assign({},c,{slug:sl});BEST[k]=BEST[k]||{};var o=BEST[k][sl];
+      if(!o||(+c.pct||0)>(+o.pct||0)||(o.pct==null&&c.pct!=null))BEST[k][sl]=c;});
     PUSH=r[2]||[];
     var ps={};STU.forEach(function(s){ps[s.period]=(ps[s.period]||0)+1;});
     var keys=Object.keys(ps).sort(function(a,b){return (+a)-(+b);});
