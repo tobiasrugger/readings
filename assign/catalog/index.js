@@ -27,6 +27,7 @@
  "favorites",
  "fluency",
  "four-agreements",
+ "games",
  "grammar",
  "grasshopper-ant",
  "greater-good",

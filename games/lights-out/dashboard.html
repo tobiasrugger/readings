@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lights Out (Story Game) · Teacher</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- T-523 (Dec 1 2026): dashboard for Story Game #1 "Lights Out" (readings/games/lights-out/). Reads eld103_donow unit 'game-lights-out',
+     one row per student (GAL04.key). Which room each student reached, every check (misses, "shown"), the prediction, the two written answers
+     with Mr. Toby's ✓/✗/note (marks.js; a ✗ lowers the score), the hardest questions, and 🌐 Pre-translate (song_tr slug 'game-lights-out'). -->
+<style>
+:root{--night:#1d2440;--night2:#2a3358;--ink:#141a30;--muted:#5a6280;--paper:#eef0f7}
+*{box-sizing:border-box}body{margin:0;font-family:'Nunito',system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--night);color:#fff;padding:48px 16px 14px 16px}header h1{margin:0;font-size:1.25rem}header p{margin:2px 0 0;font-size:.86rem;opacity:.9}header a{color:#ffd877}
+main{max-width:1400px;margin:0 auto;padding:14px}
+.box{background:#fff;border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:12px 14px;margin:0 0 14px}
+.box h2{margin:0 0 6px;font-size:1.05rem;color:var(--night2)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,button:not([data-gm]),input{font-family:inherit;font-size:.95rem;font-weight:700;border:2px solid var(--ink);border-radius:8px;padding:6px 10px;background:#fff}
+button:not([data-gm]){cursor:pointer;background:var(--night2);color:#fff}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border:1px solid #b9c0d4;padding:6px 8px;text-align:left;vertical-align:top}th{background:#e6e9f5;position:sticky;top:0}
+td.n{text-align:center;font-weight:800}.miss{color:#8a4b00;font-weight:800}.shown{background:#fff1bf;border-radius:6px;padding:0 4px;font-weight:800}.muted{color:var(--muted)}
+.wcell{min-width:320px}.cl{margin:0 0 8px;padding-bottom:6px;border-bottom:1px dashed #cfd6e1}.cl:last-child{border-bottom:0}.cl b{display:block}
+.pen{display:inline-block;background:#fff1bf;border:1px solid #d4a017;border-radius:6px;padding:0 5px;font-weight:900;margin-left:4px}
+#gate{position:fixed;inset:0;background:rgba(20,26,48,.96);display:flex;align-items:center;justify-content:center;z-index:100}#gate .box{max-width:340px}
+</style>
+</head>
+<body>
+<div id="gate"><div class="box"><h2>Teacher password</h2><input id="pw" type="password" onkeydown="if(event.key==='Enter')unlock()"> <button onclick="unlock()">Open</button><div id="gateErr" style="color:#b5451b;font-weight:800"></div></div></div>
+<header><h1>🔦 Story Game: Lights Out · ELD 101</h1><p>Student page: <a href="./" target="_blank">https://tobiasrugger.github.io/readings/games/lights-out/</a> · Paper version: <a href="./?print=1" target="_blank">?print=1</a> · All dashboards: <a href="/readings/dashboards/">https://tobiasrugger.github.io/readings/dashboards/</a></p></header>
+<main>
+<div class="box"><div class="row"><label>Period <select id="per" onchange="draw()"><option value="">all</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+ <label><input type="checkbox" id="onlyPen" onchange="draw()"> only rows with ✎ unmarked writing</label><button onclick="load()">↻ Reload</button><span id="sum" class="muted"></span></div></div>
+<div class="box"><h2>Hardest questions (right on the first try)</h2><div id="hard" class="muted">…</div></div>
+<div class="box wrap"><table><thead><tr><th>Student</th><th>P</th><th>Score</th><th>0–4</th><th>Room</th><th>Checks</th><th>Prediction</th><th>Writing (✓/✗)</th><th>Last saved</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="10">…</td></tr></tbody></table></div>
+<div class="box"><div id="pt"></div></div>
+</main>
+<script src="/readings/marks.js"></script>
+<script src="/readings/grade04.js"></script>
+<script src="content.js"></script>
+<script>
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PW='galileo2026',ROWS=[],G=window.GAMES['lights-out'],UNIT=G.unit,MARKCOL=true;
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function key(e){return window.GAL04&&GAL04.key?GAL04.key(e):String(e||'').trim().toLowerCase().split('@')[0];}
+function band(pct){return window.GAL04&&GAL04.band?GAL04.band(pct):'';}
+function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};if(x)for(var k in x)h[k]=x[k];return h;}
+function unlock(){if($('pw').value===PW){try{sessionStorage.setItem('tg_pw','1');}catch(e){}$('gate').style.display='none';start();}else $('gateErr').textContent='Not the right password.';}
+function start(){load();pre();}
+function off(m,k,a){return window.GALMARK?GALMARK.off(m,k,a):false;}
+function scoreOf(r){return G.score(r.payload||{},r.marks||{},off);}
+function load(){var sel='email,name,period,score,max_score,turned_in,payload,updated_at'+(MARKCOL?',marks':'');
+ fetch(SUPA_URL+'/rest/v1/eld103_donow?unit=eq.'+UNIT+'&select='+sel+'&order=updated_at.desc',{headers:H()})
+ .then(function(r){if(!r.ok&&MARKCOL){MARKCOL=false;throw 'retry';}return r.json();}).then(function(rows){
+  var by={};(rows||[]).forEach(function(r){var k=key(r.email);if(!by[k]||(r.score||0)>(by[k].score||0))by[k]=r;});
+  ROWS=Object.keys(by).map(function(k){return by[k];});ROWS.sort(function(a,b){return String(a.period).localeCompare(String(b.period))||String(a.name).localeCompare(String(b.name));});draw();
+ }).catch(function(e){if(e==='retry'){$('sum').textContent='⚠ The marks column is missing on eld103_donow, so ✓/✗ can’t save.';load();return;}$('tb').innerHTML='<tr><td colspan="10">Could not load.</td></tr>';});}
+function cell(R,id){var x=(R||{})[id];if(!x)return '<span class="muted">—</span>';return (x.done?'✓':'…')+(x.tries?' <span class="miss">'+x.tries+'×</span>':'')+(x.shown?' <span class="shown">shown</span>':'');}
+function written(r){var P=r.payload||{},out=[];G.WRITE.forEach(function(w){var a=String((P.W||{})[w.id]||'').trim();if(a)out.push({key:w.id,a:a,w:w});});return out;}
+function pens(r){return window.GALMARK?GALMARK.unmarked(r.marks||{},written(r)):0;}
+function ctl(r,k,a){return a&&window.GALMARK&&MARKCOL?GALMARK.controls(r.marks||{},k,a):'';}
+function writeCell(r){var p=pens(r),by={};written(r).forEach(function(x){by[x.key]=x;});
+ return (p?'<span class="pen">✎ '+p+'</span>':'')+G.WRITE.map(function(w,i){var x=by[w.id];return '<div class="cl"><span class="muted">'+(i+1)+'. '+esc(w.q)+'</span>'+(x?'<b>'+esc(x.a)+'</b>'+(G.wOk(w,x.a)?'':' <span class="miss">(not counted yet: under '+G.MINW(w)+' words or has ___)</span>')+ctl(r,w.id,x.a):'<b class="muted">—</b>')+'</div>';}).join('');}
+function draw(){var p=$('per').value,only=$('onlyPen').checked,list=ROWS.filter(function(r){return (!p||String(r.period)===p)&&(!only||pens(r)>0);});
+ var done=list.filter(function(r){var s=scoreOf(r);return s.score>=s.max;}).length;$('sum').textContent=list.length+' students · '+done+' finished';
+ $('tb').innerHTML=list.length?list.map(function(r){var P=r.payload||{},R=P.R||{},s=scoreOf(r),pct=s.max?Math.round(100*s.score/s.max):0,room=G.SCENES[Math.min(P.reach||0,G.SCENES.length-1)];
+  var checks=G.MC.map(function(m){return '<div>'+esc(m.id)+': '+cell(R,'m.'+m.id)+'</div>';}).join('')+'<div>drawer: '+cell(R,'f.'+G.FIND.id)+'</div>'+G.SPELL.map(function(x){return '<div>spell '+esc(x.w)+': '+cell(R,'s.'+x.id)+'</div>';}).join('');
+  return '<tr data-email="'+esc(r.email)+'"><td><b>'+esc(r.name)+'</b><br><span class="muted" style="font-size:.8rem">'+esc(key(r.email))+'</span></td><td class="n">'+esc(r.period)+'</td><td class="n">'+s.score+'/'+s.max+'</td><td class="n">'+band(pct)+'</td>'+
+   '<td>'+esc(room.name)+'<br><span class="muted">'+Object.keys(P.seen||{}).length+' things tapped · '+(P.bag||[]).length+' words</span></td><td style="font-size:.82rem">'+checks+'</td>'+
+   '<td>'+esc((P.op||{})[G.OP.id]||'—')+'</td><td class="wcell">'+writeCell(r)+'</td>'+
+   '<td class="muted" style="font-size:.8rem">'+esc(new Date(r.updated_at).toLocaleString())+(P.lion?'<br>🦁 found the lion':'')+(P.vm?'<br>📱 played message '+P.vm+'×':'')+(P.browserTranslated?'<br>⚠ Chrome translate was on':'')+'</td>'+
+   '<td><a href="./?view=teacher&email='+encodeURIComponent(r.email)+'" target="_blank">👀 view</a></td></tr>';}).join(''):'<tr><td colspan="10">No work yet.</td></tr>';
+ drawHard(list);}
+function drawHard(list){var ids=G.MC.map(function(m){return {id:'m.'+m.id,q:m.q};}).concat([{id:'f.'+G.FIND.id,q:G.FIND.q}]).concat(G.SPELL.map(function(s){return {id:'s.'+s.id,q:'Spell: '+s.w};}));
+ var st=ids.map(function(it){var n=0,miss=0,first=0;list.forEach(function(r){var x=((r.payload||{}).R||{})[it.id];if(!x||!x.done)return;n++;miss+=x.tries||0;if(x.first)first++;});return {q:it.q,n:n,miss:miss,pct:n?Math.round(100*first/n):null};}).filter(function(x){return x.n;});
+ st.sort(function(a,b){return a.pct-b.pct;});
+ $('hard').innerHTML=st.length?st.slice(0,6).map(function(x){return '<div><b>'+x.pct+'%</b> right first try · '+esc(x.q)+' <span class="muted">('+x.n+' students, '+x.miss+' misses)</span></div>';}).join(''):'No answers yet.';}
+GALMARK.bind(document.body,function(k,c){var tr=c.closest('tr'),email=tr&&tr.getAttribute('data-email');var r=ROWS.filter(function(x){return x.email===email;})[0];if(!r)return null;
+ var it=written(r).filter(function(x){return x.key===k;})[0];if(!it)return null;
+ return {table:'eld103_donow',filter:'email=eq.'+encodeURIComponent(r.email)+'&unit=eq.'+UNIT,ans:it.a,after:function(m){r.marks=m;var s=scoreOf(r);r.score=s.score;
+  fetch(SUPA_URL+'/rest/v1/eld103_donow?email=eq.'+encodeURIComponent(r.email)+'&unit=eq.'+UNIT,{method:'PATCH',headers:H({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({score:s.score})}).catch(function(){});
+  setTimeout(draw,50);}};});
+function pre(){if(!window.GAL||!GAL.pretr)return;
+ GAL.pretr({host:'#pt',title:'Pre-translate Lights Out',
+  items:[{key:G.unit,title:'Lights Out · every word, sentence, question and direction',lines:function(){return G.lines().map(function(s){return {src:s,slug:G.trSlug,mode:s.split(/\s+/).length<=3?'word':'sentence'};});}}],
+  langs:[['Spanish','Spanish'],['Chinese (Simplified)','Mandarin'],['Cantonese','Cantonese'],['Arabic','Arabic'],['Vietnamese','Vietnamese'],['Thai','Thai'],['Nepali','Nepali'],['Russian','Russian'],
+   ['Darija','Darija'],['Urdu','Urdu'],['Tagalog','Tagalog'],['French','French'],['Korean','Korean'],['Hindi','Hindi'],['Somali','Somali']],page:'/readings/games/lights-out/dashboard.html'});}
+try{if(sessionStorage.getItem('tg_pw')){$('gate').style.display='none';load();window.addEventListener('load',pre);}}catch(e){}
+</script>
+<script src="/readings/pretr.js"></script>
+</body>
+</html>
