@@ -88,6 +88,7 @@
  "toolkits",
  "topic-sentence",
  "tyma-vocab",
+ "vacation",
  "verbs",
  "vocab",
  "voices",

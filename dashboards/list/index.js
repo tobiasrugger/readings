@@ -90,6 +90,7 @@ window.DASHBOARD_FILES = [
   'this-is-how',
   'toolkits',
   'trail',
+  'vacation',
   'verbs',
   'vocab',
   'voices',
