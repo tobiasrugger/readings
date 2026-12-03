@@ -41,6 +41,7 @@ window.DASHBOARD_FILES = [
   'greater-good',
   'group',
   'groups',
+  'habits',
   'health',
   'holidays',
   'landlady',

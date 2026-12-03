@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student habits · all periods</title>
+<script src="/readings/icon.js" data-teacher></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- T-531 (Dec 3 2026): ONE teacher screen for every student in every period, sortable five ways:
+     1 fast finishers (active time vs the median for that page, fast + low score flagged)
+     2 browser whole-page translation (habit_log chrome_tr + older page_translation canary rows)
+     3 speed after a push (class_assignments.created_at -> first attempt at the "done" score)
+     4 tap-to-translate use (practice_log.trs, counted by std.js)
+     5 reading level: assigned (student_profiles.read_level, set here) vs used (habit_log level, reel_views, news_work)
+     One student = GAL.key (username, part of the email before @), T-299. Reads only, except the Assigned level select. -->
+<style>
+:root{--ink:#2B2233;--bg:#f6f2ea;--card:#fff;--line:#2B2233;--muted:#5d536a;--red:#b3261e;--green:#1f8a4c;--blue:#2457a6;--gold:#b07405;--soft:#fbf9f4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-size:17px;line-height:1.45}
+#gal04-back{position:absolute;top:10px;left:10px;z-index:50;background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:800;text-decoration:none;box-shadow:0 3px 0 rgba(43,34,51,.25)}
+main{max-width:1320px;margin:0 auto;padding:62px 16px 40px}
+h1{font-size:28px;margin:0 0 6px}
+.box{background:var(--card);border:2px solid var(--line);border-radius:14px;box-shadow:0 4px 0 rgba(43,34,51,.22);padding:14px 18px;margin:16px 0;overflow:hidden}
+.box h2{margin:0 0 8px;font-size:21px}
+.lbl{display:block;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px}
+.muted{color:var(--muted)}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.ctl{display:flex;flex-direction:column}
+button,select,input[type=search]{font:inherit;font-weight:800;border:2px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;color:var(--ink)}
+input[type=search]{border-radius:10px;font-weight:700;cursor:text;width:190px}
+button.on{background:var(--ink);color:#fff}
+.lens{display:flex;gap:8px;flex-wrap:wrap}
+.lens button{border-radius:12px;padding:6px 12px;text-align:left}
+.lens button small{display:block;font-weight:700;font-size:12px;opacity:.8}
+.why svg{float:right;width:200px;height:120px;margin:0 0 6px 16px}
+.why p{margin:4px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.card{border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff;box-shadow:0 3px 0 rgba(43,34,51,.18)}
+.card b{display:block;font-size:28px;line-height:1.1}
+.card span{color:var(--muted);font-weight:700;font-size:15px}
+.tscroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:1080px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #cfc6b4;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);cursor:pointer;white-space:nowrap;position:sticky;top:0;background:#fff}
+th.sorted{color:var(--ink);text-decoration:underline}
+tr.st{cursor:pointer}
+tr.st:hover td{background:#fff8e6}
+tr.open td{background:#fff3cf}
+tr.detail td{background:var(--soft);padding:8px 8px 16px 24px}
+td.nm{font-weight:900;min-width:160px}
+.big{font-weight:900;font-size:19px}
+.pill{display:inline-block;border:2px solid var(--line);border-radius:999px;padding:0 8px;font-weight:900;font-size:13px;margin:1px 2px 1px 0;white-space:nowrap;background:#fff}
+.p-red{border-color:var(--red);color:var(--red)}
+.p-gold{border-color:var(--gold);color:var(--gold)}
+.p-green{border-color:var(--green);color:var(--green)}
+.p-grey{border-color:#9b92a6;color:#7b7286}
+.p-blue{border-color:var(--blue);color:var(--blue)}
+.zero{color:#9b92a6}
+.mini{width:100%;min-width:0;font-size:15px;margin:4px 0 10px}
+.mini td,.mini th{padding:3px 6px;position:static}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.dbox{border:2px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px}
+.dbox h3{margin:0 0 4px;font-size:16px}
+select.lv{padding:2px 8px;border-radius:8px;font-size:15px}
+#gate{max-width:380px;margin:120px auto}
+#gate input{font:inherit;border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+#err{color:var(--red);font-weight:800}
+.warn{border-color:var(--gold);background:#fffaf0}
+a{color:var(--blue);font-weight:700}
+</style>
+</head>
+<body>
+<a id="gal04-back" href="https://tobiasrugger.github.io/readings/dashboards/">← All dashboards</a>
+
+<div id="gate" class="box">
+  <h2>Teacher password</h2>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="password">
+  <div class="row" style="margin-top:10px"><button id="go">Open</button><span id="err"></span></div>
+</div>
+
+<main id="app" style="display:none">
+  <h1>Student habits — every period, one screen</h1>
+
+  <div class="box why">
+    <svg viewBox="0 0 200 120" aria-hidden="true">
+      <rect x="6" y="14" width="120" height="92" rx="8" fill="#fff" stroke="#2B2233" stroke-width="3"/>
+      <rect x="14" y="24" width="104" height="12" rx="3" fill="#e9e2d3"/>
+      <rect x="14" y="42" width="70" height="8" rx="3" fill="#cfe7d8"/><rect x="88" y="42" width="30" height="8" rx="3" fill="#f6d2cf"/>
+      <rect x="14" y="56" width="92" height="8" rx="3" fill="#cfe7d8"/>
+      <rect x="14" y="70" width="40" height="8" rx="3" fill="#f6d2cf"/><rect x="58" y="70" width="20" height="8" rx="3" fill="#fde7b0"/>
+      <rect x="14" y="84" width="84" height="8" rx="3" fill="#d4e1f5"/>
+      <circle cx="152" cy="52" r="26" fill="#fde7b0" stroke="#2B2233" stroke-width="3"/>
+      <path d="M152 34v18l12 8" fill="none" stroke="#2B2233" stroke-width="4" stroke-linecap="round"/>
+      <path d="M140 92l12-12 12 12" fill="none" stroke="#b3261e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="138" y="114" font-family="Nunito" font-weight="900" font-size="13" fill="#2B2233">fast?</text>
+    </svg>
+    <span class="lbl">What this shows</span>
+    <p>Every student in every period, one row each. Pick a lens to sort by it; click any row for the details. Click a column heading to sort by that column.</p>
+    <p class="muted" style="font-size:15px">Students are matched by username (the part of the email before @). Time = active minutes std.js counted on each page (visible tab, student working). Nothing here is shown to students.</p>
+  </div>
+
+  <div class="box">
+    <span class="lbl">Sort by</span>
+    <div class="lens" id="lens">
+      <button data-l="fast" class="on">⚡ 1 · Fast finishers<small>much faster than the class; fast + low score first</small></button>
+      <button data-l="tr">🌐 2 · Browser translation<small>whole page translated anyway</small></button>
+      <button data-l="speed">📬 3 · Speed after posting<small>dragging first</small></button>
+      <button data-l="taps">👆 4 · Tap-to-translate<small>fewest taps first</small></button>
+      <button data-l="level">📖 5 · Reading level<small>used ≠ assigned, switchers first</small></button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="ctl"><span class="lbl">Period</span><select id="per"><option value="">All periods</option></select></div>
+      <div class="ctl"><span class="lbl">Time</span><select id="range"><option value="14">Last 2 weeks</option><option value="30" selected>Last 30 days</option><option value="120">Whole year</option></select></div>
+      <div class="ctl"><span class="lbl">“Done” means</span><select id="done"><option value="0.5">50% or more</option><option value="0.8" selected>80% or more</option><option value="1">100%</option></select></div>
+      <div class="ctl"><span class="lbl">Find</span><input id="q" type="search" placeholder="name or username"></div>
+      <button id="refresh">↻ Reload</button>
+      <button id="csv">⬇ CSV</button>
+      <span id="count" class="muted"></span>
+    </div>
+  </div>
+
+  <div id="notes"></div>
+  <div class="cards" id="cards"></div>
+
+  <div class="box">
+    <div class="tscroll"><table id="tbl"></table></div>
+  </div>
+
+  <div class="box">
+    <span class="lbl">How each column is worked out</span>
+    <ul style="margin:4px 0 0 18px;padding:0;font-size:15px">
+      <li><b>⚡ Fast:</b> for each page a student has a score on, their active time is compared with the median of everyone with a score on it (only pages with 5+ students; work from the last 12 hours waits until tomorrow). Under 40% of the median = fast. Fast with a best score under 60% = <b>fast + low</b>. Short pages (median under 3 minutes) are skipped.</li>
+      <li><b>🌐 Browser translation:</b> track.js turns Chrome's page translation off (T-463) and keeps a hidden English sentence on every page. If it changes anyway (Edge, an extension, another way round), that page is logged. Older pages logged the same thing before Nov 17; those rows are counted too.</li>
+      <li><b>📬 Speed:</b> every push on the Push page (or a Desk extra) since the start date, for every student in that period. Days from the push to the first time the score reached “done”. Not done after 4 days = dragging. Pushes less than 4 days old that aren't done yet are not counted.</li>
+      <li><b>👆 Taps:</b> translations a student asked for by tapping (the translator or its saved copy), counted by std.js. Words with a translation written into the page (ELD 103 story rails) are not counted yet.</li>
+      <li><b>📖 Level:</b> “Assigned” is the level you choose here (saved for each student). “Used” is what the student's pages saved: Story Reel A/B/C, news levels, Easier/Harder on story pages, from Dec 3 on every page that saves a level. ↕ = switched level on the same page.</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PASSWORD='galileo2026';
+var FAST_RATIO=0.4, LOW_PCT=0.6, MIN_FINISHERS=5, MIN_MEDIAN_SECS=180, DRAG_DAYS=4;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function key(e){return String(e==null?'':e).trim().toLowerCase().split('@')[0].replace(/\s+/g,'');}
+/* same slug rule as track.js SLUG and desk/dashboard.html slugOf */
+function slugBase(href){var p=String(href||'').split('?')[0].split('#')[0];return p.replace(/^https?:\/\/[^/]+/,'').replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/^index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');}
+function slugOf(href){var sl=slugBase(href);if(/^reel-test\/ep\d+$/.test(sl))return sl+(/[?&]mode=test\b/.test(String(href||''))?'-test':'-practice');return sl;}
+function laDay(d){try{return d.toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});}catch(e){return d.toISOString().slice(0,10);}}
+function shortDay(t){if(!t)return'';try{return new Date(t).toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric'});}catch(e){return String(t).slice(5,10);}}
+function mins(s){var m=(s||0)/60;return m<10?(Math.round(m*10)/10):Math.round(m);}
+function median(a){if(!a.length)return 0;var b=a.slice().sort(function(x,y){return x-y;}),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2;}
+var TEST_RE=/^(test|robot|demo|teacher|ruggert|mrtoby|toby)/;
+var COURSE={'1':'101','4':'101','6':'101','3':'103','5':'103'};
+
+var ST={lens:'fast',sortCol:null,sortDir:1,open:{},data:null,rows:[],notes:[]};
+
+function tryPw(){if($('pw').value===PASSWORD){try{sessionStorage.setItem('dash_ok','1');}catch(e){}open_();}else $('err').textContent='Not the right password.';}
+function open_(){$('gate').style.display='none';$('app').style.display='block';load();}
+$('go').addEventListener('click',tryPw);
+$('pw').addEventListener('keydown',function(e){if(e.key==='Enter')tryPw();});
+$('refresh').addEventListener('click',load);
+$('range').addEventListener('change',load);
+$('per').addEventListener('change',draw);
+$('done').addEventListener('change',function(){compute();draw();});
+$('q').addEventListener('input',draw);
+$('csv').addEventListener('click',csv);
+Array.prototype.forEach.call(document.querySelectorAll('#lens button'),function(b){b.addEventListener('click',function(){
+  ST.lens=b.dataset.l;ST.sortCol=null;document.querySelectorAll('#lens button').forEach(function(x){x.classList.toggle('on',x===b);});draw();});});
+try{if(sessionStorage.getItem('dash_ok')==='1')open_();}catch(e){}
+
+function hdr(extra){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};for(var k in extra)h[k]=extra[k];return h;}
+function get(path){
+  var out=[],step=1000;
+  function page(from){
+    return fetch(SUPA_URL+'/rest/v1/'+path,{headers:hdr({'Range-Unit':'items',Range:from+'-'+(from+step-1)})})
+      .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(r.status+' '+t.slice(0,160));});return r.json();})
+      .then(function(rows){out=out.concat(rows||[]);return (rows&&rows.length===step&&from<80000)?page(from+step):out;});
+  }
+  return page(0);
+}
+/* a source that may not exist yet (before the T-531 SQL) comes back empty, with a note */
+function soft(path,label){return get(path).catch(function(e){ST.notes.push(label+': '+e.message);return null;});}
+function since(){var r=+$('range').value;if(r>=120)return '2026-08-17';return laDay(new Date(Date.now()-r*864e5));}
+
+function load(){
+  $('count').textContent='Loading…';ST.notes=[];
+  var d=since(), dT=d+'T00:00:00';
+  Promise.all([
+    get('students?select=*'),
+    get('activity_attempts?select=email,slug,score,max_score,completed_at&completed_at=gte.'+dT+'&order=completed_at.asc'),
+    soft('practice_log?select=who,email,day,page,secs,trs&day=gte.'+d,'practice_log'),
+    soft('class_assignments?select=area,period,email,href,title,created_at&area=in.(site,vocab)&created_at=gte.'+dT+'&order=created_at.asc','class_assignments'),
+    soft('habit_log?select=who,page,kind,value,n,first_at,last_at,detail&last_at=gte.'+dT,'habit_log (run the T-531 SQL)'),
+    soft('page_translation?select=email,set_slug,observed,updated_at&updated_at=gte.'+dT,'page_translation'),
+    soft('student_profiles?select=email,read_level','student_profiles.read_level (run the T-531 SQL)'),
+    get('reel_views?select=email,episode,level,tier,updated_at&updated_at=gte.'+dT).catch(function(){return soft('reel_views?select=email,episode,level,updated_at&updated_at=gte.'+dT,'reel_views');}),
+    soft('news_work?select=email,slug,level,updated_at&updated_at=gte.'+dT,'news_work')
+  ]).then(function(r){
+    ST.data={students:r[0]||[],att:r[1]||[],pl:r[2]||[],push:r[3]||[],hab:r[4]||[],ptr:r[5]||[],prof:r[6]||[],reel:r[7]||[],news:r[8]||[]};
+    ST.habitsOk=!!r[4]; ST.profOk=!!r[6];
+    compute(); fillPeriods(); draw();
+  }).catch(function(e){
+    $('count').textContent='';
+    $('tbl').innerHTML='<tr><td><b>Could not load.</b> '+esc(e.message)+'</td></tr>';
+  });
+}
+
+function fillPeriods(){
+  var ps={};Object.keys(ST.S).forEach(function(k){if(ST.S[k].period)ps[ST.S[k].period]=1;});
+  var cur=$('per').value;
+  $('per').innerHTML='<option value="">All periods</option>'+Object.keys(ps).sort().map(function(p){return '<option value="'+esc(p)+'">Period '+esc(p)+(COURSE[p]?' · ELD '+COURSE[p]:'')+'</option>';}).join('');
+  $('per').value=cur;
+}
+
+/* ================= the five lenses ================= */
+function compute(){
+  var D=ST.data, S={}, doneAt=+$('done').value;
+  function stu(k){return S[k]||(S[k]={k:k,name:'',period:'',email:'',fast:[],fastN:0,fastLow:0,
+    tr:{},trN:0,trLast:'',push:[],p12:0,p34:0,pdrag:0,pDays:[],taps:0,secs:0,
+    lv:{},lvPages:{},assigned:'',tier:'',switched:0,inRoster:false});}
+  /* roster: every student in every period */
+  D.students.forEach(function(s){var k=key(s.email);if(!k||TEST_RE.test(k))return;var o=stu(k);o.inRoster=true;
+    var nm=s.name||[s.first_name,s.last_name].filter(Boolean).join(' ');
+    if(nm&&!o.name)o.name=nm; if(s.period!=null&&s.period!==''&&!o.period)o.period=String(s.period); if(!o.email)o.email=String(s.email).toLowerCase();});
+  function ok(k){return k&&!TEST_RE.test(k)&&S[k]&&S[k].inRoster;}
+
+  /* attempts: best % and first time "done", per student + page */
+  var A={};
+  D.att.forEach(function(a){var k=key(a.email);if(!ok(k)||!a.slug||!(a.max_score>0))return;var pct=(+a.score||0)/a.max_score;
+    var x=A[k+'|'+a.slug]||(A[k+'|'+a.slug]={k:k,slug:a.slug,best:0,first:null,last:''});
+    if(pct>x.best)x.best=pct; if(a.completed_at>x.last)x.last=a.completed_at;
+    if(pct>=doneAt-1e-9&&(!x.first||a.completed_at<x.first))x.first=a.completed_at;});
+  ST.A=A;
+
+  /* practice log: active seconds per student + page; taps */
+  var T={};
+  D.pl.forEach(function(p){var k=p.who||key(p.email);if(!ok(k))return;var sl=slugBase(p.page);
+    T[k+'|'+sl]=(T[k+'|'+sl]||0)+(+p.secs||0); S[k].taps+=(+p.trs||0); S[k].secs+=(+p.secs||0);});
+
+  /* 1 FAST: compare each finisher's time with the page median */
+  var bySlug={};
+  /* every student with a score on the page counts, finished or not: someone who rushes and stops at 40% is the
+     point of this lens. A page still being worked on (score in the last 12 hours) waits until tomorrow. */
+  var quiet=Date.now()-12*36e5;
+  Object.keys(A).forEach(function(id){var x=A[id];if(Date.parse(x.last)>quiet)return;var t=T[id]||0;if(t<=0)return;(bySlug[x.slug]||(bySlug[x.slug]=[])).push({x:x,t:t});});
+  ST.med={};
+  Object.keys(bySlug).forEach(function(sl){var L=bySlug[sl];if(L.length<MIN_FINISHERS)return;var m=median(L.map(function(o){return o.t;}));ST.med[sl]=m;
+    if(m<MIN_MEDIAN_SECS)return;
+    L.forEach(function(o){var r=o.t/m;if(r<FAST_RATIO){var s=S[o.x.k];var low=o.x.best<LOW_PCT;
+      s.fast.push({slug:sl,t:o.t,med:m,ratio:r,best:o.x.best,low:low});s.fastN++;if(low)s.fastLow++;}});});
+
+  /* 2 BROWSER TRANSLATION */
+  D.hab.forEach(function(h){if(h.kind!=='chrome_tr')return;var k=h.who;if(!ok(k))return;var s=S[k];
+    var e=s.tr[h.page]||(s.tr[h.page]={n:0,last:''});e.n+=(+h.n||1);if(h.last_at>e.last)e.last=h.last_at;});
+  D.ptr.forEach(function(p){var k=key(p.email);if(!ok(k))return;var s=S[k],pg=p.set_slug||'?';
+    var e=s.tr[pg]||(s.tr[pg]={n:0,last:'',old:true});e.n+=1;if(p.updated_at>e.last)e.last=p.updated_at;if(p.observed)e.seen=p.observed;});
+  Object.keys(S).forEach(function(k){var s=S[k];s.trN=Object.keys(s.tr).length;Object.keys(s.tr).forEach(function(p){if(s.tr[p].last>s.trLast)s.trLast=s.tr[p].last;});});
+
+  /* 3 SPEED AFTER POSTING */
+  var now=Date.now(), pushes={};
+  D.push.forEach(function(p){var sl=slugOf(p.href);if(!sl)return;var per=String(p.period==null?'':p.period);
+    var who=per==='extra'?key(p.email):'';var id=(who?'x:'+who:per)+'|'+sl;
+    if(!pushes[id])pushes[id]={per:per,who:who,slug:sl,title:p.title||sl,at:p.created_at};});
+  Object.keys(pushes).forEach(function(id){var P=pushes[id],at=Date.parse(P.at),ks;
+    if(P.who)ks=ok(P.who)?[P.who]:[];
+    else ks=Object.keys(S).filter(function(k){return S[k].inRoster&&(P.per==='all'||S[k].period===P.per);});
+    ks.forEach(function(k){var x=A[k+'|'+P.slug],s=S[k],days=null,b;
+      if(x&&x.first){days=Math.max(0,(Date.parse(x.first)-at)/864e5);b=days<=2?'12':(days<=DRAG_DAYS?'34':'drag');}
+      else if((now-at)/864e5>DRAG_DAYS){b='drag';}
+      else return;   /* still inside the 4 days */
+      s.push.push({slug:P.slug,title:P.title,at:P.at,days:days,b:b,best:x?x.best:0});
+      if(b==='12')s.p12++;else if(b==='34')s.p34++;else s.pdrag++;
+      if(days!=null)s.pDays.push(days);});});
+
+  /* 5 LEVEL */
+  D.prof.forEach(function(p){var k=key(p.email);if(ok(k)&&p.read_level)S[k].assigned=String(p.read_level);});
+  function used(k,page,v,when,src){if(!ok(k)||!v)return;var s=S[k];v=String(v);
+    if(/^[abc]$/i.test(v))v=v.toUpperCase();else if(/^(easy|easier)$/i.test(v))v='Easier';else if(/^(hard|harder)$/i.test(v))v='Harder';
+    s.lv[v]=(s.lv[v]||0)+1;var pg=s.lvPages[page]||(s.lvPages[page]={vals:{},src:src,last:''});pg.vals[v]=1;if(when>pg.last)pg.last=when;}
+  D.hab.forEach(function(h){if(h.kind==='level')used(h.who,h.page,h.value,h.last_at,'page');});
+  D.reel.forEach(function(r){var k=key(r.email);used(k,'reel '+r.episode,r.level,r.updated_at,'reel');if(ok(k)&&r.tier&&(!S[k].tierAt||r.updated_at>S[k].tierAt)){S[k].tier=r.tier;S[k].tierAt=r.updated_at;}});
+  D.news.forEach(function(n){used(key(n.email),'news '+n.slug,n.level,n.updated_at,'news');});
+  Object.keys(S).forEach(function(k){var s=S[k];s.switched=Object.keys(s.lvPages).filter(function(p){return Object.keys(s.lvPages[p].vals).length>1;}).length;
+    var top='',tn=0;Object.keys(s.lv).forEach(function(v){if(/^[ABC]$/.test(v)&&s.lv[v]>tn){top=v;tn=s.lv[v];}});s.lvTop=top;
+    s.lvGap=(s.assigned&&top)?('ABC'.indexOf(top)-'ABC'.indexOf(s.assigned)):0;});
+  ST.S=S;
+}
+
+/* ================= drawing ================= */
+var COLS=[
+  {id:'name',t:'Student',v:function(s){return (s.name||s.k).toLowerCase();}},
+  {id:'per',t:'Per.',v:function(s){return +s.period||99;}},
+  {id:'fast',t:'⚡ Fast',v:function(s){return s.fastLow*100+s.fastN;},desc:true},
+  {id:'tr',t:'🌐 Browser translated',v:function(s){return s.trN;},desc:true},
+  {id:'speed',t:'📬 After a push',v:function(s){return s.pdrag*1000+s.p34*10-s.p12*0.01+(s.pDays.length?median(s.pDays)/100:0);},desc:true},
+  {id:'taps',t:'👆 Taps',v:function(s){return s.taps+(s.secs?0:1e6);}},
+  {id:'level',t:'📖 Level',v:function(s){return Math.abs(s.lvGap)*100+s.switched*10+(s.assigned?0:1);},desc:true}
+];
+function rowsNow(){
+  var p=$('per').value,q=$('q').value.trim().toLowerCase();
+  return Object.keys(ST.S).map(function(k){return ST.S[k];}).filter(function(s){
+    if(!s.inRoster)return false; if(p&&s.period!==p)return false;
+    if(q&&(s.name||'').toLowerCase().indexOf(q)<0&&s.k.indexOf(q)<0)return false; return true;});
+}
+function sorted(L){
+  var col=COLS.filter(function(c){return c.id===(ST.sortCol||ST.lens);})[0]||COLS[2];
+  var dir=ST.sortCol?ST.sortDir:(col.desc?-1:1);
+  return L.sort(function(a,b){var x=col.v(a),y=col.v(b);if(x<y)return -dir;if(x>y)return dir;return (a.name||a.k).localeCompare(b.name||b.k);});
+}
+function pill(txt,cls,title){return '<span class="pill '+(cls||'')+'"'+(title?' title="'+esc(title)+'"':'')+'>'+txt+'</span>';}
+function cellFast(s){if(!s.fastN)return '<span class="zero">—</span>';return (s.fastLow?pill('⚡ '+s.fastLow+' fast + low','p-red'):'')+(s.fastN-s.fastLow?pill((s.fastN-s.fastLow)+' fast','p-gold'):'');}
+function cellTr(s){if(!s.trN)return '<span class="zero">—</span>';return pill('🌐 '+s.trN+' page'+(s.trN>1?'s':''),'p-red')+' <span class="muted" style="font-size:13px">last '+esc(shortDay(s.trLast))+'</span>';}
+function cellSpeed(s){var n=s.p12+s.p34+s.pdrag;if(!n)return '<span class="zero">no pushes</span>';
+  return pill(s.p12+' in 1–2 d','p-green','done within 2 days')+pill(s.p34+' in 3–4 d','p-gold')+pill(s.pdrag+' dragging','p-red','not done after 4 days, or done later')+
+    (s.pDays.length?' <span class="muted" style="font-size:13px">median '+(Math.round(median(s.pDays)*10)/10)+' d</span>':'');}
+function cellTaps(s){var rate=s.secs>=600?Math.round(s.taps/(s.secs/600)*10)/10:null;
+  if(!s.secs&&!s.taps)return '<span class="zero">no practice logged</span>';
+  return '<span class="big'+(s.taps?'':' zero')+'">'+s.taps+'</span>'+(s.taps?'':' '+pill('never','p-red'))+
+    ' <span class="muted" style="font-size:13px">'+(rate!=null?rate+' per 10 min · ':'')+mins(s.secs)+' min active</span>';}
+function cellLevel(s){
+  var sel='<select class="lv" data-k="'+esc(s.k)+'"'+(ST.profOk?'':' disabled title="Run the T-531 SQL first"')+'>'+['','A','B','C'].map(function(v){return '<option value="'+v+'"'+(s.assigned===v?' selected':'')+'>'+(v||'–')+'</option>';}).join('')+'</select>';
+  var u=Object.keys(s.lv).sort().map(function(v){var c=v===s.assigned?'p-green':(/^[ABC]$/.test(v)&&s.assigned?'p-gold':'p-blue');return pill(esc(v)+' ×'+s.lv[v],c);}).join('');
+  var gap=s.lvGap>0?pill('↑ harder than assigned','p-gold'):s.lvGap<0?pill('↓ easier than assigned','p-red'):'';
+  return '<span class="muted" style="font-size:13px">assigned</span> '+sel+(s.tier?' <span class="muted" style="font-size:13px">reel tier '+esc(s.tier)+'</span>':'')+
+    '<br><span class="muted" style="font-size:13px">used</span> '+(u||'<span class="zero">nothing saved yet</span>')+(s.switched?pill('↕ switched on '+s.switched,'p-blue'):'')+gap;}
+
+function cards(L){
+  var n=L.length,fl=0,tr=0,zero=0,drag=0,sw=0,tot=0;
+  L.forEach(function(s){if(s.fastLow)fl++;if(s.trN)tr++;if(s.secs>=600&&!s.taps)zero++;if(s.pdrag>s.p12+s.p34&&s.pdrag)drag++;if(s.switched)sw++;tot+=s.taps;});
+  $('cards').innerHTML=[
+    [n,'students shown'],[fl,'⚡ fast + low on 1+ page'],[tr,'🌐 browser-translated a page'],
+    [drag,'📬 mostly dragging'],[zero,'👆 0 taps (10+ active min)'],[tot,'👆 taps in all'],[sw,'📖 switched level']
+  ].map(function(c){return '<div class="card"><b>'+c[0]+'</b><span>'+c[1]+'</span></div>';}).join('');
+}
+function draw(){
+  if(!ST.S)return;
+  var L=sorted(rowsNow());cards(L);
+  var notes=ST.notes.slice();
+  if(!ST.habitsOk)notes.unshift('The new habits log is not set up yet, so browser translation and level use show older data only. Run the T-531 SQL in Supabase.');
+  $('notes').innerHTML=notes.length?'<div class="box warn"><span class="lbl">Heads up</span>'+notes.map(function(t){return '<div>'+esc(t)+'</div>';}).join('')+'</div>':'';
+  var cur=ST.sortCol||ST.lens;
+  var h='<tr>'+COLS.map(function(c){return '<th data-c="'+c.id+'"'+(c.id===cur?' class="sorted"':'')+'>'+c.t+'</th>';}).join('')+'</tr>';
+  L.forEach(function(s){
+    h+='<tr class="st'+(ST.open[s.k]?' open':'')+'" data-k="'+esc(s.k)+'"><td class="nm">'+esc(s.name||s.k)+'<div class="muted" style="font-size:12px;font-weight:700">'+esc(s.k)+'</div></td>'+
+      '<td>'+esc(s.period||'?')+'</td><td>'+cellFast(s)+'</td><td>'+cellTr(s)+'</td><td>'+cellSpeed(s)+'</td><td>'+cellTaps(s)+'</td><td>'+cellLevel(s)+'</td></tr>';
+    if(ST.open[s.k])h+='<tr class="detail"><td colspan="7">'+detail(s)+'</td></tr>';
+  });
+  if(!L.length)h+='<tr><td colspan="7" class="muted">No students match.</td></tr>';
+  $('tbl').innerHTML=h;
+  $('count').textContent=L.length+' students · since '+shortDay(since()+'T12:00:00');
+}
+function pct(x){return Math.round((x||0)*100)+'%';}
+function detail(s){
+  var b='<div class="dgrid">';
+  b+='<div class="dbox"><h3>⚡ Fast pages</h3>'+(s.fast.length?'<table class="mini"><tr><th>Page</th><th>Their min</th><th>Median</th><th>Best</th></tr>'+
+    s.fast.sort(function(a,b){return a.ratio-b.ratio;}).map(function(f){return '<tr><td>'+esc(f.slug)+'</td><td>'+mins(f.t)+'</td><td>'+mins(f.med)+'</td><td>'+(f.low?pill(pct(f.best),'p-red'):pct(f.best))+'</td></tr>';}).join('')+'</table>':'<div class="muted">None.</div>')+'</div>';
+  var tp=Object.keys(s.tr);
+  b+='<div class="dbox"><h3>🌐 Browser translation</h3>'+(tp.length?'<table class="mini"><tr><th>Page</th><th>Times</th><th>Last</th></tr>'+
+    tp.map(function(p){var e=s.tr[p];return '<tr><td>'+esc(p)+(e.old?' <span class="muted">(old canary)</span>':'')+'</td><td>'+e.n+'</td><td>'+esc(shortDay(e.last))+'</td></tr>';}).join('')+'</table>':'<div class="muted">Never seen.</div>')+'</div>';
+  b+='<div class="dbox"><h3>📬 Pushes</h3>'+(s.push.length?'<table class="mini"><tr><th>Activity</th><th>Pushed</th><th>Days</th><th>Best</th></tr>'+
+    s.push.sort(function(a,b){return a.at<b.at?1:-1;}).map(function(p){var c=p.b==='12'?'p-green':p.b==='34'?'p-gold':'p-red';
+      return '<tr><td>'+esc(p.title)+'</td><td>'+esc(shortDay(p.at))+'</td><td>'+(p.days!=null?pill(Math.round(p.days*10)/10+' d',c):pill('not done','p-red'))+'</td><td>'+pct(p.best)+'</td></tr>';}).join('')+'</table>':'<div class="muted">No pushes for this period in this time.</div>')+'</div>';
+  var lp=Object.keys(s.lvPages);
+  b+='<div class="dbox"><h3>📖 Level by page</h3>'+(lp.length?'<table class="mini"><tr><th>Page</th><th>Level(s)</th><th>Last</th></tr>'+
+    lp.map(function(p){var e=s.lvPages[p],v=Object.keys(e.vals);return '<tr><td>'+esc(p)+'</td><td>'+v.map(function(x){return pill(esc(x),v.length>1?'p-blue':'');}).join('')+'</td><td>'+esc(shortDay(e.last))+'</td></tr>';}).join('')+'</table>':'<div class="muted">Nothing saved yet.</div>')+'</div>';
+  return b+'</div>';
+}
+
+document.addEventListener('click',function(e){
+  if(e.target.closest('select'))return;
+  var th=e.target.closest('th[data-c]');
+  if(th){var c=th.dataset.c,col=COLS.filter(function(x){return x.id===c;})[0];
+    if((ST.sortCol||ST.lens)===c)ST.sortDir=-(ST.sortCol?ST.sortDir:(col.desc?-1:1));else ST.sortDir=col.desc?-1:1;ST.sortCol=c;draw();return;}
+  var tr=e.target.closest('tr.st');if(tr){var k=tr.dataset.k;ST.open[k]=!ST.open[k];draw();}
+});
+document.addEventListener('change',function(e){
+  var s=e.target.closest('select.lv');if(!s)return;var k=s.dataset.k,st=ST.S[k];if(!st)return;var v=s.value||null;
+  var email=st.email||(k+'@s.sfusd.edu');
+  fetch(SUPA_URL+'/rest/v1/student_profiles?on_conflict=email',{method:'POST',headers:hdr({'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'}),
+    body:JSON.stringify([{email:email,read_level:v}])}).then(function(r){
+      if(!r.ok)return r.text().then(function(t){throw new Error(r.status+' '+t.slice(0,120));});
+      st.assigned=v||'';compute();draw();
+    }).catch(function(err){alert('Could not save the level: '+err.message);s.value=st.assigned;});
+});
+
+function csv(){
+  var L=sorted(rowsNow());
+  var rows=[['username','name','period','fast_pages','fast_low_pages','browser_translated_pages','last_browser_translation','pushes_1_2_days','pushes_3_4_days','pushes_dragging','median_days_after_push','taps','active_minutes','assigned_level','levels_used','pages_switched']];
+  L.forEach(function(s){rows.push([s.k,s.name,s.period,s.fastN,s.fastLow,s.trN,s.trLast?s.trLast.slice(0,10):'',s.p12,s.p34,s.pdrag,s.pDays.length?Math.round(median(s.pDays)*10)/10:'',
+    s.taps,mins(s.secs),s.assigned,Object.keys(s.lv).map(function(v){return v+'x'+s.lv[v];}).join(' '),s.switched]);});
+  var t=rows.map(function(r){return r.map(function(c){c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(',');}).join('\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='student-habits-'+laDay(new Date())+'.csv';a.click();
+}
+</script>
+</body>
+</html>

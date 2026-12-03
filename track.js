@@ -16,6 +16,10 @@
         forgets Turn in still gets a grade; the gradebook keeps the best
         attempt, so this can only raise a grade. Off on teacher pages, or with
         window.GAL_NO_AUTOLOG = true.
+     4. (T-531, Dec 3 2026) HABITS: the reading level a student used on each
+        page (from the save), and whether the browser machine-translated the
+        page anyway (hidden canary). rpc habit_add -> habit_log. Teacher page:
+        readings/habits/dashboard.html.
    Nothing else in the page changes. Safe to include twice.
    ===================================================================== */
 (function () {
@@ -475,8 +479,118 @@
       if (row.turned_in === true || row.turned_in === 'true') {
         logAttempt(em || knownEmail, { table: tbl });
       }
+      if (!INFRA.test(tbl)) { try { habitLevel(em || knownEmail, row); } catch (e) {} }   /* T-531 */
     }
   }
+
+  /* =================================================================
+     T-531 (Dec 3 2026): HABITS LOG — for readings/habits/dashboard.html
+     Two things no table recorded before, logged here so every page gets
+     them with no change of its own. Both go through rpc habit_add, which
+     adds to one row per (username, page, kind, value): n = how many times,
+     first_at / last_at = when.
+       kind 'level'     value A / B / C / Easier / Harder — read from the
+                        page's own save (row.level, row.mode easy|hard, or
+                        level inside answers / work / state / payload).
+                        Logged when it changes, so a switch shows as a
+                        second value on the same page.
+       kind 'chrome_tr' value '' — the page was machine-translated by the
+                        browser anyway (translate="no" is set above, so this
+                        catches Edge, extensions and other ways round it).
+                        Signs: the hidden English canary changed, the <html>
+                        got a "translated-ltr/rtl" class, Chrome's
+                        <font style="vertical-align: inherit"> wrappers, or
+                        Edge's _msttexthash attributes. Once per page load.
+     Off on teacher pages, in teacher view, and with GAL_NO_AUTOLOG.
+     Never throws, never blocks the page's own saves.
+     ================================================================= */
+  var HB_SENT = {};
+  function hbOff() {
+    try {
+      if (autologOff()) return true;
+      if (/[?&]view=teacher\b/.test(location.search) || window.GAL_TEACHER_VIEW) return true;
+      if (navigator.webdriver && !window.GAL_HABIT_TEST) return true;
+      return !/^https?:$/.test(location.protocol) && !window.GAL_HABIT_TEST;
+    } catch (e) { return true; }
+  }
+  function hbWho(email) {
+    email = clean(email || knownEmail);
+    if (!email) { try { email = clean(localStorage.getItem('gal_student_email')); } catch (e) {} }
+    return email;
+  }
+  function habitAdd(email, kind, value, detail) {
+    if (hbOff()) return;
+    email = hbWho(email); if (!email) return;
+    var who = email.split('@')[0].replace(/\s+/g, '');
+    var k = who + '|' + kind + '|' + value;
+    if (HB_SENT[k]) return;
+    HB_SENT[k] = 1;
+    try {
+      realFetch(SUPA_URL + '/rest/v1/rpc/habit_add', {
+        method: 'POST', keepalive: true,
+        headers: H({ Prefer: 'return=minimal' }),
+        body: JSON.stringify({ p_who: who, p_email: email, p_page: SLUG, p_kind: kind, p_value: value, p_detail: detail || null })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  window.GAL_habit = habitAdd;   /* a page may report its own level: GAL_habit(email, 'level', 'B') */
+
+  function normLevel(v, modeOnly) {
+    if (v == null) return '';
+    var s = String(v).trim().toLowerCase();
+    if (/^(easy|easier)$/.test(s)) return 'Easier';
+    if (/^(hard|harder)$/.test(s)) return 'Harder';
+    if (modeOnly) return '';
+    if (/^(level\s*)?[abc]$/.test(s)) return s.slice(-1).toUpperCase();
+    return '';
+  }
+  var hbLevelNow = '';
+  function habitLevel(email, row) {
+    var lv = normLevel(row.level) || normLevel(row.mode, true), o, i;
+    var inner = ['answers', 'work', 'state', 'payload', 'data'];
+    for (i = 0; !lv && i < inner.length; i++) {
+      o = row[inner[i]];
+      if (o && typeof o === 'object') lv = normLevel(o.level) || normLevel(o.lvl) || normLevel(o.mode, true);
+    }
+    if (!lv || lv === hbLevelNow) return;
+    hbLevelNow = lv;
+    habitAdd(email, 'level', lv);
+  }
+
+  /* ---- the browser-translation canary ---- */
+  var CANARY = 'the quick brown fox jumps over the lazy dog';
+  function canaryCheck() {
+    try {
+      if (hbOff() || HB_SENT.tr) return;
+      var c = document.getElementById('gal-canary');
+      if (!c && document.body) {
+        c = document.createElement('span');
+        c.id = 'gal-canary'; c.setAttribute('aria-hidden', 'true');
+        c.style.cssText = 'position:absolute;left:-9999px;top:0;width:1px;height:1px;overflow:hidden';
+        c.textContent = CANARY;
+        document.body.appendChild(c);
+        return;
+      }
+      var got = c ? (c.textContent || '').trim().toLowerCase() : CANARY;
+      var cls = document.documentElement.className || '';
+      var sign = '';
+      if (got !== CANARY) sign = 'canary';
+      else if (/translated-(ltr|rtl)/.test(cls)) sign = 'html-class';
+      else if (document.querySelector('font[style*="vertical-align: inherit"]')) sign = 'chrome-font';
+      else if (document.querySelector('[_msttexthash]')) sign = 'edge';
+      if (!sign) return;
+      var email = hbWho();
+      if (!email) return;
+      HB_SENT.tr = 1;
+      habitAdd(email, 'chrome_tr', '', { sign: sign, seen: got.slice(0, 80), html_lang: document.documentElement.lang || '' });
+    } catch (e) {}
+  }
+  setTimeout(canaryCheck, 1500);
+  setInterval(canaryCheck, 15000);
+  window.addEventListener('pagehide', canaryCheck);
+  /* tests */
+  window.GAL_habitState = function () { return { sent: HB_SENT, level: hbLevelNow }; };
+  window.GAL_canaryCheck = canaryCheck;
 
   /* ---------- the hook ---------- */
   var realFetch = window.fetch.bind(window);
