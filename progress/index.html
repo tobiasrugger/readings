@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress Reports &middot; Mr. Toby</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="/readings/icon.js" data-teacher></script>
+<style>
+:root{--ink:#1d2320;--muted:#56605b;--dark:#26302b;--pine:#1F4D3D;--paper:#f4f2ec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-size:16px}
+.hide{display:none!important}
+button,select,input{font:inherit}
+.top{background:var(--pine);color:#fff;border-bottom:4px solid #0f2a20}
+.top .in{max-width:1100px;margin:0 auto;padding:10px 18px;display:flex;gap:12px;align-items:center}
+.top h1{margin:0;font-size:1.25rem;font-weight:900;flex:1}
+.back{background:#fff;color:var(--pine);border:2px solid #0f2a20;border-radius:10px;padding:5px 12px;font-weight:900;text-decoration:none}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 18px 60px}
+.box{background:#fff;border:2px solid var(--dark);border-radius:14px;box-shadow:0 3px 0 rgba(0,0,0,.18);padding:12px 16px;margin-bottom:16px}
+.lab{display:block;font-weight:900;font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+select,input[type=text],input[type=password]{border:2px solid var(--dark);border-radius:10px;padding:7px 10px;background:#fff}
+.btn{background:var(--pine);color:#fff;border:2px solid #0f2a20;border-bottom-width:4px;border-radius:10px;padding:7px 14px;font-weight:900;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--pine)}
+.tog{display:flex;align-items:center;gap:6px;font-weight:800;cursor:pointer}
+.tog input{width:18px;height:18px}
+.pick{border-collapse:collapse;margin-top:4px}
+.pick th,.pick td{border:1.5px solid #9aa39e;padding:3px 8px;font-size:.85rem;text-align:center}
+.pick th{background:#e7f0ec}
+.pick td.ep{text-align:left;font-weight:800}
+.pick small{display:block;color:var(--muted);font-weight:700}
+.msg{font-weight:800;color:var(--muted);margin-top:8px}
+.err{color:#b5304a}
+.gate{max-width:360px;margin:70px auto;text-align:center}
+.gate input{width:100%;margin:10px 0}
+/* on screen, each half sheet is shown at paper size so what you see is what prints */
+.sheets{display:flex;flex-direction:column;align-items:center;gap:0}
+.half{width:8.5in;height:5.5in;padding:.28in .35in;background:#fff;border:1px solid #bbb;position:relative}
+.half+.half{border-top:none}
+.half.cut{border-bottom:2px dashed #888}
+.half .gp-card{height:100%;display:flex;flex-direction:column}
+.half .gp-grid{flex:1}
+.page{margin-bottom:22px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.scis{position:absolute;left:4px;bottom:-11px;font-size:14px;color:#888;background:#fff;padding:0 3px}
+.screenprev{max-width:760px}
+@page{size:letter portrait;margin:0}
+@media print{
+  body{background:#fff}
+  .top,.noprint{display:none!important}
+  .wrap{padding:0;max-width:none}
+  .page{margin:0;box-shadow:none;break-after:page;page-break-after:always}
+  .page:last-child{break-after:auto;page-break-after:auto}
+  .half{border:none}
+  .half.cut{border-bottom:1.5px dashed #999}
+  .gp-card{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="top noprint"><div class="in"><a class="back" href="/readings/dashboards/">&larr; All dashboards</a><h1>Progress Reports &middot; Story Reel</h1></div></div>
+
+<div id="gate" class="gate box noprint">
+  <h2 style="margin:0">Progress Reports</h2>
+  <input type="password" id="pw" placeholder="Password">
+  <button class="btn" id="pwGo">Open</button>
+  <div class="err" id="pwErr"></div>
+</div>
+
+<div id="main" class="wrap hide">
+  <div class="box noprint">
+    <div class="row">
+      <div><label class="lab" for="selPer">Period</label>
+        <select id="selPer"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+      <div><label class="lab" for="cls">Class name on the sheet</label><input type="text" id="cls" value="ELD 101" size="12"></div>
+      <div><label class="lab" for="dt">Date on the sheet</label><input type="text" id="dt" size="16"></div>
+      <label class="tog"><input type="checkbox" id="onlyOpen"> Only students with work to finish</label>
+      <button class="btn" id="printBtn">&#128424;&#65039; Print</button>
+      <button class="btn ghost" id="reload">&#8635; Reload</button>
+    </div>
+    <div style="margin-top:12px">
+      <span class="lab">Which boxes go on the report (ticked = shown). Grey number = students in this period who started it.</span>
+      <table class="pick" id="pick"></table>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost" id="saveCols">Students see these same boxes on Assignments</button>
+        <span class="msg" id="saveMsg"></span>
+      </div>
+    </div>
+    <div class="msg" id="msg">Loading&hellip;</div>
+  </div>
+
+  <div class="box noprint" id="studentBox">
+    <span class="lab">What a student sees at the top of Assignments (each box is a link)</span>
+    <select id="selStu"></select>
+    <div class="screenprev" id="screenPrev" style="margin-top:10px"></div>
+  </div>
+
+  <div class="sheets" id="sheets"></div>
+</div>
+
+<script src="/readings/progress/progress.js"></script>
+<script>
+var P = window.GAL_PROGRESS, DATA = null, COLS = [];
+var PASSWORD = 'galileo2026';
+var qs = new URLSearchParams(location.search);
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
+
+function openMain(){ $('gate').classList.add('hide'); $('main').classList.remove('hide'); load(); }
+$('pwGo').onclick = function(){
+  if($('pw').value === PASSWORD){ try{ sessionStorage.setItem('gal_teacher','1'); }catch(e){} openMain(); }
+  else $('pwErr').textContent = 'Wrong password.';
+};
+$('pw').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('pwGo').click(); });
+
+$('selPer').value = (qs.get('period') || '1').replace(/\D/g,'') || '1';
+$('dt').value = new Date().toLocaleDateString('en-US', { month:'long', day:'numeric', year:'numeric' });
+$('selPer').onchange = load;
+$('reload').onclick = load;
+['cls','dt'].forEach(function(id){ $(id).oninput = draw; });
+$('onlyOpen').onchange = draw;
+$('printBtn').onclick = function(){ window.print(); };
+$('selStu').onchange = drawScreen;
+
+function load(){
+  P.css();
+  $('msg').textContent = 'Loading…'; $('sheets').innerHTML = '';
+  P.loadPeriod($('selPer').value).then(function(d){
+    DATA = d; COLS = d.cols.slice();
+    drawPick(); draw();
+    $('selStu').innerHTML = d.students.map(function(s, i){ return '<option value="' + i + '">' + esc(((s.first_name||'') + ' ' + (s.last_name||'')).trim() || s.username) + '</option>'; }).join('');
+    drawScreen();
+  }).catch(function(e){
+    $('msg').innerHTML = '<span class="err">Can’t reach the server (' + esc(e.message) + '). Press Reload.</span>';
+  });
+}
+
+function drawPick(){
+  var cnt = {};
+  DATA.students.forEach(function(s){ P.ITEMS.forEach(function(it){ if(s.boxes[it.id].st !== 'none') cnt[it.id] = (cnt[it.id]||0) + 1; }); });
+  var h = '<tr><th></th>' + P.KINDS.map(function(k){ return '<th>' + esc(k.head) + '</th>'; }).join('') + '</tr>';
+  P.EPISODES.forEach(function(ep){
+    h += '<tr><td class="ep">Story Reel ' + ep.n + ' <small>' + esc(ep.t) + '</small></td>';
+    P.KINDS.forEach(function(k){
+      var id = P.item(ep.n, k.k).id;
+      h += '<td><label class="tog" style="justify-content:center"><input type="checkbox" data-id="' + id + '"' + (COLS.indexOf(id) >= 0 ? ' checked' : '') + '> <small>' + (cnt[id]||0) + '</small></label></td>';
+    });
+    h += '</tr>';
+  });
+  $('pick').innerHTML = h;
+  Array.prototype.forEach.call($('pick').querySelectorAll('input'), function(b){
+    b.onchange = function(){
+      COLS = P.ITEMS.map(function(it){ return it.id; }).filter(function(id){ var x = $('pick').querySelector('[data-id="' + id + '"]'); return x && x.checked; });
+      $('saveMsg').textContent = ''; draw(); drawScreen();
+    };
+  });
+}
+
+function visible(){
+  var list = DATA.students;
+  if($('onlyOpen').checked) list = list.filter(function(s){ return COLS.some(function(id){ return s.boxes[id].st !== 'done'; }); });
+  return list;
+}
+function draw(){
+  if(!DATA) return;
+  var list = visible(), per = $('selPer').value, h = '';
+  if(!COLS.length){ $('sheets').innerHTML = ''; $('msg').textContent = 'Tick at least one box above.'; return; }
+  for(var i = 0; i < list.length; i += 2){
+    h += '<div class="page">';
+    [list[i], list[i+1]].forEach(function(s, j){
+      h += '<div class="half' + (j === 0 ? ' cut' : '') + '">' + (s ? P.card(s, { mode:'print', cols:COLS, className:$('cls').value, period:per, date:$('dt').value }) : '') +
+        (j === 0 ? '<span class="scis noprint">&#9986;</span>' : '') + '</div>';
+    });
+    h += '</div>';
+  }
+  $('sheets').innerHTML = h;
+  $('msg').textContent = list.length + ' student' + (list.length === 1 ? '' : 's') + ' · ' + Math.ceil(list.length / 2) + ' page' + (Math.ceil(list.length/2) === 1 ? '' : 's') + ' to print (2 per page — cut on the dashed line).' +
+    (list.length ? '' : ' Nobody in this period yet.');
+}
+function drawScreen(){
+  if(!DATA || !DATA.students.length){ $('screenPrev').innerHTML = ''; return; }
+  var s = DATA.students[+$('selStu').value || 0];
+  $('screenPrev').innerHTML = P.card(s, { mode:'screen', cols:COLS, className:$('cls').value, period:$('selPer').value });
+}
+$('saveCols').onclick = function(){
+  var per = $('selPer').value;
+  P.loadSettings().then(function(v){
+    v.periods = v.periods || {}; v.periods[per] = COLS.slice();
+    return P.saveSettings(v);
+  }).then(function(){ $('saveMsg').textContent = '✓ Saved for Period ' + per + '.'; })
+    .catch(function(e){ $('saveMsg').innerHTML = '<span class="err">Not saved (' + esc(e.message) + ').</span>'; });
+};
+
+try{ if(sessionStorage.getItem('gal_teacher') === '1') openMain(); }catch(e){}
+</script>
+</body>
+</html>

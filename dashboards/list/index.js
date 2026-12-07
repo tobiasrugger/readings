@@ -59,6 +59,7 @@ window.DASHBOARD_FILES = [
   'practice',
   'pretranslate',
   'print',
+  'progress',
   'psychology',
   'question-builder',
   'questions',
