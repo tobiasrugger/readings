@@ -45,6 +45,15 @@ select,input[type=text],input[type=password]{border:2px solid var(--dark);border
 .page{margin-bottom:22px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .scis{position:absolute;left:4px;bottom:-11px;font-size:14px;color:#888;background:#fff;padding:0 3px}
 .screenprev{max-width:760px}
+.bcols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.blist{border:2px solid var(--dark);border-radius:10px;height:300px;overflow:auto;padding:4px 6px;background:#fff}
+.blist label{display:flex;gap:8px;align-items:flex-start;padding:3px 2px;border-bottom:1px solid #e3e1da;cursor:pointer;font-weight:700;font-size:.92rem}
+.blist label small{display:block;color:var(--muted);font-weight:600;font-size:.78rem}
+.blist .grp{font-weight:900;font-size:.75rem;text-transform:uppercase;color:var(--pine);padding:6px 2px 2px;letter-spacing:.05em}
+.onrow{display:flex;gap:6px;align-items:center;padding:3px 2px;border-bottom:1px solid #e3e1da;font-weight:800;font-size:.92rem}
+.onrow input{flex:1;border:1.5px solid #9aa39e;border-radius:6px;padding:2px 6px;font-weight:700}
+.onrow button{border:1.5px solid var(--dark);background:#fff;border-radius:6px;cursor:pointer;font-weight:900;padding:0 6px}
+.pick td.li{text-align:left}
 @page{size:letter portrait;margin:0}
 @media print{
   body{background:#fff}
@@ -59,7 +68,7 @@ select,input[type=text],input[type=password]{border:2px solid var(--dark);border
 </style>
 </head>
 <body>
-<div class="top noprint"><div class="in"><a class="back" href="/readings/dashboards/">&larr; All dashboards</a><h1>Progress Reports &middot; Story Reel</h1></div></div>
+<div class="top noprint"><div class="in"><a class="back" href="/readings/dashboards/">&larr; All dashboards</a><h1>Progress Reports</h1></div></div>
 
 <div id="gate" class="gate box noprint">
   <h2 style="margin:0">Progress Reports</h2>
@@ -71,9 +80,10 @@ select,input[type=text],input[type=password]{border:2px solid var(--dark);border
 <div id="main" class="wrap hide">
   <div class="box noprint">
     <div class="row">
+      <div><label class="lab" for="selRep">Report</label><select id="selRep"></select></div>
       <div><label class="lab" for="selPer">Period</label>
         <select id="selPer"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
-      <div><label class="lab" for="cls">Class name on the sheet</label><input type="text" id="cls" value="ELD 101" size="12"></div>
+      <div><label class="lab" for="cls">Class name on the sheet</label><input type="text" id="cls" value="" size="12"></div>
       <div><label class="lab" for="dt">Date on the sheet</label><input type="text" id="dt" size="16"></div>
       <label class="tog"><input type="checkbox" id="onlyOpen"> Only students with work to finish</label>
       <button class="btn" id="printBtn">&#128424;&#65039; Print</button>
@@ -83,11 +93,31 @@ select,input[type=text],input[type=password]{border:2px solid var(--dark);border
       <span class="lab">Which boxes go on the report (ticked = shown). Grey number = students in this period who started it.</span>
       <table class="pick" id="pick"></table>
       <div class="row" style="margin-top:8px">
-        <button class="btn ghost" id="saveCols">Students see these same boxes on Assignments</button>
+        <button class="btn ghost" id="saveCols">Remember these boxes for this period</button>
+        <button class="btn ghost hide" id="editRep">&#9998; Change this report</button>
         <span class="msg" id="saveMsg"></span>
       </div>
     </div>
     <div class="msg" id="msg">Loading&hellip;</div>
+  </div>
+
+  <div class="box noprint hide" id="builder">
+    <h2 style="margin:0 0 6px;font-size:1.25rem" id="bTitle">Make a new report</h2>
+    <div class="row">
+      <div><label class="lab" for="bName">Report name (printed on the sheet)</label><input type="text" id="bName" size="28" placeholder="e.g. Tell-Tale Heart"></div>
+      <div><label class="lab" for="bClass">Class name</label><input type="text" id="bClass" size="10" placeholder="ELD 103"></div>
+      <div style="flex:1;min-width:220px"><label class="lab" for="bFind">Find activities</label><input type="text" id="bFind" style="width:100%" placeholder="Type part of a title or folder: telltale, vocab, news…"></div>
+    </div>
+    <div class="bcols">
+      <div><span class="lab">All activities (tick to add)</span><div class="blist" id="bAll"></div></div>
+      <div><span class="lab">On this report, in order <span id="bCount"></span></span><div class="blist" id="bOn"></div></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="bSave">Save report</button>
+      <button class="btn ghost" id="bCancel">Cancel</button>
+      <button class="btn ghost hide" id="bDel" style="color:#b5304a">Delete this report</button>
+      <span class="msg" id="bMsg"></span>
+    </div>
   </div>
 
   <div class="box noprint" id="studentBox">
@@ -101,13 +131,13 @@ select,input[type=text],input[type=password]{border:2px solid var(--dark);border
 
 <script src="/readings/progress/progress.js"></script>
 <script>
-var P = window.GAL_PROGRESS, DATA = null, COLS = [];
+var P = window.GAL_PROGRESS, DATA = null, COLS = [], REP = null;
 var PASSWORD = 'galileo2026';
 var qs = new URLSearchParams(location.search);
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
 
-function openMain(){ $('gate').classList.add('hide'); $('main').classList.remove('hide'); load(); }
+function openMain(){ $('gate').classList.add('hide'); $('main').classList.remove('hide'); P.css(); P.loadReports().then(function(){ fillReports(qs.get('report') || 'reel'); load(); }); }
 $('pwGo').onclick = function(){
   if($('pw').value === PASSWORD){ try{ sessionStorage.setItem('gal_teacher','1'); }catch(e){} openMain(); }
   else $('pwErr').textContent = 'Wrong password.';
@@ -116,17 +146,40 @@ $('pw').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('pwGo')
 
 $('selPer').value = (qs.get('period') || '1').replace(/\D/g,'') || '1';
 $('dt').value = new Date().toLocaleDateString('en-US', { month:'long', day:'numeric', year:'numeric' });
-$('selPer').onchange = load;
+var classTyped = false;
+$('cls').oninput = function(){ classTyped = true; draw(); drawScreen(); };
+$('dt').oninput = draw;
+$('selPer').onchange = function(){ setUrl(); load(); };
 $('reload').onclick = load;
-['cls','dt'].forEach(function(id){ $(id).oninput = draw; });
 $('onlyOpen').onchange = draw;
 $('printBtn').onclick = function(){ window.print(); };
 $('selStu').onchange = drawScreen;
 
+/* ---------- which report ---------- */
+function fillReports(want){
+  var o = '<option value="reel">Story Reel (ELD 101)</option><option value="landlady">The Landlady (ELD 103)</option>';
+  var c = P.custom();
+  Object.keys(c).sort(function(a,b){ return c[a].title.localeCompare(c[b].title); }).forEach(function(k){ o += '<option value="' + esc(k) + '">' + esc(c[k].title) + '</option>'; });
+  o += '<option value="__new">➕ Make a new report…</option>';
+  $('selRep').innerHTML = o;
+  $('selRep').value = (want === 'reel' || want === 'landlady' || c[want]) ? want : 'reel';
+  REP = P.report($('selRep').value);
+  if(!classTyped) $('cls').value = REP.className || '';
+  $('editRep').classList.toggle('hide', !REP.custom);
+}
+$('selRep').onchange = function(){
+  if(this.value === '__new'){ this.value = REP.key; openBuilder(null); return; }
+  REP = P.report(this.value); classTyped = false; $('cls').value = REP.className || '';
+  $('editRep').classList.toggle('hide', !REP.custom);
+  setUrl(); load();
+};
+function setUrl(){ try{ history.replaceState(null, '', '?report=' + encodeURIComponent(REP.key) + '&period=' + $('selPer').value); }catch(e){} }
+
 function load(){
-  P.css();
   $('msg').textContent = 'Loading…'; $('sheets').innerHTML = '';
-  P.loadPeriod($('selPer').value).then(function(d){
+  var rk = REP.key, per = $('selPer').value;
+  P.loadPeriod(per, rk).then(function(d){
+    if(rk !== REP.key || per !== $('selPer').value) return;   // the choice changed while loading
     DATA = d; COLS = d.cols.slice();
     drawPick(); draw();
     $('selStu').innerHTML = d.students.map(function(s, i){ return '<option value="' + i + '">' + esc(((s.first_name||'') + ' ' + (s.last_name||'')).trim() || s.username) + '</option>'; }).join('');
@@ -137,21 +190,28 @@ function load(){
 }
 
 function drawPick(){
-  var cnt = {};
-  DATA.students.forEach(function(s){ P.ITEMS.forEach(function(it){ if(s.boxes[it.id].st !== 'none') cnt[it.id] = (cnt[it.id]||0) + 1; }); });
-  var h = '<tr><th></th>' + P.KINDS.map(function(k){ return '<th>' + esc(k.head) + '</th>'; }).join('') + '</tr>';
-  P.EPISODES.forEach(function(ep){
-    h += '<tr><td class="ep">Story Reel ' + ep.n + ' <small>' + esc(ep.t) + '</small></td>';
-    P.KINDS.forEach(function(k){
-      var id = P.item(ep.n, k.k).id;
-      h += '<td><label class="tog" style="justify-content:center"><input type="checkbox" data-id="' + id + '"' + (COLS.indexOf(id) >= 0 ? ' checked' : '') + '> <small>' + (cnt[id]||0) + '</small></label></td>';
+  var cnt = DATA.used, rep = DATA.report, h = '';
+  function box(id){ return '<input type="checkbox" data-id="' + id + '"' + (COLS.indexOf(id) >= 0 ? ' checked' : '') + '> <small>' + (cnt[id]||0) + '</small>'; }
+  if(rep.layout === 'grid'){
+    h = '<tr><th></th>' + P.KINDS.map(function(k){ return '<th>' + esc(k.head) + '</th>'; }).join('') + '</tr>';
+    P.EPISODES.forEach(function(ep){
+      h += '<tr><td class="ep">Story Reel ' + ep.n + ' <small>' + esc(ep.t) + '</small></td>';
+      P.KINDS.forEach(function(k){ h += '<td><label class="tog" style="justify-content:center">' + box(P.item(ep.n, k.k).id) + '</label></td>'; });
+      h += '</tr>';
     });
-    h += '</tr>';
-  });
+  } else {
+    h = '<tr><th>Show</th><th>Assignment</th><th>Started</th></tr>';
+    rep.items.forEach(function(it){
+      h += '<tr><td><input type="checkbox" data-id="' + esc(it.id) + '"' + (COLS.indexOf(it.id) >= 0 ? ' checked' : '') + '></td><td class="li">' + esc(it.t) +
+        ' <small>' + esc((it.slugs||[])[0] || '') + '</small></td><td>' + (cnt[it.id]||0) + '</td></tr>';
+    });
+  }
   $('pick').innerHTML = h;
+  $('saveMsg').textContent = DATA.savedCols ? 'Using the boxes you saved for this period.' : rep.custom ? 'Ticked: everything on this report.' :
+    (Object.keys(cnt).length ? 'Ticked: everything someone in this period has started.' : 'Nobody in this period has started any of these yet, so everything is ticked.');
   Array.prototype.forEach.call($('pick').querySelectorAll('input'), function(b){
     b.onchange = function(){
-      COLS = P.ITEMS.map(function(it){ return it.id; }).filter(function(id){ var x = $('pick').querySelector('[data-id="' + id + '"]'); return x && x.checked; });
+      COLS = rep.items.map(function(it){ return it.id; }).filter(function(id){ var x = $('pick').querySelector('[data-id="' + id + '"]'); return x && x.checked; });
       $('saveMsg').textContent = ''; draw(); drawScreen();
     };
   });
@@ -162,37 +222,120 @@ function visible(){
   if($('onlyOpen').checked) list = list.filter(function(s){ return COLS.some(function(id){ return s.boxes[id].st !== 'done'; }); });
   return list;
 }
+function cardOpts(mode){ return { mode: mode, report: DATA.report, cols: COLS, className: $('cls').value, period: $('selPer').value, date: $('dt').value }; }
 function draw(){
   if(!DATA) return;
-  var list = visible(), per = $('selPer').value, h = '';
+  var list = visible(), h = '';
   if(!COLS.length){ $('sheets').innerHTML = ''; $('msg').textContent = 'Tick at least one box above.'; return; }
   for(var i = 0; i < list.length; i += 2){
     h += '<div class="page">';
     [list[i], list[i+1]].forEach(function(s, j){
-      h += '<div class="half' + (j === 0 ? ' cut' : '') + '">' + (s ? P.card(s, { mode:'print', cols:COLS, className:$('cls').value, period:per, date:$('dt').value }) : '') +
+      h += '<div class="half' + (j === 0 ? ' cut' : '') + '">' + (s ? P.card(s, cardOpts('print')) : '') +
         (j === 0 ? '<span class="scis noprint">&#9986;</span>' : '') + '</div>';
     });
     h += '</div>';
   }
   $('sheets').innerHTML = h;
-  $('msg').textContent = list.length + ' student' + (list.length === 1 ? '' : 's') + ' · ' + Math.ceil(list.length / 2) + ' page' + (Math.ceil(list.length/2) === 1 ? '' : 's') + ' to print (2 per page — cut on the dashed line).' +
+  var pages = Math.ceil(list.length / 2);
+  $('msg').textContent = DATA.report.title + ' · Period ' + $('selPer').value + ' · ' + list.length + ' student' + (list.length === 1 ? '' : 's') + ' · ' + pages + ' page' + (pages === 1 ? '' : 's') + ' to print (2 per page — cut on the dashed line).' +
     (list.length ? '' : ' Nobody in this period yet.');
 }
 function drawScreen(){
-  if(!DATA || !DATA.students.length){ $('screenPrev').innerHTML = ''; return; }
+  if(!DATA || !DATA.students.length || !COLS.length){ $('screenPrev').innerHTML = ''; return; }
   var s = DATA.students[+$('selStu').value || 0];
-  $('screenPrev').innerHTML = P.card(s, { mode:'screen', cols:COLS, className:$('cls').value, period:$('selPer').value });
+  $('screenPrev').innerHTML = P.card(s, cardOpts('screen'));
 }
 $('saveCols').onclick = function(){
   var per = $('selPer').value;
-  P.loadSettings().then(function(v){
-    v.periods = v.periods || {}; v.periods[per] = COLS.slice();
-    return P.saveSettings(v);
-  }).then(function(){ $('saveMsg').textContent = '✓ Saved for Period ' + per + '.'; })
+  P.saveCols(DATA.report.key, per, COLS.slice()).then(function(){ $('saveMsg').textContent = '✓ Saved for Period ' + per + '.'; DATA.savedCols = true; })
     .catch(function(e){ $('saveMsg').innerHTML = '<span class="err">Not saved (' + esc(e.message) + ').</span>'; });
 };
 
+/* ---------- make / change a report from ANY activities ---------- */
+var ACTS = null, B = null;   // B = {key, items:[{id,t,slugs,href}]}
+function slugHref(slug, url){
+  if(url && /^\/readings\//.test(url)) return url;
+  if(url && /^https?:/.test(url)) return url;
+  var m;
+  if((m = /^reel-test\/(ep\d+)-(practice|test)$/.exec(slug))) return '/readings/reel-test/' + m[1] + '/' + (m[2] === 'test' ? '?mode=test' : '');
+  if(slug === 'landlady/test-practice') return '/readings/landlady/test/?practice=1';
+  return '/readings/' + slug + '/';
+}
+function openBuilder(rep){
+  B = rep ? { key: rep.key, items: rep.items.map(function(it){ return Object.assign({}, it); }) } : { key: null, items: [] };
+  $('bTitle').textContent = rep ? 'Change “' + rep.title + '”' : 'Make a new report';
+  $('bName').value = rep ? rep.title : ''; $('bClass').value = rep ? (rep.className || '') : ''; $('bFind').value = ''; $('bMsg').textContent = '';
+  $('bDel').classList.toggle('hide', !rep);
+  $('builder').classList.remove('hide');
+  $('builder').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  (ACTS ? Promise.resolve(ACTS) : P.loadActivities().then(function(a){ ACTS = a || []; return ACTS; })).then(function(){ drawAll(); drawOn(); $('bName').focus(); });
+}
+$('editRep').onclick = function(){ if(REP.custom) openBuilder(REP); };
+$('bCancel').onclick = function(){ $('builder').classList.add('hide'); };
+$('bFind').oninput = drawAll;
+function onIds(){ return B.items.map(function(it){ return it.id; }); }
+function drawAll(){
+  var q = $('bFind').value.trim().toLowerCase(), on = onIds(), groups = {}, order = [];
+  (ACTS || []).forEach(function(a){
+    if(!a.slug) return;
+    var hay = (a.title + ' ' + a.slug + ' ' + (a.unit||'')).toLowerCase();
+    if(q && q.split(/\s+/).some(function(w){ return hay.indexOf(w) < 0; })) return;
+    var g = a.unit || '(no unit)';
+    if(!groups[g]){ groups[g] = []; order.push(g); }
+    groups[g].push(a);
+  });
+  var h = '';
+  order.forEach(function(g){
+    h += '<div class="grp">' + esc(g) + '</div>';
+    groups[g].forEach(function(a){
+      h += '<label><input type="checkbox" data-slug="' + esc(a.slug) + '"' + (on.indexOf('a:' + a.slug) >= 0 ? ' checked' : '') + '><span>' + esc(a.title || a.slug) + '<small>' + esc(a.slug) + (a.course ? ' · ' + esc(a.course) : '') + '</small></span></label>';
+    });
+  });
+  $('bAll').innerHTML = h || '<p class="msg">' + (ACTS && ACTS.length ? 'Nothing matches.' : 'No activities found.') + '</p>';
+  Array.prototype.forEach.call($('bAll').querySelectorAll('input'), function(b){
+    b.onchange = function(){
+      var slug = b.getAttribute('data-slug'), id = 'a:' + slug;
+      if(b.checked){
+        var a = ACTS.filter(function(x){ return x.slug === slug; })[0] || {};
+        B.items.push({ id: id, t: a.title || slug, slugs: [slug], href: slugHref(slug, a.url) });
+      } else B.items = B.items.filter(function(it){ return it.id !== id; });
+      drawOn();
+    };
+  });
+}
+function drawOn(){
+  $('bCount').textContent = '(' + B.items.length + ')';
+  $('bOn').innerHTML = B.items.length ? B.items.map(function(it, i){
+    return '<div class="onrow" data-i="' + i + '"><button data-up title="Move up">↑</button><button data-dn title="Move down">↓</button>' +
+      '<input value="' + esc(it.t) + '" title="The name printed on the sheet"><button data-x title="Remove">✕</button></div>';
+  }).join('') : '<p class="msg">Tick activities on the left. Keep it to about 12 so it fits a half sheet.</p>';
+  Array.prototype.forEach.call($('bOn').querySelectorAll('.onrow'), function(r){
+    var i = +r.getAttribute('data-i');
+    r.querySelector('input').oninput = function(){ B.items[i].t = this.value; };
+    r.querySelector('[data-up]').onclick = function(){ if(i > 0){ var t = B.items[i]; B.items[i] = B.items[i-1]; B.items[i-1] = t; drawOn(); } };
+    r.querySelector('[data-dn]').onclick = function(){ if(i < B.items.length - 1){ var t = B.items[i]; B.items[i] = B.items[i+1]; B.items[i+1] = t; drawOn(); } };
+    r.querySelector('[data-x]').onclick = function(){ B.items.splice(i, 1); drawOn(); drawAll(); };
+  });
+}
+$('bSave').onclick = function(){
+  var name = $('bName').value.trim();
+  if(!name){ $('bMsg').innerHTML = '<span class="err">Give the report a name.</span>'; return; }
+  if(!B.items.length){ $('bMsg').innerHTML = '<span class="err">Tick at least one activity.</span>'; return; }
+  var k = B.key || ('c-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Date.now().toString(36).slice(-4));
+  $('bMsg').textContent = 'Saving…';
+  P.saveReport(k, { title: name, className: $('bClass').value.trim(), items: B.items }).then(function(){
+    $('builder').classList.add('hide'); classTyped = false;
+    fillReports(k); setUrl(); load();
+  }).catch(function(e){ $('bMsg').innerHTML = '<span class="err">Not saved (' + esc(e.message) + ').</span>'; });
+};
+$('bDel').onclick = function(){
+  if(!B.key) return;
+  if($('bDel').getAttribute('data-sure') !== '1'){ $('bDel').setAttribute('data-sure', '1'); $('bDel').textContent = 'Press again to delete'; return; }
+  P.saveReport(B.key, null).then(function(){ $('builder').classList.add('hide'); $('bDel').removeAttribute('data-sure'); $('bDel').textContent = 'Delete this report'; fillReports('reel'); setUrl(); load(); });
+};
+
 try{ if(sessionStorage.getItem('gal_teacher') === '1') openMain(); }catch(e){}
+
 </script>
 </body>
 </html>

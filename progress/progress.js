@@ -1,18 +1,26 @@
-/* readings/progress/progress.js — Story Reel progress report (T-535, Dec 2026)
+/* readings/progress/progress.js — progress reports (T-535 Story Reel; T-536 any activities, Dec 2026)
  *
- * ONE card, drawn two ways from the same code so paper and screen match:
+ * ONE card per student, drawn two ways from the same code so paper and screen match:
  *   mode 'print'  → the half sheet Mr. Toby prints (2 per letter page, cut in half)
  *   mode 'screen' → the same card at the top of Assignments (/readings/student/),
- *                   every box a link, plus a "Next:" line and a bobbing arrow
+ *                   every box a link, plus a "Next:" line and a moving arrow
  *
- * Used by readings/progress/index.html (teacher print page) and, once its owner
- * adds two lines, by readings/student/index.html:
+ * A REPORT is a list of items. Built in: 'reel' (Story Reel, a grid of episode × part)
+ * and 'landlady' (a list). Mr. Toby can make his own report from ANY activities on the
+ * print page; those are saved in gal_settings key progress_sets.
+ *
+ * Item: { id, t: title, slugs: [gradebook slugs, best counts], href,
+ *         test: [reel_tests keys: turned in = Done], lr: [landlady_responses guide_keys], lrSubmit: true = submitted counts as Done }
+ *
+ * Reads only (never writes student data): students, student_aliases, gradebook_best,
+ * reel_tests, landlady_responses, activities, gal_settings.
+ * gal_settings it writes (teacher page only): progress_reel (Story Reel boxes per period),
+ * progress_cols (other reports: boxes per report per period), progress_sets (custom reports).
+ *
+ * Assignments (owner: student/ chat) would add, when Mr. Toby says so:
  *     <div id="galProgress"></div>
  *     <script src="/readings/progress/progress.js"></script>
  *     GAL_PROGRESS.mount(document.getElementById('galProgress'), email);
- *
- * Reads only (never writes student data): students, student_aliases, gradebook_best,
- * reel_tests, gal_settings (key progress_reel = which boxes each period sees).
  */
 (function () {
   'use strict';
@@ -22,7 +30,7 @@
   var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
   var HOME = 'https://tobiasrugger.github.io/readings/student/';
 
-  /* ---------- what is on the report ---------- */
+  /* ---------- Story Reel (grid) ---------- */
   var EPISODES = [
     { n: 1, t: 'The New Student' },
     { n: 2, t: 'The Backpack' },
@@ -31,22 +39,48 @@
     { n: 5, t: 'Where Is Room 318?' }
   ];
   var KINDS = [
-    { k: 'ep',   head: 'Watch the episode', short: 'Episode' },
-    { k: 'prac', head: 'Practice check',    short: 'Practice check' },
-    { k: 'test', head: 'Test',              short: 'Test' }
+    { k: 'ep',   head: 'Watch the episode' },
+    { k: 'prac', head: 'Practice check' },
+    { k: 'test', head: 'Test' }
   ];
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  /* one box = episode × kind. slugs[0] is the real gradebook slug; the rest are older names that count too. */
   function item(n, k) {
-    var e = 'ep' + pad(n);
-    if (k === 'ep')   return { id: e + '-ep',   n: n, k: k, slugs: ['reel-v2/' + e, 'reel/' + e], href: '/readings/reel-v2/' + e + '/', test: null };
-    if (k === 'prac') return { id: e + '-prac', n: n, k: k, slugs: ['reel-test/' + e + '-practice', 'reel-test/' + e], href: '/readings/reel-test/' + e + '/', test: [e + '-practice', e] };
-    return               { id: e + '-test', n: n, k: k, slugs: ['reel-test/' + e + '-test'], href: '/readings/reel-test/' + e + '/?mode=test', test: [e + '-test'] };
+    var e = 'ep' + pad(n), base = { n: n, k: k };
+    if (k === 'ep')   return Object.assign(base, { id: e + '-ep',   t: 'Story Reel ' + n + ': watch the episode', slugs: ['reel-v2/' + e, 'reel/' + e], href: '/readings/reel-v2/' + e + '/' });
+    if (k === 'prac') return Object.assign(base, { id: e + '-prac', t: 'Story Reel ' + n + ': practice check', slugs: ['reel-test/' + e + '-practice', 'reel-test/' + e], href: '/readings/reel-test/' + e + '/', test: [e + '-practice', e] });
+    return               Object.assign(base, { id: e + '-test', t: 'Story Reel ' + n + ': test', slugs: ['reel-test/' + e + '-test'], href: '/readings/reel-test/' + e + '/?mode=test', test: [e + '-test'] });
   }
-  var ITEMS = [];
-  EPISODES.forEach(function (ep) { KINDS.forEach(function (kd) { ITEMS.push(item(ep.n, kd.k)); }); });
-  function itemById(id) { for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id) return ITEMS[i]; return null; }
-  function allSlugs() { var s = []; ITEMS.forEach(function (it) { s = s.concat(it.slugs); }); return s; }
+  var REEL_ITEMS = [];
+  EPISODES.forEach(function (ep) { KINDS.forEach(function (kd) { REEL_ITEMS.push(item(ep.n, kd.k)); }); });
+
+  /* ---------- The Landlady (list) ---------- */
+  function L(id, t, slugs, href, more) { return Object.assign({ id: id, t: t, slugs: slugs, href: href }, more || {}); }
+  var LANDLADY_ITEMS = [
+    L('ll-words', '12 words to know', ['vocab/landlady-1'], '/readings/vocab/landlady-1/'),
+    L('ll-story', 'Read the story (all 4 parts)', ['landlady', 'landlady-easy', 'landlady-hard'], '/readings/landlady/', { lr: ['landlady', 'landlady_easy', 'landlady_hard'] }),
+    L('ll-c1', 'Word challenge 1: The street', ['vocab/landlady-2'], '/readings/vocab/landlady-2/'),
+    L('ll-c2', 'Word challenge 2: The landlady', ['vocab/landlady-3'], '/readings/vocab/landlady-3/'),
+    L('ll-c3', 'Word challenge 3: The tea', ['vocab/landlady-4'], '/readings/vocab/landlady-4/'),
+    L('ll-write', 'Writing Ladder', ['write/landlady'], '/readings/write/landlady/'),
+    L('ll-places', 'Where will Billy sleep?', ['landlady/places'], '/readings/landlady/places/'),
+    L('ll-rows', '12 words, one row each', ['landlady/words'], '/readings/landlady/words/'),
+    L('ll-deep', 'Inside the words', ['vocab/landlady-deep'], '/readings/vocab/landlady-deep/'),
+    L('ll-tea', 'Investigate the tea', ['landlady/investigate'], '/readings/landlady/investigate/'),
+    L('ll-prac', 'Practice test', ['landlady/test-practice'], '/readings/landlady/test/?practice=1', { lr: ['landlady_test_practice'], lrSubmit: true }),
+    L('ll-test', 'Test', ['landlady/test'], '/readings/landlady/test/', { lr: ['landlady_test'], lrSubmit: true })
+  ];
+
+  var BUILTIN = {
+    reel: { key: 'reel', title: 'Story Reel', layout: 'grid', className: 'ELD 101', icon: 'clap', items: REEL_ITEMS },
+    landlady: { key: 'landlady', title: 'The Landlady', layout: 'list', className: 'ELD 103', icon: 'cup', items: LANDLADY_ITEMS }
+  };
+  var CUSTOM = {};   // filled from gal_settings progress_sets by loadReports()
+  function report(k) { return BUILTIN[k] || CUSTOM[k] || BUILTIN.reel; }
+  function itemsOf(rep) { return rep.items; }
+  function find(rep, id) { var a = itemsOf(rep); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function slugsOf(rep) { var s = []; itemsOf(rep).forEach(function (it) { s = s.concat(it.slugs || []); }); return s; }
+  function lrKeysOf(rep) { var s = []; itemsOf(rep).forEach(function (it) { s = s.concat(it.lr || []); }); return s; }
+  function hasTests(rep) { return itemsOf(rep).some(function (it) { return it.test && it.test.length; }); }
 
   /* ---------- status words (easy English + the student's language) ---------- */
   var DONE_AT = 90, ALMOST_AT = 60;          // percent; a turned-in check or test is Done whatever its score
@@ -56,7 +90,7 @@
     finish: { en: 'Need to finish', mark: '○' },
     none:   { en: 'Not started',    mark: '' }
   };
-  var TR = {   /* home_language → the four words, in order done / almost / finish / none */
+  var TR = {   /* home_language → done / almost / finish / none */
     es: ['Terminado', 'Casi terminado', 'Tienes que terminar', 'No empezado'],
     zh: ['完成', '快完成了', '需要完成', '还没开始'],
     yue: ['完成', '快完成了', '需要完成', '還沒開始'],
@@ -87,7 +121,7 @@
     for (var i = 0; i < BANDS.length; i++) if (pct >= BANDS[i][0]) return BANDS[i][1];
     return 0;
   }
-  function bandOf() { return (window.GAL04 && GAL04.band) ? GAL04.band.apply(null, arguments) : band.apply(null, arguments); }
+  function bandOf(p) { return (window.GAL04 && GAL04.band) ? GAL04.band(p) : band(p); }
 
   /* ---------- data ---------- */
   function H() { return { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY }; }
@@ -105,32 +139,36 @@
   function per(v) { var m = String(v == null ? '' : v).match(/[1-7]/); return m ? m[0] : ''; }
   function inList(a) { return 'in.(' + a.map(function (s) { return encodeURIComponent('"' + s + '"'); }).join(',') + ')'; }
 
-  /* every box for every student we were given: { username: { itemId: {pct, st, mark, turned} } } */
-  function score(cellsBy, testsBy, uname) {
-    var mine = cellsBy[uname] || {}, tests = testsBy[uname] || {}, out = {};
-    ITEMS.forEach(function (it) {
-      var best = null;
-      it.slugs.forEach(function (s) { var c = mine[s]; if (c && c.pct != null && (best == null || +c.pct > best)) best = +c.pct; });
-      var turned = false;
-      (it.test || []).forEach(function (k) { if (tests[k]) turned = true; });
+  /* every box for one student: { itemId: {pct, st, mark, turned} } */
+  function score(rep, ix, uname) {
+    var mine = ix.cellsBy[uname] || {}, tests = ix.testsBy[uname] || {}, lr = ix.lrBy[uname] || {}, out = {};
+    itemsOf(rep).forEach(function (it) {
+      var best = null, turned = false, touched = false;
+      (it.slugs || []).forEach(function (s) { var c = mine[s]; if (c && c.pct != null && (best == null || +c.pct > best)) best = +c.pct; });
+      (it.test || []).forEach(function (k) { if (k in tests) touched = true; if (tests[k]) turned = true; });
+      (it.lr || []).forEach(function (k) {
+        var r = lr[k]; if (!r) return; touched = true;
+        if (r.pct != null && (best == null || r.pct > best)) best = r.pct;
+        if (it.lrSubmit && r.submitted) turned = true;
+      });
       var st;
       if (turned || (best != null && best >= DONE_AT)) st = 'done';
       else if (best != null && best >= ALMOST_AT) st = 'almost';
-      else if (best != null || (it.test || []).some(function (k) { return k in tests; })) st = 'finish';
+      else if (best != null || touched) st = 'finish';
       else st = 'none';
       out[it.id] = { pct: best, st: st, mark: best == null ? null : bandOf(best), turned: turned };
     });
     return out;
   }
-  function index(aliasRows, cellRows, testRows) {
+  function index(aliasRows, cellRows, testRows, lrRows) {
     var ALIAS = {};
     (aliasRows || []).forEach(function (a) { var f = key(a.alias_email), t = key(a.email); if (f && t && f !== t) ALIAS[f] = t; });
     function canon(e) { var k = key(e); return ALIAS[k] || k; }
-    var cellsBy = {}, testsBy = {};
+    var cellsBy = {}, testsBy = {}, lrBy = {};
     (cellRows || []).forEach(function (c) {
       var u = canon(c.email), m = cellsBy[u] = cellsBy[u] || {};
       var pct = c.pct != null ? +c.pct : (c.max_score ? 100 * c.score / c.max_score : null);
-      if (!m[c.slug] || (pct != null && pct > (m[c.slug].pct || -1))) m[c.slug] = { pct: pct };
+      if (!m[c.slug] || (pct != null && pct > (m[c.slug].pct == null ? -1 : m[c.slug].pct))) m[c.slug] = { pct: pct };
     });
     (testRows || []).forEach(function (r) {
       if (!r.test_key) return;
@@ -139,33 +177,85 @@
       var allParts = secs.length > 0 && secs.every(function (k) { return (sc[k].done || 0) >= (sc[k].total || 0); });
       m[r.test_key] = m[r.test_key] || !!(r.turned_in || allParts);
     });
-    return { canon: canon, cellsBy: cellsBy, testsBy: testsBy };
+    (lrRows || []).forEach(function (r) {
+      var u = canon(r.email), m = lrBy[u] = lrBy[u] || {};
+      var pct = r.total ? Math.round(100 * (r.answered || 0) / r.total) : null;
+      var cur = m[r.guide_key] || { pct: null, submitted: false };
+      if (pct != null && (cur.pct == null || pct > cur.pct)) cur.pct = pct;
+      cur.submitted = cur.submitted || !!r.submitted;
+      m[r.guide_key] = cur;
+    });
+    return { canon: canon, cellsBy: cellsBy, testsBy: testsBy, lrBy: lrBy };
+  }
+  function fetchScores(rep, emailFilter) {
+    var ef = emailFilter ? 'email=' + emailFilter + '&' : '';
+    var slugs = slugsOf(rep), lrk = lrKeysOf(rep);
+    return Promise.all([
+      slugs.length ? getAll('gradebook_best?' + ef + 'select=email,slug,score,max_score,pct&slug=' + inList(slugs)) : Promise.resolve([]),
+      hasTests(rep) ? soft(getAll('reel_tests?' + ef + 'select=email,test_key,turned_in,scores')) : Promise.resolve([]),
+      lrk.length ? soft(getAll('landlady_responses?' + ef + 'select=email,guide_key,answered,total,submitted&guide_key=' + inList(lrk))) : Promise.resolve([])
+    ]);
   }
 
-  /* Which boxes each period sees. Saved by the print page; nothing saved = every box that anyone in the period has opened. */
-  function loadSettings() {
-    return soft(getAll('gal_settings?key=eq.progress_reel&select=value')).then(function (r) {
-      var v = r && r[0] && r[0].value; return (v && v.periods) ? v : { periods: {} };
-    });
+  /* ---------- settings ---------- */
+  function readSetting(k, dflt) {
+    return soft(getAll('gal_settings?key=eq.' + k + '&select=value')).then(function (r) { var v = r && r[0] && r[0].value; return v || dflt; });
   }
-  function saveSettings(v) {
+  function writeSetting(k, v) {
     return fetch(SUPA_URL + '/rest/v1/gal_settings?on_conflict=key', {
       method: 'POST', headers: Object.assign(H(), { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify([{ key: 'progress_reel', value: v, updated_at: new Date().toISOString() }])
+      body: JSON.stringify([{ key: k, value: v, updated_at: new Date().toISOString() }])
     }).then(function (r) { if (!r.ok) throw new Error('save ' + r.status); });
   }
+  /* which boxes a period sees: { periods: { '3': [ids] } } per report */
+  function loadCols(repKey) {
+    if (repKey === 'reel') return readSetting('progress_reel', { periods: {} }).then(function (v) { return v.periods || {}; });
+    return readSetting('progress_cols', {}).then(function (v) { return (v[repKey] && v[repKey].periods) || {}; });
+  }
+  function saveCols(repKey, period, ids) {
+    if (repKey === 'reel') return readSetting('progress_reel', { periods: {} }).then(function (v) { v.periods = v.periods || {}; v.periods[period] = ids; return writeSetting('progress_reel', v); });
+    return readSetting('progress_cols', {}).then(function (v) { v[repKey] = v[repKey] || { periods: {} }; v[repKey].periods[period] = ids; return writeSetting('progress_cols', v); });
+  }
+  /* custom reports: { <key>: {title, className, items:[{id,t,slugs,href}]} } */
+  function loadReports() {
+    return readSetting('progress_sets', {}).then(function (v) {
+      CUSTOM = {};
+      Object.keys(v || {}).forEach(function (k) {
+        var r = v[k]; if (!r || !r.items || !r.items.length) return;
+        CUSTOM[k] = { key: k, title: r.title || k, layout: 'list', className: r.className || '', icon: 'star', custom: true, items: r.items };
+      });
+      return CUSTOM;
+    });
+  }
+  function saveReport(k, rep) {
+    return readSetting('progress_sets', {}).then(function (v) {
+      v = v || {}; if (rep) v[k] = { title: rep.title, className: rep.className, items: rep.items }; else delete v[k];
+      return writeSetting('progress_sets', v);
+    }).then(loadReports);
+  }
+  /* every activity the gradebook knows, for building a report */
+  function loadActivities() {
+    return soft(getAll('activities?select=slug,title,unit,course,url,sort_order&order=sort_order.asc'));
+  }
 
+  /* ---------- loading ---------- */
+  /* A report Mr. Toby built himself: every item he picked. Built-in reports: what someone in the period started; nothing started yet → everything. */
+  function defaultCols(rep, used) {
+    var all = itemsOf(rep).map(function (it) { return it.id; });
+    if (rep.custom) return all;
+    var some = all.filter(function (id) { return used[id]; });
+    return some.length ? some : all;
+  }
   /* A whole period, for the print page */
-  function loadPeriod(period) {
-    var slugs = allSlugs();
+  function loadPeriod(period, repKey) {
+    var rep = report(repKey || 'reel');
     return Promise.all([
       getAll('students?select=email,first_name,last_name,name,period,roster_order,kind,home_language'),
       soft(getAll('student_aliases?select=alias_email,email')),
-      getAll('gradebook_best?select=email,slug,score,max_score,pct&slug=' + inList(slugs)),
-      soft(getAll('reel_tests?select=email,test_key,turned_in,scores')),
-      loadSettings()
+      fetchScores(rep),
+      loadCols(rep.key)
     ]).then(function (r) {
-      var ix = index(r[1], r[2], r[3]);
+      var ix = index(r[1], r[2][0], r[2][1], r[2][2]);
       var by = {};
       (r[0] || []).forEach(function (s) {
         if (per(s.period) !== String(period)) return;
@@ -174,43 +264,42 @@
         ['first_name', 'last_name', 'name', 'roster_order', 'home_language'].forEach(function (k) { if (s[k] != null && s[k] !== '' && (cur[k] == null || cur[k] === '')) cur[k] = s[k]; });
         by[u] = cur;
       });
-      var students = Object.keys(by).map(function (u) { var s = by[u]; s.boxes = score(ix.cellsBy, ix.testsBy, u); return s; });
+      var students = Object.keys(by).map(function (u) { var s = by[u]; s.boxes = score(rep, ix, u); return s; });
       students.sort(function (a, b) {
         var ra = a.roster_order, rb = b.roster_order;
-        if (ra != null && rb != null && ra !== '' && rb !== '') return ra - rb;
-        if (ra != null && ra !== '') return -1; if (rb != null && rb !== '') return 1;
+        var ha = ra != null && ra !== '', hb = rb != null && rb !== '';
+        if (ha && hb) return ra - rb; if (ha) return -1; if (hb) return 1;
         return String(a.last_name || a.name || '').localeCompare(String(b.last_name || b.name || ''));
       });
       var used = {};
-      students.forEach(function (s) { ITEMS.forEach(function (it) { if (s.boxes[it.id].st !== 'none') used[it.id] = 1; }); });
-      var saved = r[4].periods[String(period)];
-      return { students: students, used: used, settings: r[4], cols: saved && saved.length ? saved : ITEMS.filter(function (it) { return used[it.id]; }).map(function (it) { return it.id; }) };
+      students.forEach(function (s) { itemsOf(rep).forEach(function (it) { if (s.boxes[it.id].st !== 'none') used[it.id] = (used[it.id] || 0) + 1; }); });
+      var saved = (r[3][String(period)] || []).filter(function (id) { return find(rep, id); });
+      return { report: rep, students: students, used: used, savedCols: saved.length > 0, cols: saved.length ? saved : defaultCols(rep, used) };
     });
   }
 
-  /* One student, for Assignments */
-  function loadOne(email) {
+  /* One student, for Assignments (Story Reel unless repKey given) */
+  function loadOne(email, repKey) {
+    var rep = report(repKey || 'reel');
     var lp = key(email);
-    var both = 'in.(' + encodeURIComponent(lp + '@s.sfusd.edu') + ',' + encodeURIComponent(lp + '@sfusd.edu') + ')';
     return soft(getAll('student_aliases?or=(alias_email.like.' + encodeURIComponent(lp + '@*') + ',email.like.' + encodeURIComponent(lp + '@*') + ')&select=alias_email,email')).then(function (al) {
       var names = {}; names[lp] = 1;
       (al || []).forEach(function (a) { names[key(a.alias_email)] = 1; names[key(a.email)] = 1; });
       var mails = []; Object.keys(names).forEach(function (n) { mails.push(n + '@s.sfusd.edu', n + '@sfusd.edu'); });
       var em = 'in.(' + mails.map(encodeURIComponent).join(',') + ')';
       return Promise.all([
-        getAll('students?email=' + both + '&select=email,first_name,last_name,name,period,home_language'),
-        getAll('gradebook_best?email=' + em + '&select=email,slug,score,max_score,pct&slug=' + inList(allSlugs())),
-        soft(getAll('reel_tests?email=' + em + '&select=email,test_key,turned_in,scores')),
-        loadSettings()
+        getAll('students?email=' + em + '&select=email,first_name,last_name,name,period,home_language'),
+        fetchScores(rep, em),
+        loadCols(rep.key)
       ]).then(function (r) {
-        var aliasAll = (al || []).concat(Object.keys(names).map(function (n) { return { alias_email: n + '@x', email: lp + '@x' }; }));
-        var ix = index(aliasAll, r[1], r[2]);
+        var aliasAll = Object.keys(names).map(function (n) { return { alias_email: n + '@x', email: lp + '@x' }; });
+        var ix = index(aliasAll, r[1][0], r[1][1], r[1][2]);
         var s = {}; (r[0] || []).forEach(function (row) { for (var k in row) if (row[k] != null && row[k] !== '' && s[k] == null) s[k] = row[k]; });
         s.username = lp; s.email = s.email || email;
-        s.boxes = score(ix.cellsBy, ix.testsBy, lp);
-        var p = per(s.period), saved = p && r[3].periods[p];
-        var cols = saved && saved.length ? saved : ITEMS.filter(function (it) { return s.boxes[it.id].st !== 'none' || it.k === 'ep'; }).map(function (it) { return it.id; });
-        return { student: s, cols: cols, period: p };
+        s.boxes = score(rep, ix, lp);
+        var p = per(s.period), saved = p && r[2][p];
+        var cols = saved && saved.length ? saved : itemsOf(rep).filter(function (it) { return s.boxes[it.id].st !== 'none' || it.k === 'ep'; }).map(function (it) { return it.id; });
+        return { report: rep, student: s, cols: cols, period: p };
       });
     });
   }
@@ -218,13 +307,23 @@
   /* ---------- drawing ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fullName(s) { return ((s.first_name || '') + ' ' + (s.last_name || '')).trim() || s.name || s.username || ''; }
-  function markTxt(m) { return m == null ? '' : String(m); }
 
-  /* film-strip clapperboard, drawn (not an emoji) */
-  var CLAP = '<svg class="gp-clap" viewBox="0 0 64 52" aria-hidden="true"><rect x="4" y="18" width="56" height="30" rx="3" fill="#2b3a33" stroke="#111" stroke-width="2"/>' +
-    '<rect x="9" y="23" width="46" height="20" rx="2" fill="#f4f2ec"/><path d="M14 28h26M14 33h34M14 38h20" stroke="#8a918d" stroke-width="2.2" stroke-linecap="round"/>' +
-    '<g transform="rotate(-14 6 16)"><rect x="4" y="7" width="56" height="10" rx="2" fill="#fff" stroke="#111" stroke-width="2"/>' +
-    '<path d="M10 7l6 10M22 7l6 10M34 7l6 10M46 7l6 10" stroke="#111" stroke-width="4"/></g><circle cx="7" cy="18" r="2.4" fill="#e8a33a" stroke="#111" stroke-width="1.2"/></svg>';
+  var ICONS = {
+    clap: '<svg class="gp-ic" viewBox="0 0 64 52" aria-hidden="true"><rect x="4" y="18" width="56" height="30" rx="3" fill="#2b3a33" stroke="#111" stroke-width="2"/>' +
+      '<rect x="9" y="23" width="46" height="20" rx="2" fill="#f4f2ec"/><path d="M14 28h26M14 33h34M14 38h20" stroke="#8a918d" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<g transform="rotate(-14 6 16)"><rect x="4" y="7" width="56" height="10" rx="2" fill="#fff" stroke="#111" stroke-width="2"/>' +
+      '<path d="M10 7l6 10M22 7l6 10M34 7l6 10M46 7l6 10" stroke="#111" stroke-width="4"/></g><circle cx="7" cy="18" r="2.4" fill="#e8a33a" stroke="#111" stroke-width="1.2"/></svg>',
+    /* a steaming teacup on a saucer (The Landlady) */
+    cup: '<svg class="gp-ic" viewBox="0 0 64 52" aria-hidden="true"><path d="M22 4c-3 4 3 6 0 10M30 3c-3 4 3 6 0 10M38 4c-3 4 3 6 0 10" stroke="#8a918d" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="30" cy="45" rx="26" ry="5" fill="#e7ddd0" stroke="#3a2a1c" stroke-width="2"/>' +
+      '<path d="M10 18h40l-4 20q-2 6-8 6H22q-6 0-8-6z" fill="#fff" stroke="#3a2a1c" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<path d="M50 22q10 0 9 8t-12 7" fill="none" stroke="#3a2a1c" stroke-width="2.4"/>' +
+      '<path d="M15 26h30" stroke="#c1462c" stroke-width="2.4"/><circle cx="22" cy="33" r="2" fill="#5c8a5a"/><circle cx="30" cy="35" r="2" fill="#c1462c"/><circle cx="38" cy="33" r="2" fill="#5c8a5a"/>' +
+      '<ellipse cx="30" cy="18" rx="20" ry="3" fill="#a5672c" stroke="#3a2a1c" stroke-width="1.6"/></svg>',
+    star: '<svg class="gp-ic" viewBox="0 0 64 52" aria-hidden="true"><rect x="8" y="6" width="44" height="42" rx="4" fill="#fff" stroke="#26302b" stroke-width="2.2"/>' +
+      '<path d="M16 16h18M16 25h26M16 34h22" stroke="#8a918d" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M50 30l3.5 7 7.5 1-5.5 5 1.4 7.5L50 47l-6.9 3.5 1.4-7.5-5.5-5 7.5-1z" fill="#e8a33a" stroke="#6b4a10" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+  };
   var LION = '<svg class="gp-lion" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#d98b2b" stroke="#6b3d10" stroke-width="1.6"/>' +
     '<circle cx="20" cy="21" r="11" fill="#f2c46b" stroke="#6b3d10" stroke-width="1.4"/><circle cx="16" cy="19" r="1.6" fill="#222"/><circle cx="24" cy="19" r="1.6" fill="#222"/>' +
     '<path d="M18 24h4l-2 2.2z" fill="#5a2c0c"/><path d="M17 27.5q3 2 6 0" stroke="#5a2c0c" stroke-width="1.3" fill="none"/></svg>';
@@ -239,40 +338,60 @@
     cols.forEach(function (id) { var b = s.boxes[id]; if (!b) return; n++; if (b.st === 'done') done++; marks += (b.mark == null ? 0 : b.mark); });
     return { done: done, n: n, avg: n ? Math.round(10 * marks / n) / 10 : null, next: cols.filter(function (id) { return s.boxes[id] && s.boxes[id].st !== 'done'; })[0] || null };
   }
-  function label(it) { return 'Story Reel ' + it.n + ': ' + (it.k === 'ep' ? 'watch the episode' : it.k === 'prac' ? 'practice check' : 'test'); }
+  function cellInner(b, lang) {
+    var st = STATUS[b.st], tw = word(b.st, lang);
+    return '<span class="gp-box">' + st.mark + '</span><span class="gp-st"><b>' + st.en + '</b>' + (tw ? '<i' + (lang === 'ar' ? ' dir="rtl"' : '') + '>' + esc(tw) + '</i>' : '') + '</span>' +
+      '<span class="gp-mark">' + (b.mark == null ? '' : String(b.mark) + '<small>/4</small>') + '</span>';
+  }
+  function wrapCell(inner, it, mode, isNext) {
+    return mode === 'screen'
+      ? '<a class="gp-in" href="' + esc(it.href) + '" title="' + esc(it.t) + '">' + (isNext ? ARROW : '') + inner + '</a>'
+      : '<div class="gp-in">' + inner + '</div>';
+  }
 
-  /* opts: {mode:'print'|'screen', cols:[ids], className, period, date} */
+  /* opts: {mode:'print'|'screen', cols:[ids], className, period, date, report} */
   function card(s, opts) {
-    var mode = opts.mode || 'print', cols = opts.cols || ITEMS.map(function (i) { return i.id; });
+    var rep = opts.report || report('reel');
+    var mode = opts.mode || 'print', cols = (opts.cols || itemsOf(rep).map(function (i) { return i.id; })).filter(function (id) { return find(rep, id); });
     var lang = langCode(s.home_language), sum = summary(s, cols);
-    var kinds = KINDS.filter(function (kd) { return cols.some(function (id) { return itemById(id).k === kd.k; }); });
-    var eps = EPISODES.filter(function (ep) { return cols.some(function (id) { return itemById(id).n === ep.n; }); });
     var h = '<div class="gp-card gp-' + mode + '" data-user="' + esc(s.username) + '">';
-    h += '<div class="gp-head"><div class="gp-class">' + LION + '<span>' + esc(opts.className || 'ELD 101') + (opts.period ? ' · Period ' + esc(opts.period) : '') + ' · Mr. Toby · Galileo Academy</span></div>' +
+    h += '<div class="gp-head"><div class="gp-class">' + LION + '<span>' + esc(opts.className == null ? rep.className : opts.className) + (opts.period ? ' · Period ' + esc(opts.period) : '') + ' · Mr. Toby · Galileo Academy</span></div>' +
       '<div class="gp-date">' + esc(opts.date || new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + '</div></div>';
-    h += '<div class="gp-top">' + CLAP + '<div class="gp-who"><div class="gp-title">Story Reel Progress Report</div><div class="gp-name">' + esc(fullName(s)) + '</div></div>' +
+    h += '<div class="gp-top">' + (ICONS[rep.icon] || ICONS.star) + '<div class="gp-who"><div class="gp-title">' + esc(rep.title) + ' Progress Report</div><div class="gp-name">' + esc(fullName(s)) + '</div></div>' +
       '<div class="gp-sum"><div class="gp-big">' + (sum.avg == null ? '—' : sum.avg) + '<small> / 4</small></div><div class="gp-sl">grade so far</div></div>' +
       '<div class="gp-sum"><div class="gp-big">' + sum.done + '<small> of ' + sum.n + '</small></div><div class="gp-sl">done</div></div></div>';
     if (mode === 'screen') {
       h += sum.next
-        ? '<div class="gp-next">Next: <a href="' + esc(itemById(sum.next).href) + '">' + esc(label(itemById(sum.next))) + '</a></div>'
-        : '<div class="gp-next gp-alldone">You finished every Story Reel box. ✓</div>';
+        ? '<div class="gp-next">Next: <a href="' + esc(find(rep, sum.next).href) + '">' + esc(find(rep, sum.next).t) + '</a></div>'
+        : '<div class="gp-next gp-alldone">You finished every ' + esc(rep.title) + ' box. ✓</div>';
     }
-    h += '<table class="gp-grid"><thead><tr><th></th>' + kinds.map(function (kd) { return '<th>' + esc(kd.head) + '</th>'; }).join('') + '</tr></thead><tbody>';
-    eps.forEach(function (ep) {
-      h += '<tr><th class="gp-ep"><b>Story Reel ' + ep.n + '</b><span>' + esc(ep.t) + '</span></th>';
-      kinds.forEach(function (kd) {
-        var it = item(ep.n, kd.k);
-        if (cols.indexOf(it.id) < 0) { h += '<td class="gp-off"></td>'; return; }
-        var b = s.boxes[it.id], st = STATUS[b.st], tw = word(b.st, lang);
-        var inner = '<span class="gp-box">' + st.mark + '</span><span class="gp-st"><b>' + st.en + '</b>' + (tw ? '<i' + (lang === 'ar' ? ' dir="rtl"' : '') + '>' + esc(tw) + '</i>' : '') + '</span>' +
-          '<span class="gp-mark">' + (b.mark == null ? '' : markTxt(b.mark) + '<small>/4</small>') + '</span>';
-        h += '<td class="gp-c gp-' + b.st + (it.id === sum.next && mode === 'screen' ? ' gp-isnext' : '') + '">' +
-          (mode === 'screen' ? '<a class="gp-in" href="' + esc(it.href) + '" title="' + esc(label(it)) + '">' + (it.id === sum.next ? ARROW : '') + inner + '</a>' : '<div class="gp-in">' + inner + '</div>') + '</td>';
+    if (rep.layout === 'grid') {
+      var kinds = KINDS.filter(function (kd) { return cols.some(function (id) { return find(rep, id).k === kd.k; }); });
+      var eps = EPISODES.filter(function (ep) { return cols.some(function (id) { return find(rep, id).n === ep.n; }); });
+      h += '<table class="gp-grid"><thead><tr><th></th>' + kinds.map(function (kd) { return '<th>' + esc(kd.head) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      eps.forEach(function (ep) {
+        var epLab = '<b>Story Reel ' + ep.n + '</b><span>' + esc(ep.t) + '</span>';
+        h += '<tr><th class="gp-ep">' + (mode === 'screen' ? '<a class="gp-lnk" href="' + esc(item(ep.n, 'ep').href) + '">' + epLab + '</a>' : epLab) + '</th>';
+        kinds.forEach(function (kd) {
+          var it = item(ep.n, kd.k);
+          if (cols.indexOf(it.id) < 0) { h += '<td class="gp-off"></td>'; return; }
+          var b = s.boxes[it.id], nx = it.id === sum.next && mode === 'screen';
+          h += '<td class="gp-c gp-' + b.st + (nx ? ' gp-isnext' : '') + '">' + wrapCell(cellInner(b, lang), it, mode, nx) + '</td>';
+        });
+        h += '</tr>';
       });
-      h += '</tr>';
-    });
-    h += '</tbody></table>';
+      h += '</tbody></table>';
+    } else {
+      /* list: one row per assignment; two columns when there are many */
+      var two = cols.length > 7;
+      h += '<div class="gp-list' + (two ? ' gp-two' : '') + '">';
+      cols.forEach(function (id, i) {
+        var it = find(rep, id), b = s.boxes[id], nx = id === sum.next && mode === 'screen';
+        h += '<div class="gp-row gp-c gp-' + b.st + (nx ? ' gp-isnext' : '') + '"><span class="gp-num">' + (i + 1) + '</span>' + (mode === 'screen' ? '<a class="gp-task gp-lnk" href="' + esc(it.href) + '">' + esc(it.t) + '</a>' : '<span class="gp-task">' + esc(it.t) + '</span>') +
+          wrapCell(cellInner(b, lang), it, mode, nx) + '</div>';
+      });
+      h += '</div>';
+    }
     if (mode === 'print') {
       h += '<div class="gp-foot">' + QR + '<div class="gp-scan"><b>Scan me → your Assignments page.</b> Sign in, then finish every box with no ✓.<br>' +
         '<span class="gp-url">tobiasrugger.github.io/readings/student/</span></div>' +
@@ -288,7 +407,7 @@
     '.gp-head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #26302b;padding:4px 10px;font-weight:800;font-size:12.5px;background:#e7f0ec;border-radius:10px 10px 0 0}',
     '.gp-class{display:flex;align-items:center;gap:6px}.gp-lion{width:20px;height:20px}',
     '.gp-top{display:flex;align-items:center;gap:12px;padding:6px 10px 4px}',
-    '.gp-clap{width:48px;height:40px;flex:none}',
+    '.gp-ic{width:48px;height:40px;flex:none}',
     '.gp-who{flex:1;min-width:0}.gp-title{font-weight:900;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#1F4D3D}',
     '.gp-name{font-weight:900;font-size:24px;line-height:1.1}',
     '.gp-sum{border:2px solid #26302b;border-radius:10px;padding:2px 10px;text-align:center;min-width:86px}',
@@ -297,11 +416,19 @@
     '.gp-grid thead th{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.03em;color:#26302b;border-bottom:2px solid #26302b;padding:2px 4px;text-align:left}',
     '.gp-grid thead th:first-child{width:28%}',
     '.gp-ep{text-align:left;padding:2px 4px;border-bottom:1.5px solid #9aa39e;font-size:13px;vertical-align:middle}.gp-ep b{display:block;font-weight:900}.gp-ep span{display:block;font-weight:600;font-size:11px;color:#56605b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.gp-c,.gp-off{border:1.5px solid #9aa39e;padding:0;vertical-align:middle}',
+    '.gp-grid .gp-c,.gp-off{border:1.5px solid #9aa39e;padding:0;vertical-align:middle}',
     '.gp-in{display:flex;align-items:center;gap:6px;padding:3px 6px;min-height:34px;position:relative;color:inherit;text-decoration:none}',
+    '.gp-list{margin:2px 10px 4px;display:grid;grid-template-columns:1fr;gap:3px}',
+    '.gp-list.gp-two{grid-template-columns:1fr 1fr;column-gap:8px}',
+    '.gp-row{display:flex;align-items:center;border:1.5px solid #9aa39e;border-radius:6px;min-height:30px}',
+    '.gp-row .gp-in{flex:none;width:52%;min-height:28px;padding:2px 6px;border-left:1.5px solid #9aa39e}',
+    '.gp-list:not(.gp-two) .gp-row .gp-in{width:42%}',
+    '.gp-num{flex:none;width:20px;text-align:center;font-weight:900;font-size:12px;color:#56605b}',
+    '.gp-task{flex:1;min-width:0;font-weight:800;font-size:12.5px;line-height:1.1;padding:2px 4px}',
     '.gp-box{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:2px solid #26302b;border-radius:4px;font-weight:900;font-size:15px;line-height:1;flex:none;background:#fff}',
     '.gp-st{flex:1;min-width:0;line-height:1.05}.gp-st b{display:block;font-size:12.5px;font-weight:900}.gp-st i{display:block;font-style:normal;font-size:11px;color:#56605b}',
     '.gp-mark{font-weight:900;font-size:17px;white-space:nowrap}.gp-mark small{font-size:10px;color:#56605b}',
+    '.gp-two .gp-st b{font-size:11.5px}.gp-two .gp-mark{font-size:15px}.gp-two .gp-box{width:17px;height:17px;font-size:12px}',
     '.gp-done{background:#dff2e6}.gp-done .gp-box{background:#1f7a4d;border-color:#1f7a4d;color:#fff}',
     '.gp-almost{background:#fdf0d5}.gp-finish{background:#fff}.gp-finish .gp-st b{text-decoration:underline}',
     '.gp-none .gp-st b{color:#56605b}.gp-off{background:repeating-linear-gradient(45deg,#fff,#fff 5px,#eee 5px,#eee 7px)}',
@@ -312,12 +439,18 @@
     '.gp-key .gp-keyg{width:100%;font-weight:700;color:#56605b}',
     '.gp-screen{box-shadow:0 3px 0 rgba(0,0,0,.18);margin:0 0 16px}',
     '.gp-screen .gp-in{min-height:44px;cursor:pointer}.gp-screen .gp-in:hover{outline:3px solid #1F4D3D;outline-offset:-3px}',
+    /* T-536: on screen, unfinished statuses look like links (blue, underlined); item names are black underlined links */
+    '.gp-screen .gp-almost .gp-st b,.gp-screen .gp-finish .gp-st b,.gp-screen .gp-none .gp-st b{color:#1a56b8;text-decoration:underline;text-underline-offset:2px}',
+    '.gp-screen .gp-in:hover .gp-st b{color:#0d3f91}',
+    '.gp-lnk{color:#1d2320;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px;cursor:pointer}',
+    '.gp-lnk:hover{color:#1F4D3D;text-decoration-thickness:2.5px}',
+    '.gp-ep .gp-lnk span{text-decoration:underline}',
     '.gp-next{margin:0 10px 4px;font-weight:900;font-size:16px}.gp-next a{color:#1F4D3D}.gp-alldone{color:#1f7a4d}',
     '.gp-isnext{outline:3px solid #1F7A4D;outline-offset:-3px}',
     '.gp-arrow{flex:none;width:28px;height:18px;animation:gpbob 1.6s ease-in-out infinite;pointer-events:none}',
     '@keyframes gpbob{0%,100%{transform:translateX(-3px)}50%{transform:translateX(0)}}',
     '@media (prefers-reduced-motion:reduce){.gp-arrow{animation:none}}',
-    '@media (max-width:640px){.gp-top{flex-wrap:wrap}.gp-clap{display:none}.gp-grid thead th:first-child{width:30%}.gp-st i{display:none}}'
+    '@media (max-width:640px){.gp-top{flex-wrap:wrap}.gp-ic{display:none}.gp-grid thead th:first-child{width:30%}.gp-st i{display:none}.gp-list.gp-two{grid-template-columns:1fr}}'
   ].join('\n');
   function css() {
     if (document.getElementById('gp-css')) return;
@@ -328,15 +461,18 @@
   function mount(el, email, opts) {
     if (!el || !email) return Promise.resolve();
     css();
-    return loadOne(email).then(function (r) {
-      el.innerHTML = card(r.student, { mode: 'screen', cols: r.cols, period: r.period, className: (opts && opts.className) || 'ELD 101' });
+    opts = opts || {};
+    return loadOne(email, opts.report).then(function (r) {
+      el.innerHTML = card(r.student, { mode: 'screen', report: r.report, cols: r.cols, period: r.period, className: opts.className });
       return r;
     }).catch(function () { el.innerHTML = ''; });
   }
 
   window.GAL_PROGRESS = {
-    ITEMS: ITEMS, EPISODES: EPISODES, KINDS: KINDS, STATUS: STATUS, DONE_AT: DONE_AT, ALMOST_AT: ALMOST_AT,
-    item: item, itemById: itemById, loadPeriod: loadPeriod, loadOne: loadOne, loadSettings: loadSettings, saveSettings: saveSettings,
+    BUILTIN: BUILTIN, EPISODES: EPISODES, KINDS: KINDS, STATUS: STATUS, DONE_AT: DONE_AT, ALMOST_AT: ALMOST_AT,
+    ITEMS: REEL_ITEMS, item: item, report: report, find: find, custom: function () { return CUSTOM; },
+    loadPeriod: loadPeriod, loadOne: loadOne, loadCols: loadCols, saveCols: saveCols,
+    loadReports: loadReports, saveReport: saveReport, loadActivities: loadActivities,
     card: card, css: css, mount: mount, summary: summary, langCode: langCode, HOME: HOME
   };
 })();
