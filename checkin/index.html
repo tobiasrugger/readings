@@ -88,6 +88,17 @@ td.nm small{display:block;font-weight:600;color:var(--muted);font-size:.75rem}
 textarea{width:100%;border:2px solid var(--dark);border-radius:10px;padding:8px;min-height:64px}
 .sec-h{font-weight:900;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--pine);margin:14px 0 4px}
 .prev{color:var(--muted);font-weight:700;font-size:.9rem}
+/* T-541: "Show to student" = the same panel with every answer, flag and note hidden, questions big */
+.viewtog{display:flex;gap:0;margin:6px 0 10px;border:2px solid var(--dark);border-radius:10px;overflow:hidden;width:max-content;max-width:100%}
+.viewtog button{border:0;background:#fff;font-weight:900;padding:6px 14px;cursor:pointer}
+.viewtog button.on{background:var(--pine);color:#fff}
+.panel.stu{width:100%;border-left:0}
+.panel.stu .tonly{display:none!important}
+.panel.stu .qbox .q{font-size:1.7rem;line-height:1.25}
+.panel.stu .qbox{padding:14px 16px;margin:12px 0}
+.panel.stu .wd .w{font-size:1.6rem}
+.panel.stu .words{grid-template-columns:1fr 1fr 1fr}
+.panel.stu h2{font-size:1.9rem}
 </style>
 </head>
 <body>
@@ -362,26 +373,28 @@ function openPanel(u, partId){
   var row = ROWS[u] || {}, s = partState(row, part), old = noteFor(u, partId);
   CUR = { u: u, part: partId, marks: old ? JSON.parse(JSON.stringify(old.marks || {})) : {} };
   var h = '<button class="x" id="pX">✕ Close</button><h2>' + esc(nameOf(u)) + '</h2><div class="sub">' + esc(sc.title || part.title) + ' · ' + esc(st.title) + '</div>';
-  h += '<div class="flags">' + flagsFor(u, part, s).map(function(f){ return '<div class="flag ' + f[0] + '">' + esc(f[1]) + '</div>'; }).join('') + '</div>';
-  if(old) h += '<p class="prev">Checked in at ' + esc(clock(old.at)) + ' on ' + esc(new Date(old.at).toLocaleDateString()) + '. Change anything and save again.</p>';
+  h += '<div class="viewtog"><button data-view="t">🍎 Teacher view</button><button data-view="s">👀 Show to student (no answers)</button></div>';
+  h += '<div class="flags tonly">' + flagsFor(u, part, s).map(function(f){ return '<div class="flag ' + f[0] + '">' + esc(f[1]) + '</div>'; }).join('') + '</div>';
+  if(old) h += '<p class="prev tonly">Checked in at ' + esc(clock(old.at)) + ' on ' + esc(new Date(old.at).toLocaleDateString()) + '. Change anything and save again.</p>';
   if(sc.words && sc.words.length){
     h += '<div class="sec-h">Words — say the word, they tell you what it means</div><div class="words">' + sc.words.map(function(w, i){
-      return '<div class="wd"><span class="w">' + esc(w[0]) + '<small>' + esc(w[1]) + '</small></span>' + rate('w' + i) + '</div>'; }).join('') + '</div>';
+      return '<div class="wd"><span class="w">' + esc(w[0]) + '<small class="tonly">' + esc(w[1]) + '</small></span>' + rate('w' + i) + '</div>'; }).join('') + '</div>';
   }
   if(sc.qs && sc.qs.length){
     h += '<div class="sec-h">Ask out loud</div>' + sc.qs.map(function(q, i){
-      return '<div class="qbox"><div class="q">' + (i + 1) + '. ' + esc(q.q) + (q.open ? '<span class="openq">their opinion</span>' : '') + '</div>' + rate('q' + i) +
-        '<div class="a"><b>Good answer:</b> ' + esc(q.a) + '</div></div>'; }).join('');
+      return '<div class="qbox"><div class="q">' + (i + 1) + '. ' + esc(q.q) + (q.open ? '<span class="openq tonly">their opinion</span>' : '') + '</div>' + rate('q' + i) +
+        '<div class="a tonly"><b>Good answer:</b> ' + esc(q.a) + '</div></div>'; }).join('');
   } else if(!sc.words) h += '<p class="prev">No questions written for this part yet.</p>';
   if(s.answers.length){
-    h += '<div class="sec-h">What they wrote in this part</div>' + s.answers.map(function(a){
-      return '<div class="theirs"><b>' + esc(a.q) + '</b><div class="ans' + (words(a.a) < SHORT_WORDS ? ' short' : '') + '">' + esc(a.a) + '</div></div>'; }).join('');
+    h += '<div class="sec-h tonly">What they wrote in this part</div>' + s.answers.map(function(a){
+      return '<div class="theirs tonly"><b>' + esc(a.q) + '</b><div class="ans' + (words(a.a) < SHORT_WORDS ? ' short' : '') + '">' + esc(a.a) + '</div></div>'; }).join('');
   }
-  h += '<div class="sec-h">Note (only you see this)</div><textarea id="pNote" placeholder="e.g. knows the plot, mixed up Roger and the woman, needs Part 2 words">' + esc(old ? old.note || '' : '') + '</textarea>' +
+  h += '<div class="tonly"><div class="sec-h">Note (only you see this)</div><textarea id="pNote" placeholder="e.g. knows the plot, mixed up Roger and the woman, needs Part 2 words">' + esc(old ? old.note || '' : '') + '</textarea>' +
     '<div class="row" style="margin-top:10px"><button class="btn" id="pSave">✓ Checked in — save</button><button class="btn ghost" id="pLater">Later</button>' +
-    (old ? '<button class="btn ghost" id="pUndo" style="color:#b5304a">Undo check-in</button>' : '') + '<span class="prev" id="pMsg"></span></div>';
+    (old ? '<button class="btn ghost" id="pUndo" style="color:#b5304a">Undo check-in</button>' : '') + '<span class="prev" id="pMsg"></span></div></div>';
   $('panel').innerHTML = h; $('panel').classList.remove('hide'); $('shade').classList.remove('hide'); $('panel').scrollTop = 0;
-  paintRates();
+  paintRates(); setView(VIEW);
+  Array.prototype.forEach.call($('panel').querySelectorAll('[data-view]'), function(b){ b.onclick = function(){ setView(b.getAttribute('data-view')); }; });
   $('pX').onclick = $('pLater').onclick = closePanel;
   $('pSave').onclick = function(){
     $('pMsg').textContent = 'Saving…';
@@ -389,6 +402,13 @@ function openPanel(u, partId){
       .then(function(){ closePanel(); draw(); }).catch(function(e){ $('pMsg').innerHTML = '<span class="err">Not saved (' + esc(e.message) + ')</span>'; });
   };
   if($('pUndo')) $('pUndo').onclick = function(){ saveNote(CUR.u, CUR.part, null).then(function(){ closePanel(); draw(); }); };
+}
+/* Mr. Toby's own screen setting (not student data): the view the panel opens in */
+var VIEW = 't'; try{ VIEW = localStorage.getItem('checkin_view') === 's' ? 's' : 't'; }catch(e){}
+function setView(v){
+  VIEW = v; try{ localStorage.setItem('checkin_view', v); }catch(e){}
+  $('panel').classList.toggle('stu', v === 's');
+  Array.prototype.forEach.call($('panel').querySelectorAll('[data-view]'), function(b){ b.classList.toggle('on', b.getAttribute('data-view') === v); });
 }
 function rate(id){ return '<div class="rate" data-r="' + id + '"><button data-v="y" title="Got it">✓</button><button data-v="p" title="Partly">½</button><button data-v="n" title="Not yet">✗</button></div>'; }
 function paintRates(){
@@ -400,7 +420,7 @@ function paintRates(){
     });
   });
 }
-function closePanel(){ $('panel').classList.add('hide'); $('shade').classList.add('hide'); CUR = null; }
+function closePanel(){ $('panel').classList.remove('stu'); $('panel').classList.add('hide'); $('shade').classList.add('hide'); CUR = null; }
 $('shade').onclick = closePanel;
 document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && CUR) closePanel(); });
 
