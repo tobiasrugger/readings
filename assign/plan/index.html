@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomorrow's plan</title>
+<script src="/readings/icon.js" data-teacher></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<!-- T-550 (Dec 7): Mr. Toby's morning review. Per period: who finished the last day's pushes (Done / Almost / Need to finish /
+     Not started, same rules as progress/progress.js: Done = 90%+ or turned in, Almost = 60%+), and tomorrow's new
+     work from next.js with a Push button. Reads only, except the Push button (class_assignments, like /readings/assign/). -->
+<style>
+:root{--plum:#5a4a8a;--plum-dk:#3d3160;--paper:#efebf7;--ink:#231d35;--muted:#5d5575;--line:#d5cceb;--green:#1f7a4d;--green-bg:#e0f2e8;--gold:#a86b00;--gold-bg:#fdf0d8;--red:#b5304a;--red-bg:#fbe4e9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{margin:6px 0 4px;color:var(--plum-dk);font-size:28px}
+.muted{color:var(--muted)}
+.hide{display:none!important}
+.box{background:#fff;border:2px solid var(--plum-dk);border-radius:14px;padding:14px 16px;margin:14px 0;box-shadow:0 3px 0 var(--line)}
+.box h2{margin:0 0 8px;color:var(--plum-dk);font-size:22px}
+.box h3{margin:12px 0 6px;font-size:15px;color:var(--plum-dk);text-transform:uppercase;letter-spacing:.04em}
+.item{border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.item .t{font-weight:900;color:var(--plum-dk)} .item .d{font-size:13px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.col{border-radius:10px;padding:6px 9px;font-size:14px}
+.col b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+.c-done{background:var(--green-bg)} .c-done b{color:var(--green)}
+.c-almost{background:var(--gold-bg)} .c-almost b{color:var(--gold)}
+.c-finish{background:var(--red-bg)} .c-finish b{color:var(--red)}
+.c-none{background:#eeebf5} .c-none b{color:var(--muted)}
+.new{border:3px solid var(--green);background:var(--green-bg);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.new .t{flex:1;font-weight:900;color:var(--plum-dk)}
+.btn{background:var(--green);color:#fff;border:0;border-bottom:3px solid #0f4d2f;border-radius:10px;padding:8px 14px;font:inherit;font-weight:900;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{padding:5px 10px;font-size:14px}
+.pushed{font-weight:900;color:var(--green)}
+input[type=password],input[type=text]{font:inherit;padding:9px 11px;border:2px solid #bdb0dd;border-radius:10px;width:100%;max-width:340px}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#gal04-back{background:#fff;color:var(--plum-dk);border:2px solid var(--plum-dk);border-radius:10px;padding:5px 12px;font-weight:900;text-decoration:none}
+.err{color:var(--red);font-weight:800}
+@media(max-width:700px){.cols{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a id="gal04-back" href="/readings/dashboards/">← All dashboards</a><a href="/readings/assign/" class="muted">Push page</a></div>
+  <h1>📋 Tomorrow's plan</h1>
+  <p class="muted" id="sub">Who finished the last day's work, then tomorrow's new work for each period. Nothing reaches students until you press Push.</p>
+
+  <div id="gate" class="box">
+    <p><b>Password</b></p>
+    <input type="password" id="pw" autocomplete="off"> <button class="btn" id="pwGo">Open</button>
+    <p class="err" id="pwErr"></p>
+  </div>
+  <div id="main" class="hide"><p class="muted" id="status">Loading…</p>
+    <div class="box" id="allBox"><h2>Push it all</h2><p id="allSum" class="muted">Checking tomorrow's plan…</p><button class="btn" id="pushAll" disabled>Push everything to every Assignments page</button></div>
+    <div id="out"></div></div>
+</div>
+
+<script src="next.js"></script>
+<script>
+{
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PW='galileo2026', DONE_AT=90, ALMOST_AT=60;
+var PLAN=window.PLAN_NEXT||{periods:{}};
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function H(){return{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'};}
+function getAll(path){var out=[];function page(f){return fetch(SUPA_URL+'/rest/v1/'+path,{headers:Object.assign(H(),{Range:f+'-'+(f+999),'Range-Unit':'items'})}).then(function(r){if(!r.ok)throw new Error(path.split('?')[0]+' '+r.status);return r.json();}).then(function(rows){out=out.concat(rows||[]);return rows&&rows.length===1000?page(f+1000):out;});}return page(0);}
+function soft(p){return p.catch(function(){return[];});}
+function key(e){return String(e==null?'':e).trim().toLowerCase().split('@')[0].replace(/\s+/g,'');}
+function day(iso){try{return new Date(iso).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});}catch(e){return String(iso).slice(0,10);}}
+function nice(d){var p=d.split('-');return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString([], {weekday:'long',month:'numeric',day:'numeric'});}
+function inList(a){return'in.('+a.map(function(s){return encodeURIComponent('"'+s+'"');}).join(',')+')';}
+
+/* one push link -> what counts as that work (same rules as the Assignments page, T-514/T-516/T-520) */
+var LR={'/readings/landlady':['landlady','landlady_easy','landlady_hard'],'/readings/telltale':['telltale'],'/readings/monkeyspaw':['monkeyspaw']};
+function slugOf(href,createdDay){
+  var h=String(href||'').replace(/^https?:\/\/[^\/]+/i,''), q=h.split('#')[0], path=q.split('?')[0], qs=new URLSearchParams(q.split('?')[1]||'');
+  var s=path.replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');
+  var m=/^reel-test\/(ep\d+)(-practice|-test)?$/.exec(s);
+  if(m){ var md=m[2]||(qs.get('mode')==='test'?'-test':'-practice'); return {slugs:['reel-test/'+m[1]+md].concat(md==='-practice'?['reel-test/'+m[1]]:[]),test:[m[1]+md]}; }
+  if(s==='landlady/test') return qs.get('practice')?{slugs:['landlady/test-practice'],lr:['landlady_test_practice'],lrSubmit:1}:{slugs:['landlady/test'],lr:['landlady_test'],lrSubmit:1};
+  var lr=LR['/readings/'+s]; if(lr) return {slugs:[s],lr:lr};
+  var one={news:'a',fluency:'p',teachme:'set',group:'deck',talk:'story'}[s];
+  if(one){ var v=qs.get(one); return v?{slugs:[s+'/'+v]}:{prefix:s+'/',since:createdDay}; }
+  if(s==='basics'||s==='reflect') return {prefix:s+'/',since:createdDay,daily:1};
+  return {slugs:[s]};
+}
+function status(rule,u,ix){
+  var best=null,turned=false,touched=false,cells=ix.cells[u]||{};
+  (rule.slugs||[]).forEach(function(sl){var c=cells[sl];if(c&&c.pct!=null&&(best==null||c.pct>best))best=c.pct;});
+  if(rule.prefix) Object.keys(cells).forEach(function(sl){ if(sl.indexOf(rule.prefix)!==0||sl==='reflect/semester')return; var c=cells[sl]; if(rule.since&&c.day&&c.day<rule.since)return; if(c.pct!=null&&(best==null||c.pct>best))best=c.pct; });
+  (rule.test||[]).forEach(function(k){var t=(ix.tests[u]||{});if(k in t)touched=true;if(t[k])turned=true;});
+  (rule.lr||[]).forEach(function(k){var r=(ix.lr[u]||{})[k];if(!r)return;touched=true;if(r.pct!=null&&(best==null||r.pct>best))best=r.pct;if((rule.lrSubmit||1)&&r.submitted)turned=true;});
+  if(turned||(best!=null&&best>=DONE_AT))return'done';
+  if(best!=null&&best>=ALMOST_AT)return'almost';
+  if(best!=null||touched)return'finish';
+  return'none';
+}
+
+function load(){
+  var since=new Date(Date.now()-16*864e5).toISOString();
+  Promise.all([
+    getAll('students?select=email,name,first_name,last_name,period,kind,roster_order'),
+    soft(getAll('student_aliases?select=alias_email,email')),
+    getAll('class_assignments?area=eq.site&created_at=gt.'+encodeURIComponent(since)+'&select=id,period,email,href,title,created_at&order=created_at.desc')
+  ]).then(function(r){
+    var studs=r[0],ali=r[1],pushes=r[2].filter(function(p){return p.period!=='extra';});
+    var AL={};ali.forEach(function(a){var f=key(a.alias_email),t=key(a.email);if(f&&t&&f!==t)AL[f]=t;});
+    function canon(e){var k=key(e);return AL[k]||k;}
+    /* roster per period: one row per username, real students only */
+    var byP={},seen={};
+    studs.forEach(function(s){var p=(String(s.period||'').match(/[1-7]/)||[])[0];if(!p||/test|teacher|ta/i.test(s.kind||''))return;var u=canon(s.email);if(seen[u])return;seen[u]=1;
+      var nm=s.name||((s.first_name||'')+' '+(s.last_name||'')).trim()||u;(byP[p]=byP[p]||[]).push({u:u,name:nm,ord:s.roster_order==null?999:+s.roster_order});});
+    Object.keys(byP).forEach(function(p){byP[p].sort(function(a,b){return a.ord-b.ord||a.name.localeCompare(b.name);});});
+    var planDay=PLAN.date||day(new Date(Date.now()+864e5).toISOString());
+    /* per period: the last push day before the plan day, and anything earlier in 2 weeks */
+    var plan={};
+    Object.keys(byP).forEach(function(p){
+      var mine=pushes.filter(function(x){return String(x.period)===p||x.period==='all';}).map(function(x){x._d=day(x.created_at);return x;}).filter(function(x){return x._d<planDay;});
+      var last=mine.length?mine.map(function(x){return x._d;}).sort().pop():null, k={};
+      var lastItems=[],older=[];
+      mine.forEach(function(x){var id=x.href;if(k[id])return;k[id]=1;(x._d===last?lastItems:older).push(x);});
+      plan[p]={last:last,items:lastItems,older:older};
+    });
+    /* scores for every slug we need */
+    var slugs={},prefixes={},anyTest=false,lrk={};
+    Object.keys(plan).forEach(function(p){plan[p].items.concat(plan[p].older).forEach(function(x){var r=x._rule=slugOf(x.href,x._d);(r.slugs||[]).forEach(function(s){slugs[s]=1;});if(r.prefix)prefixes[r.prefix]=1;if(r.test)anyTest=true;(r.lr||[]).forEach(function(k){lrk[k]=1;});});});
+    var sl=Object.keys(slugs),pf=Object.keys(prefixes),lk=Object.keys(lrk);
+    var q=[];
+    if(sl.length)q.push(getAll('gradebook_best?select=email,slug,score,max_score,pct&slug='+inList(sl)));
+    pf.forEach(function(x){q.push(soft(getAll('activity_attempts?select=email,slug,score,max_score,completed_at&slug=like.'+encodeURIComponent(x+'*')+'&completed_at=gt.'+encodeURIComponent(since))));});
+    return Promise.all([Promise.all(q),anyTest?soft(getAll('reel_tests?select=email,test_key,turned_in,scores')):[],lk.length?soft(getAll('landlady_responses?select=email,guide_key,answered,total,submitted&guide_key='+inList(lk))):[]]).then(function(res){
+      var ix={cells:{},tests:{},lr:{}};
+      res[0].forEach(function(rows){(rows||[]).forEach(function(c){var u=canon(c.email),m=ix.cells[u]=ix.cells[u]||{};var pct=c.pct!=null?+c.pct:(c.max_score?100*c.score/c.max_score:null);var d=c.completed_at?day(c.completed_at):'';var cur=m[c.slug];if(!cur||(pct!=null&&pct>(cur.pct==null?-1:cur.pct)))m[c.slug]={pct:pct,day:d};});});
+      res[1].forEach(function(r){if(!r.test_key)return;var u=canon(r.email),m=ix.tests[u]=ix.tests[u]||{};var sc=r.scores||{},secs=Object.keys(sc).filter(function(k){return sc[k]&&typeof sc[k]==='object'&&'total' in sc[k];});var all=secs.length>0&&secs.every(function(k){return(sc[k].done||0)>=(sc[k].total||0);});m[r.test_key]=m[r.test_key]||!!(r.turned_in||all);});
+      res[2].forEach(function(r){var u=canon(r.email),m=ix.lr[u]=ix.lr[u]||{};var pct=r.total?Math.round(100*(r.answered||0)/r.total):null;var cur=m[r.guide_key]||{pct:null,submitted:false};if(pct!=null&&(cur.pct==null||pct>cur.pct))cur.pct=pct;cur.submitted=cur.submitted||!!r.submitted;m[r.guide_key]=cur;});
+      render(byP,plan,ix,planDay,pushes);
+    });
+  }).catch(function(e){$('status').innerHTML='<span class="err">Could not load: '+esc(e.message)+'</span>';});
+}
+function nameList(a){return a.length?a.map(esc).join(', '):'<span class="muted">nobody</span>';}
+function render(byP,plan,ix,planDay,pushes){
+  $('status').textContent='Plan for '+nice(planDay)+'. Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.';
+  var ps=Object.keys(byP).sort();
+  $('out').innerHTML=ps.map(function(p){
+    var pl=plan[p], roster=byP[p], np=(PLAN.periods||{})[p]||{};
+    function grid(x){var g={done:[],almost:[],finish:[],none:[]};roster.forEach(function(s){g[status(x._rule,s.u,ix)].push(s.name);});return g;}
+    var last=pl.items.map(function(x){var g=grid(x);return'<div class="item"><div class="t">'+esc(x.title||x.href)+'</div><div class="d">pushed '+esc(nice(x._d))+' · '+g.done.length+' of '+roster.length+' done</div><div class="cols">'+
+      '<div class="col c-done"><b>✓ Done '+g.done.length+'</b>'+nameList(g.done)+'</div><div class="col c-almost"><b>◑ Almost '+g.almost.length+'</b>'+nameList(g.almost)+'</div>'+
+      '<div class="col c-finish"><b>○ Need to finish '+g.finish.length+'</b>'+nameList(g.finish)+'</div><div class="col c-none"><b>Not started '+g.none.length+'</b>'+nameList(g.none)+'</div></div></div>';}).join('');
+    var older=pl.older.map(function(x){var g=grid(x),left=g.almost.length+g.finish.length+g.none.length;return left?'<div class="d">• '+esc(x.title||x.href)+' ('+esc(nice(x._d))+'): '+left+' not done — '+nameList(g.almost.concat(g.finish,g.none))+'</div>':'';}).join('');
+    var news=(np.items||[]).map(function(it,i){
+      var already=pushes.some(function(x){return(String(x.period)===p)&&x.href===it.href&&day(x.created_at)>=day(new Date().toISOString());});
+      return'<div class="new"><span class="t">🆕 '+esc(it.title)+'<br><a class="d" href="'+esc(it.href)+'" target="_blank">'+esc(it.href)+'</a></span>'+
+        (already?'<span class="pushed">✓ Pushed</span>':'<button class="btn sm" data-p="'+p+'" data-i="'+i+'">Push to Period '+p+'</button>')+'</div>';}).join('');
+    return'<div class="box"><h2>Period '+p+' <span class="muted" style="font-size:15px">· '+roster.length+(roster.length===1?' student':' students')+'</span></h2>'+
+      '<h3>Last work'+(pl.last?' · '+esc(nice(pl.last)):'')+'</h3>'+(last||'<p class="muted">No pushes in the last two weeks.</p>')+
+      (older?'<h3>Still open from earlier</h3>'+older:'')+
+      '<h3>New for '+esc(nice(planDay))+'</h3>'+(news||'<p class="muted">Nothing planned yet for this period.</p>')+
+      '<p class="muted" style="font-size:13px">On each student\'s Assignments page, unfinished older work shows first as "⏳ Finish this first", then the new work.</p></div>';
+  }).join('');
+  allSum();
+}
+function pushRows(list){
+  return fetch(SUPA_URL+'/rest/v1/class_assignments',{method:'POST',headers:Object.assign(H(),{Prefer:'return=minimal'}),body:JSON.stringify(list.map(function(x){return{area:'site',period:x.p,href:x.it.href,title:x.it.title,note:null,expires_at:null};}))})
+    .then(function(r){if(!r.ok)throw 0;});
+}
+function waiting(){var out=[];Object.keys(PLAN.periods||{}).forEach(function(p){(PLAN.periods[p].items||[]).forEach(function(it,i){var b=document.querySelector('button[data-p="'+p+'"][data-i="'+i+'"]');if(b)out.push({p:p,i:i,it:it,b:b});});});return out;}
+function allSum(){var w=waiting(),b=$('pushAll');
+  if(!w.length){$('allSum').textContent='Everything planned is pushed. Students see it on their Assignments page now.';b.classList.add('hide');return;}
+  $('allSum').innerHTML=w.length+' new item'+(w.length>1?'s':'')+' for '+w.map(function(x){return'Period '+x.p;}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(', ')+'. One click puts them on every student\'s Assignments page. Unfinished older work stays above them as "Finish this first".';
+  b.disabled=false;b.classList.remove('hide');}
+$('pushAll').onclick=function(){var w=waiting(),b=this;if(!w.length)return;b.disabled=true;b.textContent='Pushing…';
+  pushRows(w).then(function(){w.forEach(function(x){x.b.outerHTML='<span class="pushed">✓ Pushed</span>';});b.textContent='Push everything to every Assignments page';allSum();})
+    .catch(function(){b.disabled=false;b.textContent='Could not push — try again';});};
+document.addEventListener('click',function(e){
+  var b=e.target.closest('button[data-p]');if(!b)return;
+  var p=b.getAttribute('data-p'),it=PLAN.periods[p].items[+b.getAttribute('data-i')];b.disabled=true;
+  pushRows([{p:p,it:it}]).then(function(){b.outerHTML='<span class="pushed">✓ Pushed</span>';allSum();}).catch(function(){b.disabled=false;b.textContent='Could not push — try again';});
+});
+function open(){ $('gate').classList.add('hide'); $('main').classList.remove('hide'); load(); }
+$('pwGo').onclick=function(){ if($('pw').value===PW){ try{sessionStorage.setItem('gal_teacher','1');}catch(e){} open(); } else $('pwErr').textContent='Wrong password.'; };
+$('pw').addEventListener('keydown',function(e){ if(e.key==='Enter')$('pwGo').click(); });
+try{ if(sessionStorage.getItem('gal_teacher')==='1') open(); }catch(e){}
+}
+</script>
+</body>
+</html>

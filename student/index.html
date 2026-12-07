@@ -415,6 +415,9 @@ details.wq .qm{font-size:.85rem;color:var(--muted);font-weight:800}
 .nextinner .pushrow:has(.pp.done){order:2;opacity:.8;box-shadow:none;border-width:2px;padding:9px 14px}
 .nextinner .pushrow:has(.pp.done) .pt{font-size:1.05rem}
 .nextinner .pushrow:has(.pp.done) .btn{background:#fff;color:var(--green);border:2px solid var(--green);font-size:.95rem;padding:7px 14px}
+.finline{display:flow-root;overflow:hidden;background:#fff;border:2px solid var(--green);border-radius:12px;padding:8px 14px;margin:0 0 4px;color:var(--green);font-weight:800}
+.finline b{color:var(--ink)}
+.pushrow.ffirst .from{color:#8a3d00}
 .nexttag{display:inline-block;background:#f2b632;color:#3d2a10;border-radius:8px;padding:1px 8px;font-size:.78rem;font-weight:900;margin-left:8px;vertical-align:middle}
 /* My stories box (T-124) */
 #storyCard .storyhead{display:flex;align-items:center;gap:12px}
@@ -1754,14 +1757,41 @@ async function loadPushed(email){
       var quill=isQuill(r.href);  /* T-317 */
       if(quill) line='<div class="pp quillnote">Opens Quill in a new tab. Sign in to Quill the way you always do.</div>';
       var url=quill?r.href:r.href+(r.href.indexOf('?')>-1?'&':'?')+'email='+encodeURIComponent(TV_EMAIL||email)+(TV_EMAIL?'&view=teacher':'');  /* T-285 */
-      return '<div class="pushrow'+(r.cls?' classrow':'')+(r.extra?' extrarow':'')+'" data-slug="'+esc(gSlug(r.href).slug)+'"><div><div class="from">'+(/pp done/.test(line)?'&#10003; Done':r.cls?'&#128101; Your class is doing this':'&#11088; Most important')+(quill?' <span class="quilltag">&#9999;&#65039; Quill</span>':'')+(r.source==='classroom'?' <span class="clstag">from Classroom'+(r.due_at?' &middot; due '+esc(new Date(r.due_at).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})):'')+'</span>':'')+'</div><div class="pt">'+esc(cleanTitle(quill?(r.title||'Quill practice'):r.source==='classroom'?catTitle(String(r.href).split('?')[0],r.title||r.href).replace(/\s+[\u2014\u00b7|].*$/,''):rowTitle(r)))+'</div>'+
+      return '<div class="pushrow'+(r.cls?' classrow':'')+(r.extra?' extrarow':'')+'" data-slug="'+esc(gSlug(r.href).slug)+'" data-day="'+esc(r.cls?'':pacDay(r.created_at))+'"><div><div class="from">'+(/pp done/.test(line)?'&#10003; Done':r.cls?'&#128101; Your class is doing this':'&#11088; Most important')+(quill?' <span class="quilltag">&#9999;&#65039; Quill</span>':'')+(r.source==='classroom'?' <span class="clstag">from Classroom'+(r.due_at?' &middot; due '+esc(new Date(r.due_at).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})):'')+'</span>':'')+'</div><div class="pt">'+esc(cleanTitle(quill?(r.title||'Quill practice'):r.source==='classroom'?catTitle(String(r.href).split('?')[0],r.title||r.href).replace(/\s+[\u2014\u00b7|].*$/,''):rowTitle(r)))+'</div>'+
         (r.note?'<div class="pn">'+esc(r.note)+'</div>':'')+line+'</div>'+
         (quill?'<a class="btn noprint" href="'+esc(url)+'" target="_blank" rel="noopener">Open Quill &#8599;</a></div>':'')+
         (quill?'':'<a class="btn noprint" href="'+esc(url)+'">'+(line.indexOf('Turned in')>-1||line.indexOf('pp done')>-1?'Open &rarr;':started?'Keep going &rarr;':'Start &rarr;')+'</a></div>');
     }).join('');
+    finishFirst(box);   /* T-550 */
     sinkDone(); bandMode(true);
     if(DATA.dailyBand||Object.keys(DATA.bandSlugs||{}).length){ try{ renderFinish(); translatePage(); }catch(e){} }   /* T-347/T-435: the band owns these rows */
   }catch(e){box.innerHTML='';bandMode(false);}
+}
+/* ---------- T-550 (Toby, Dec 7): yesterday's work comes before today's ----------
+   A pushed row that isn't done and was pushed before today moves to the top with "⏳ Finish this first".
+   Today's unfinished rows say "⭐ New today". Rows finished in the last 3 days are named in one green line,
+   "✓ You finished: …", above everything. Done comes from the same saved-work rules as the rest of the band. */
+function pacDay(iso){ if(!iso)return ''; try{ return new Date(iso).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}); }catch(e){ return String(iso).slice(0,10); } }
+function finishFirst(box){
+  if(!box)return;
+  var today=pacDay(new Date().toISOString()), recent=new Date(Date.now()-3*864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+  var rowsEl=[].slice.call(box.querySelectorAll('.pushrow')), old=[], fin=[];
+  rowsEl.forEach(function(r){
+    var d=r.getAttribute('data-day')||'', done=!!r.querySelector('.pp.done'), from=r.querySelector('.from'), t=(r.querySelector('.pt')||{}).textContent||'';
+    if(!d)return;   /* "Your class is doing this" rows keep their own label */
+    if(done){ if(d>=recent)fin.push(t); return; }
+    if(from&&!r.querySelector('.quilltag')){
+      if(d<today){ from.innerHTML='&#9203; Finish this first'; from.setAttribute('data-en','Finish this first'); old.push(r); r.classList.add('ffirst'); }
+      else { from.innerHTML='&#11088; New today'; from.setAttribute('data-en','New today'); }
+    }
+  });
+  for(var i=old.length-1;i>=0;i--) box.insertBefore(old[i],box.firstChild);
+  var prev=document.getElementById('finLine'); if(prev)prev.remove();
+  if(fin.length){
+    var p=document.createElement('div'); p.id='finLine'; p.className='finline';
+    p.innerHTML='&#10003; You finished: <b>'+fin.map(esc).join('</b>, <b>')+'</b>';
+    box.parentNode.insertBefore(p,box);
+  }
 }
 /* T-317: a Classroom post can link to Quill. Quill rows open Quill in a new tab, never get ?email=, never turn ✓
    (My Page can't see Quill scores) and never count in "My grade right now". They leave by their expiry date. */

@@ -9,5 +9,6 @@
  * group (Data, Reading, Vocabulary, Speaking, Writing, Grammar, Unit), note.
  */
 window.DASHBOARDS = (window.DASHBOARDS || []).concat([
-{url:'assign/',                 name:'Push an activity',             course:'both', group:'Data', note:'Send one activity to a period or a student.'}
+{url:'assign/',                 name:'Push an activity',             course:'both', group:'Data', note:'Send one activity to a period or a student.'},
+{url:'assign/plan/',            name:"Tomorrow's plan",               course:'both', group:'Data', note:'Per period: who finished the last day\'s work (Done / Almost / Need to finish / Not started), then tomorrow\'s new work with Push buttons, or one button for everything.'}
 ]);
