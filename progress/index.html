@@ -54,6 +54,8 @@ select,input[type=text],input[type=password]{border:2px solid var(--dark);border
 .onrow input{flex:1;border:1.5px solid #9aa39e;border-radius:6px;padding:2px 6px;font-weight:700}
 .onrow button{border:1.5px solid var(--dark);background:#fff;border-radius:6px;cursor:pointer;font-weight:900;padding:0 6px}
 .pick td.li{text-align:left}
+.showrow{border-top:2px dashed #c9cfcb;padding-top:10px}
+.showon{color:#1f7a4d}
 @page{size:letter portrait;margin:0}
 @media print{
   body{background:#fff}
@@ -95,6 +97,11 @@ select,input[type=text],input[type=password]{border:2px solid var(--dark);border
       <div class="row" style="margin-top:8px">
         <button class="btn ghost" id="saveCols">Remember these boxes for this period</button>
         <button class="btn ghost hide" id="editRep">&#9998; Change this report</button>
+      </div>
+      <div class="row showrow" style="margin-top:10px">
+        <button class="btn" id="showBtn">&#128241; Show this on Assignments for this period</button>
+        <button class="btn ghost hide" id="hideBtn">Stop showing it</button>
+        <span class="msg" id="showMsg"></span>
         <span class="msg" id="saveMsg"></span>
       </div>
     </div>
@@ -181,7 +188,7 @@ function load(){
   P.loadPeriod(per, rk).then(function(d){
     if(rk !== REP.key || per !== $('selPer').value) return;   // the choice changed while loading
     DATA = d; COLS = d.cols.slice();
-    drawPick(); draw();
+    drawPick(); draw(); loadShow();
     $('selStu').innerHTML = d.students.map(function(s, i){ return '<option value="' + i + '">' + esc(((s.first_name||'') + ' ' + (s.last_name||'')).trim() || s.username) + '</option>'; }).join('');
     drawScreen();
   }).catch(function(e){
@@ -249,6 +256,33 @@ $('saveCols').onclick = function(){
   var per = $('selPer').value;
   P.saveCols(DATA.report.key, per, COLS.slice()).then(function(){ $('saveMsg').textContent = '✓ Saved for Period ' + per + '.'; DATA.savedCols = true; })
     .catch(function(e){ $('saveMsg').innerHTML = '<span class="err">Not saved (' + esc(e.message) + ').</span>'; });
+};
+
+/* ---------- what each period sees on Assignments (gal_settings progress_show) ---------- */
+var SHOW = { periods: {} };
+function drawShow(){
+  var per = $('selPer').value, cur = SHOW.periods[per], here = DATA && cur === DATA.report.key;
+  var cr = cur ? P.report(cur) : null;
+  $('showBtn').textContent = here ? '\u21BB Update what Period ' + per + ' sees' : '\uD83D\uDCF1 Show this on Assignments for Period ' + per;
+  $('hideBtn').classList.toggle('hide', !cur);
+  $('showMsg').innerHTML = cur ? '<span class="showon">\u2713 Period ' + per + ' students see <b>' + esc(cr ? cr.title : cur) + '</b> at the top of Assignments.</span>' +
+      (here ? '' : ' Press the button to switch them to this report.')
+    : 'Period ' + per + ' students see no progress report on Assignments.';
+  var others = Object.keys(SHOW.periods).filter(function(p){ return p !== per; }).sort().map(function(p){ var r = P.report(SHOW.periods[p]); return 'P' + p + ': ' + (r ? r.title : SHOW.periods[p]); });
+  if(others.length) $('showMsg').innerHTML += ' <span class="prev">(Also on: ' + esc(others.join(' \u00b7 ')) + ')</span>';
+}
+function loadShow(){ return P.loadShow().then(function(v){ SHOW = v; drawShow(); }).catch(function(){ drawShow(); }); }
+$('showBtn').onclick = function(){
+  var per = $('selPer').value, rk = DATA.report.key;
+  if(!COLS.length){ $('showMsg').innerHTML = '<span class="err">Tick at least one box first.</span>'; return; }
+  $('showMsg').textContent = 'Saving\u2026';
+  P.saveCols(rk, per, COLS.slice()).then(function(){ DATA.savedCols = true; return P.setShow(per, rk); })
+    .then(function(v){ SHOW = v; drawShow(); $('saveMsg').textContent = '\u2713 These boxes are saved for Period ' + per + '.'; })
+    .catch(function(e){ $('showMsg').innerHTML = '<span class="err">Not saved (' + esc(e.message) + ').</span>'; });
+};
+$('hideBtn').onclick = function(){
+  var per = $('selPer').value;
+  P.setShow(per, null).then(function(v){ SHOW = v; drawShow(); }).catch(function(e){ $('showMsg').innerHTML = '<span class="err">Not saved (' + esc(e.message) + ').</span>'; });
 };
 
 /* ---------- make / change a report from ANY activities ---------- */

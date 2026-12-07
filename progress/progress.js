@@ -48,7 +48,7 @@
     var e = 'ep' + pad(n), base = { n: n, k: k };
     if (k === 'ep')   return Object.assign(base, { id: e + '-ep',   t: 'Story Reel ' + n + ': watch the episode', slugs: ['reel-v2/' + e, 'reel/' + e], href: '/readings/reel-v2/' + e + '/' });
     if (k === 'prac') return Object.assign(base, { id: e + '-prac', t: 'Story Reel ' + n + ': practice check', slugs: ['reel-test/' + e + '-practice', 'reel-test/' + e], href: '/readings/reel-test/' + e + '/', test: [e + '-practice', e] });
-    return               Object.assign(base, { id: e + '-test', t: 'Story Reel ' + n + ': test', slugs: ['reel-test/' + e + '-test'], href: '/readings/reel-test/' + e + '/?mode=test', test: [e + '-test'] });
+    return               Object.assign(base, { id: e + '-test', t: 'Story Reel ' + n + ': test', slugs: ['reel-test/' + e + '-test'], href: '/readings/reel-test/' + e + '/?mode=test', test: [e + '-test'], inClass: true });
   }
   var REEL_ITEMS = [];
   EPISODES.forEach(function (ep) { KINDS.forEach(function (kd) { REEL_ITEMS.push(item(ep.n, kd.k)); }); });
@@ -67,7 +67,7 @@
     L('ll-deep', 'Inside the words', ['vocab/landlady-deep'], '/readings/vocab/landlady-deep/'),
     L('ll-tea', 'Investigate the tea', ['landlady/investigate'], '/readings/landlady/investigate/'),
     L('ll-prac', 'Practice test', ['landlady/test-practice'], '/readings/landlady/test/?practice=1', { lr: ['landlady_test_practice'], lrSubmit: true }),
-    L('ll-test', 'Test', ['landlady/test'], '/readings/landlady/test/', { lr: ['landlady_test'], lrSubmit: true })
+    L('ll-test', 'Test', ['landlady/test'], '/readings/landlady/test/', { lr: ['landlady_test'], lrSubmit: true, inClass: true })
   ];
 
   var BUILTIN = {
@@ -298,7 +298,7 @@
         s.username = lp; s.email = s.email || email;
         s.boxes = score(rep, ix, lp);
         var p = per(s.period), saved = p && r[2][p];
-        var cols = saved && saved.length ? saved : itemsOf(rep).filter(function (it) { return s.boxes[it.id].st !== 'none' || it.k === 'ep'; }).map(function (it) { return it.id; });
+        var cols = saved && saved.length ? saved : itemsOf(rep).filter(function (it) { return rep.layout !== 'grid' || s.boxes[it.id].st !== 'none' || it.k === 'ep'; }).map(function (it) { return it.id; });
         return { report: rep, student: s, cols: cols, period: p };
       });
     });
@@ -333,17 +333,19 @@
   })();
   var ARROW = '<svg class="gp-arrow" viewBox="0 0 48 30" aria-hidden="true"><path d="M3 15h30" stroke="#1F7A4D" stroke-width="6" stroke-linecap="round"/><path d="M28 4l16 11-16 11z" fill="#1F7A4D" stroke="#0f3d27" stroke-width="2" stroke-linejoin="round"/></svg>';
 
-  function summary(s, cols) {
+  function summary(s, cols, rep) {
     var done = 0, marks = 0, n = 0;
     cols.forEach(function (id) { var b = s.boxes[id]; if (!b) return; n++; if (b.st === 'done') done++; marks += (b.mark == null ? 0 : b.mark); });
-    return { done: done, n: n, avg: n ? Math.round(10 * marks / n) / 10 : null, next: cols.filter(function (id) { return s.boxes[id] && s.boxes[id].st !== 'done'; })[0] || null };
+    return { done: done, n: n, avg: n ? Math.round(10 * marks / n) / 10 : null, next: cols.filter(function (id) { return s.boxes[id] && s.boxes[id].st !== 'done' && !(rep && find(rep, id) && find(rep, id).inClass); })[0] || null };
   }
   function cellInner(b, lang) {
     var st = STATUS[b.st], tw = word(b.st, lang);
     return '<span class="gp-box">' + st.mark + '</span><span class="gp-st"><b>' + st.en + '</b>' + (tw ? '<i' + (lang === 'ar' ? ' dir="rtl"' : '') + '>' + esc(tw) + '</i>' : '') + '</span>' +
       '<span class="gp-mark">' + (b.mark == null ? '' : String(b.mark) + '<small>/4</small>') + '</span>';
   }
+  /* A test (inClass) is never a link for students: Mr. Toby gives it in class. */
   function wrapCell(inner, it, mode, isNext) {
+    if (mode === 'screen' && it.inClass) return '<div class="gp-in gp-inclass" title="Mr. Toby gives this in class">' + inner + '<span class="gp-ic-note">in class</span></div>';
     return mode === 'screen'
       ? '<a class="gp-in" href="' + esc(it.href) + '" title="' + esc(it.t) + '">' + (isNext ? ARROW : '') + inner + '</a>'
       : '<div class="gp-in">' + inner + '</div>';
@@ -353,7 +355,7 @@
   function card(s, opts) {
     var rep = opts.report || report('reel');
     var mode = opts.mode || 'print', cols = (opts.cols || itemsOf(rep).map(function (i) { return i.id; })).filter(function (id) { return find(rep, id); });
-    var lang = langCode(s.home_language), sum = summary(s, cols);
+    var lang = langCode(s.home_language), sum = summary(s, cols, rep);
     var h = '<div class="gp-card gp-' + mode + '" data-user="' + esc(s.username) + '">';
     h += '<div class="gp-head"><div class="gp-class">' + LION + '<span>' + esc(opts.className == null ? rep.className : opts.className) + (opts.period ? ' · Period ' + esc(opts.period) : '') + ' · Mr. Toby · Galileo Academy</span></div>' +
       '<div class="gp-date">' + esc(opts.date || new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) + '</div></div>';
@@ -363,7 +365,7 @@
     if (mode === 'screen') {
       h += sum.next
         ? '<div class="gp-next">Next: <a href="' + esc(find(rep, sum.next).href) + '">' + esc(find(rep, sum.next).t) + '</a></div>'
-        : '<div class="gp-next gp-alldone">You finished every ' + esc(rep.title) + ' box. ✓</div>';
+        : '<div class="gp-next gp-alldone">You finished every box. ✓</div>';
     }
     if (rep.layout === 'grid') {
       var kinds = KINDS.filter(function (kd) { return cols.some(function (id) { return find(rep, id).k === kd.k; }); });
@@ -387,7 +389,7 @@
       h += '<div class="gp-list' + (two ? ' gp-two' : '') + '">';
       cols.forEach(function (id, i) {
         var it = find(rep, id), b = s.boxes[id], nx = id === sum.next && mode === 'screen';
-        h += '<div class="gp-row gp-c gp-' + b.st + (nx ? ' gp-isnext' : '') + '"><span class="gp-num">' + (i + 1) + '</span>' + (mode === 'screen' ? '<a class="gp-task gp-lnk" href="' + esc(it.href) + '">' + esc(it.t) + '</a>' : '<span class="gp-task">' + esc(it.t) + '</span>') +
+        h += '<div class="gp-row gp-c gp-' + b.st + (nx ? ' gp-isnext' : '') + '"><span class="gp-num">' + (i + 1) + '</span>' + (mode === 'screen' && !it.inClass ? '<a class="gp-task gp-lnk" href="' + esc(it.href) + '">' + esc(it.t) + '</a>' : '<span class="gp-task">' + esc(it.t) + '</span>') +
           wrapCell(cellInner(b, lang), it, mode, nx) + '</div>';
       });
       h += '</div>';
@@ -442,6 +444,8 @@
     /* T-536: on screen, unfinished statuses look like links (blue, underlined); item names are black underlined links */
     '.gp-screen .gp-almost .gp-st b,.gp-screen .gp-finish .gp-st b,.gp-screen .gp-none .gp-st b{color:#1a56b8;text-decoration:underline;text-underline-offset:2px}',
     '.gp-screen .gp-in:hover .gp-st b{color:#0d3f91}',
+    '.gp-screen .gp-inclass .gp-st b{color:#56605b;text-decoration:none}.gp-screen .gp-inclass{cursor:default}.gp-screen .gp-inclass:hover{outline:none}',
+    '.gp-ic-note{font-size:10.5px;font-weight:800;color:#56605b;border:1.5px solid #9aa39e;border-radius:6px;padding:0 4px;white-space:nowrap}',
     '.gp-lnk{color:#1d2320;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px;cursor:pointer}',
     '.gp-lnk:hover{color:#1F4D3D;text-decoration-thickness:2.5px}',
     '.gp-ep .gp-lnk span{text-decoration:underline}',
@@ -457,22 +461,44 @@
     var st = document.createElement('style'); st.id = 'gp-css'; st.textContent = CSS; document.head.appendChild(st);
   }
 
-  /* Assignments: draw this student's card into el. Quietly draws nothing if the load fails. */
+  /* Which report each period sees on Assignments: gal_settings progress_show {periods:{'3':'landlady'}}.
+     Set from the print page. A period with nothing set sees nothing. */
+  function loadShow() { return readSetting('progress_show', { periods: {} }).then(function (v) { v.periods = v.periods || {}; return v; }); }
+  function setShow(period, repKey) {
+    return loadShow().then(function (v) { if (repKey) v.periods[period] = repKey; else delete v.periods[period]; return writeSetting('progress_show', v).then(function () { return v; }); });
+  }
+
+  /* Assignments: draw this student's card into el. Draws nothing when their period has no report
+     turned on, and nothing (quietly) if anything fails, so Assignments itself is never affected. */
   function mount(el, email, opts) {
     if (!el || !email) return Promise.resolve();
-    css();
     opts = opts || {};
-    return loadOne(email, opts.report).then(function (r) {
-      el.innerHTML = card(r.student, { mode: 'screen', report: r.report, cols: r.cols, period: r.period, className: opts.className });
-      return r;
-    }).catch(function () { el.innerHTML = ''; });
+    var lp = key(email);
+    var both = 'in.(' + encodeURIComponent(lp + '@s.sfusd.edu') + ',' + encodeURIComponent(lp + '@sfusd.edu') + ')';
+    return Promise.all([
+      opts.report ? Promise.resolve(null) : getAll('students?email=' + both + '&select=period'),
+      opts.report ? Promise.resolve(null) : loadShow(),
+      loadReports()
+    ]).then(function (r) {
+      var repKey = opts.report;
+      if (!repKey) {
+        var p = ''; (r[0] || []).forEach(function (row) { if (!p) p = per(row.period); });
+        repKey = p && r[1].periods[p];
+      }
+      if (!repKey || !(BUILTIN[repKey] || CUSTOM[repKey])) { el.innerHTML = ''; return null; }
+      css();
+      return loadOne(email, repKey).then(function (res) {
+        el.innerHTML = card(res.student, { mode: 'screen', report: res.report, cols: res.cols, period: res.period, className: opts.className });
+        return res;
+      });
+    }).catch(function () { el.innerHTML = ''; return null; });
   }
 
   window.GAL_PROGRESS = {
     BUILTIN: BUILTIN, EPISODES: EPISODES, KINDS: KINDS, STATUS: STATUS, DONE_AT: DONE_AT, ALMOST_AT: ALMOST_AT,
     ITEMS: REEL_ITEMS, item: item, report: report, find: find, custom: function () { return CUSTOM; },
     loadPeriod: loadPeriod, loadOne: loadOne, loadCols: loadCols, saveCols: saveCols,
-    loadReports: loadReports, saveReport: saveReport, loadActivities: loadActivities,
+    loadReports: loadReports, saveReport: saveReport, loadShow: loadShow, setShow: setShow, loadActivities: loadActivities,
     card: card, css: css, mount: mount, summary: summary, langCode: langCode, HOME: HOME
   };
 })();
