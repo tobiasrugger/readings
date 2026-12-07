@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Get ready to talk · dashboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
-<!-- T-545 (Dec 2026): dashboard for "Get ready to talk with Mr. Toby" (https://tobiasrugger.github.io/readings/talk/?story=tyma, ?story=reel05).
+<!-- T-552 (Dec 7): Version picker (long / short ?v=2 / tap first ?v=3); each version is its own unit talk-<story>-v2 / -v3.
+     T-545 (Dec 2026): dashboard for "Get ready to talk with Mr. Toby" (https://tobiasrugger.github.io/readings/talk/?story=tyma, ?story=reel05).
      Reads eld103_donow rows with unit talk-<story>. Shows each student's sentences by part, ✓ / ✗ / note on each (readings/marks.js),
      who is ready (every part done), and their optional question. 🌐 Pre-translate fills song_tr slug "talk". -->
 <style>
@@ -44,7 +45,8 @@ button.ghost{font:inherit;font-weight:800;border:2px solid var(--ink);border-rad
 <div class="wrap" id="main" style="display:none">
   <div class="box">
     <div class="row">
-      <div><span class="lab">Story</span><select id="story" onchange="location.search='?story='+this.value"></select></div>
+      <div><span class="lab">Story</span><select id="story" onchange="location.search='?story='+this.value+(RF.VER>1?'&v='+RF.VER:'')"></select></div>
+      <div><span class="lab">Version</span><select id="ver" onchange="location.search='?story='+RF.KEY+(this.value!=='1'?'&v='+this.value:'')"><option value="1">Long (11+ sentences)</option><option value="2">Short (5 sentences)</option><option value="3">Tap first (Story Reel)</option></select></div>
       <div><span class="lab">Period</span><select id="per" onchange="draw()"><option value="">All</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
       <div><span class="lab">Show</span><select id="show" onchange="draw()"><option value="">Everyone who started</option><option value="ready">Ready (all parts done)</option><option value="not">Not ready yet</option><option value="q">Has a question for me</option></select></div>
       <button class="ghost" onclick="load()">↻ Reload</button>
@@ -67,12 +69,12 @@ function key(e){return window.GAL04?GAL04.key(e):String(e||'').trim().toLowerCas
 function go(){if($('pw').value!==PW){$('pwErr').textContent='Not it.';return;}try{sessionStorage.setItem('talk_pw','1');}catch(e){}start();}
 function start(){$('gate').style.display='none';$('main').style.display='block';
  $('story').innerHTML=Object.keys(RF.STORIES).map(function(k){return '<option value="'+k+'"'+(k===RF.KEY?' selected':'')+'>'+esc(RF.STORIES[k].title)+' ('+RF.STORIES[k].course+')</option>';}).join('');
- var u='https://tobiasrugger.github.io/readings/talk/?story='+RF.KEY;$('stuLink').href=u;$('stuLink').textContent=u;load();pre();}
+ $('ver').value=String(RF.VER);var u='https://tobiasrugger.github.io/readings/talk/?story='+RF.KEY+(RF.VER>1?'&v='+RF.VER:'');$('stuLink').href=u;$('stuLink').textContent=u;load();pre();}
 function lv(){return RF.STORY.level;}
 function off(m,k,a){return !!(window.GALMARK&&GALMARK.off(m,k,a));}
 function scoreOf(r){return RF.score('day',lv(),r.payload||{},r.marks||{},off);}
 function written(r){return RF.written('day',lv(),r.payload||{});}
-function load(){var unit='talk-'+RF.KEY;
+function load(){var unit='talk-'+RF.KEY+(RF.SUFFIX||'');
  fetch(SUPA_URL+'/rest/v1/eld103_donow?unit=eq.'+encodeURIComponent(unit)+'&select=email,name,period,unit,score,max_score,turned_in,payload,marks,updated_at&order=updated_at.desc',{headers:H()})
  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
  .then(function(rows){var by={};(rows||[]).forEach(function(r){var k=key(r.email);if(!by[k]||(r.score||0)>(by[k].score||0))by[k]=r;});ALL=Object.keys(by).map(function(k){return by[k];});draw();})
@@ -87,16 +89,23 @@ function draw(){
  $('list').innerHTML=rows.length?rows.map(function(r){
   var s=scoreOf(r),P=r.payload||{},W={};written(r).forEach(function(w){W[w.key]=w;});
   var pen=window.GALMARK?GALMARK.unmarked(r.marks||{},written(r).map(function(w){return {key:w.key,a:w.raw};})):0;
-  var view='/readings/talk/?story='+RF.KEY+'&view=teacher&email='+encodeURIComponent(r.email);
+  var view='/readings/talk/?story='+RF.KEY+(RF.VER>1?'&v='+RF.VER:'')+'&view=teacher&email='+encodeURIComponent(r.email);
   var h='<div class="stu" data-email="'+esc(r.email)+'"><header><span class="nm">'+esc(r.name||key(r.email))+'</span><span class="pill">P'+esc(r.period)+'</span>'+
    '<span class="pill '+(s.score>=s.max?'ok':'part')+'">'+(s.score>=s.max?'✓ Ready ':'')+s.score+'/'+s.max+'</span>'+(pen?'<span class="pen" title="answers you have not marked">✎ '+pen+'</span>':'')+
    '<a class="view" href="'+view+'" target="_blank">👀 See their page</a><span class="muted">'+esc(String(r.updated_at||'').slice(0,16).replace('T',' '))+'</span></header><div class="parts">';
   C.steps.forEach(function(st){ if(st.type==='done')return;
    h+='<div class="part"><h3>'+esc(st.label)+'</h3>'+st.items.map(function(it){var w=W[it.k];
+    if(it.type!=='frame'&&it.type!=='free')return '<div class="ans">'+other(it,P)+'</div>';
     return '<div class="ans">'+(w?'<div class="a">'+esc(w.a)+'</div>'+(window.GALMARK?GALMARK.controls(r.marks||{},w.key,w.raw):''):'<div class="none">'+esc(it.pre)+' …</div>')+'</div>';}).join('')+'</div>';});
   h+='</div>';var q=String((P.t||{}).q||'').trim();if(q)h+='<div class="qbox">❓ Their question: '+esc(q)+'</div>';
   return h+'</div>';}).join(''):'<div class="box muted">Nobody here yet.</div>';
 }
+/* T-552: the tap / order / record parts of the short versions */
+function other(it,P){var p=(P.p||{})[it.k]||[],r=P.r||{};
+ if(it.type==='pick')return p.length?'<div class="a">'+(it.sayPre?esc(it.sayPre)+' ':'')+esc(p.join(', '))+'</div>':'<div class="none">'+esc(it.q)+' …</div>';
+ if(it.type==='order')return r[it.k]?'<div class="a">✓ Story in order'+(r[it.k+'_shown']?' (shown after 3 tries)':r[it.k+'_m']?' ('+r[it.k+'_m']+' miss'+(r[it.k+'_m']>1?'es':'')+' first)':' (first try)')+'</div>':'<div class="none">Story order not done'+(r[it.k+'_m']?' · '+r[it.k+'_m']+' miss':'')+'</div>';
+ if(it.type==='say')return r[it.k]?'<div class="a">🎤 '+(r[it.k+'_alt']&&!r[it.k+'_s']?'Read to a partner':'Recorded '+(r[it.k+'_s']||'?')+' s'+(r[it.k+'_n']>1?' · '+r[it.k+'_n']+' times':''))+'</div>':'<div class="none">Not said yet</div>';
+ return '';}
 /* ✓ / ✗ / note — marks.js saves the mark, then the score is recounted */
 function bindMarks(){ if(!window.GALMARK)return;
  GALMARK.bind(document.body,function(k,c){var el=c.closest('.stu'),email=el&&el.getAttribute('data-email');var r=ALL.filter(function(x){return x.email===email;})[0];if(!r)return null;
@@ -106,8 +115,10 @@ function bindMarks(){ if(!window.GALMARK)return;
    fetch(SUPA_URL+'/rest/v1/eld103_donow?'+f,{method:'PATCH',headers:H({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({score:s.score})}).catch(function(){});setTimeout(draw,50);}};});}
 /* every direction, question, sentence starter and word-bank entry on the student page */
 function lines(){var out={};function add(s){s=String(s||'').trim();if(s)out[s]=1;}
- Object.keys(RF.STORIES).forEach(function(k){[101,103].forEach(function(L){var C=RF.build(L);add(C.title);C.steps.forEach(function(st){add(st.label);add(st.dir);st.items.forEach(function(it){add(it.q);add(it.pre);(it.chips||[]).forEach(add);Object.keys(it.bank||{}).forEach(function(g){add(g);it.bank[g].forEach(add);});});});});});
+ Object.keys(RF.STORIES).forEach(function(k){[101,103].forEach(function(L){var C=RF.build(L);add(C.title);C.steps.forEach(function(st){add(st.label);add(st.dir);st.items.forEach(function(it){add(it.q);add(it.pre);(Array.isArray(it.chips)?it.chips:[]).forEach(add);(it.choices||[]).forEach(function(c){add(c.t);add(c.m);});(it.cards||[]).forEach(function(c){add(c.t);});(it.labels||[]).forEach(add);Object.keys(it.bank||{}).forEach(function(g){add(g);it.bank[g].forEach(add);});});});});});
  ['Start here — tap 🔊 to listen.','Finish the sentence.','Write at least 1 words.','You finished this part. Tap Finish.','You finished this part. Great work!','Almost done! Finish the parts with no ✓.',
+  'Put the pictures in order: 1, 2, 3.','Read the order. Then tap ✓ I read it.','Tap 🎤 and read your sentences out loud.','Tap a word card.','Tap 2.','Tap one more.','Look again! What happens first?','Almost! Where is Linh at the start?','Not yet. Where does Linh go next?',
+  'That was very short. Try again and read all your sentences.','The microphone is blocked. Read your sentences to a partner, then tap the link below.','This computer can not record. Read your sentences to a partner, then tap the link below.',
   'Finish these parts:','Read your sentences out loud. These are your answers for Mr. Toby.','Look at the story again'].forEach(add);
  return Object.keys(out);}
 function pre(){if(!window.GAL||!GAL.pretr)return;

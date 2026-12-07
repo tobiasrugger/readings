@@ -6,7 +6,11 @@
    Saves ~0.7 s after every answer, every 20 s, and on leaving (keepalive, whole snapshot, never waits — T-455).
    Nothing is ever marked wrong. Every part done = 1 point; the optional question never counts.
    Mr. Toby's ✓/✗/note on written answers via /readings/marks.js. Teacher view: ?view=teacher&email=…&story=…
-   Pictures: Thank You, Ma'am drawings are read from that page's drawing block; Story Reel scenes come from cast.js (R.sceneSVG). */
+   Pictures: Thank You, Ma'am drawings are read from that page's drawing block; Story Reel scenes come from cast.js (R.sceneSVG).
+   T-552: versions ?v=2 / ?v=3 (content.js) save to their own unit/slug (RF.SUFFIX). New item types: pick (picture cards; sayPre
+   builds the sentence, meaning shows the word's meaning), order (tap stills into boxes 1-3; misses fade back; after 3 misses the
+   order is shown and one tap finishes), say (record + play back in the browser only, NOT uploaded: the storage bucket is full;
+   no microphone -> "I read them to a partner" counts). */
 (function () {
 var KIND = 'day', ART = window.RF_ART, STORY = RF.KEY, SDEF = RF.STORY;
 var TABLE = RF.TABLE, SLUG = 'talk';
@@ -18,7 +22,7 @@ var TV = QS.get('view') === 'teacher' && !!QS.get('email'), TV_EMAIL = QS.get('e
 var FIXLV = /^(101|103)$/.test(QS.get('level') || '') ? +QS.get('level') : SDEF.level;
 var DATE = (/^\d{4}-\d{2}-\d{2}$/.test(QS.get('d') || '') && TV) ? QS.get('d') : RF.today();
 var TERM = /^\d{4}-(fall|spring)$/.test(QS.get('term') || '') ? QS.get('term') : RF.term();
-var UNIT = 'talk-' + STORY;
+var UNIT = 'talk-' + STORY + (RF.SUFFIX || '');
 var ST = { email: '', name: '', period: '' }, MARKS = {}, LOADED = false, ROW_EMAIL = '', dirty = false, pushing = false, saveT = null, pushSeq = 0;
 var HIST = [], ACTS = [], LV = FIXLV || 101, C = null, STEPMAP = {};
 var CAST = [['Linh', '#d9567f'], ['Mateo', '#2f6fbd'], ['Amira', '#7d4f9e'], ['Jun', '#2f7d4f'], ['Paolo', '#c8741e']];
@@ -63,7 +67,7 @@ function push(force) {
   setGal(); pushing = true; dot('busy'); var my = ++pushSeq; setTimeout(function () { if (pushing && my === pushSeq) { pushing = false; dirty = true; dot('err'); } }, 15000);
   dirty = false; ST.lv = LV;
   var snap = JSON.parse(JSON.stringify(ST)); delete snap.email; delete snap.name; delete snap.period;
-  var body = [{ email: ROW_EMAIL || ST.email, name: ST.name, period: ST.period, unit: UNIT, slug: window.GAL_SLUG || ('talk/' + STORY), score: window.GAL_SCORE || 0, max_score: window.GAL_MAX || 1,
+  var body = [{ email: ROW_EMAIL || ST.email, name: ST.name, period: ST.period, unit: UNIT, slug: window.GAL_SLUG || ('talk/' + STORY + (RF.SUFFIX || '')), score: window.GAL_SCORE || 0, max_score: window.GAL_MAX || 1,
     turned_in: !!ST.finished, payload: snap, updated_at: new Date().toISOString() }];
   fetch(SUPA_URL + '/rest/v1/' + TABLE + '?on_conflict=email,unit', { method: 'POST', keepalive: true, headers: hdr('resolution=merge-duplicates,return=minimal'), body: JSON.stringify(body) })
     .then(function (r) { if (my === pushSeq) pushing = false; if (r.ok) { ROW_EMAIL = ROW_EMAIL || ST.email; dot(dirty ? 'busy' : 'on'); } else { dirty = true; dot('err'); } })
@@ -174,7 +178,7 @@ document.addEventListener('click', function (e) { var l = e.target.closest && e.
 function side(pic) { return pic && ART[pic] ? '<div class="side">' + ART[pic]() + '</div>' : ''; }
 /* a story picture: big, full width, filled in when the pictures arrive */
 function spic(pic) { return '<div class="spic" data-pic="' + pic + '">' + (ART[pic] ? ART[pic]() : '<span class="muted">Loading the picture\u2026</span>') + '</div>'; }
-function fillPics() { document.querySelectorAll('.spic[data-pic]').forEach(function (el) { var k = el.getAttribute('data-pic'); if (ART[k]) el.innerHTML = ART[k](); }); placeArrow(); }
+function fillPics() { document.querySelectorAll('.spic[data-pic],.cpic[data-pic]').forEach(function (el) { var k = el.getAttribute('data-pic'); if (ART[k]) el.innerHTML = ART[k](); }); placeArrow(); }
 function grabObj(src, marker) {
   var i = src.indexOf(marker); if (i < 0) return null;
   var s = src.indexOf('{', i), d = 0, q = null, k;
@@ -201,6 +205,8 @@ function loadPics() {
       (window.REEL && window.REEL.sceneSVG ? Promise.resolve() : loadScript('/readings/reel-v2/cast.js')).then(function () {
         var RR = window.REEL || {}; if (!RR.sceneSVG) return;
         (P.scenes || []).forEach(function (n, i) { var sc = EP.scenes[n]; if (!sc) return; try { var svg = RR.sceneSVG(sc); if (svg) ART['sp' + i] = function () { return svg; }; } catch (e) {} });
+        /* T-552: head-and-shoulders portraits of the cast for the "Who" cards */
+        ((SDEF.v3 || {}).cast || []).forEach(function (id) { try { var g = RR.drawChar(id, { expr: 'smile' }); if (g) ART['cast_' + id] = function () { return '<svg viewBox="-105 -545 210 250" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="-105" y="-545" width="210" height="250" fill="#eef6f1"/>' + g + '</svg>'; }; } catch (e) {} });
         fillPics();
       }).catch(function () {});
     }
@@ -244,7 +250,7 @@ function renderStep(st) {
   return h;
 }
 function qline(num, q, extra) { return '<div class="qline">' + (num ? '<span class="qn">' + num + '</span>' : '') + '<span class="qt dir" data-en="' + esc(q) + '" translate="no" data-nospk>' + esc(q) + '</span>' + spk(q) + (extra || '') + '</div>'; }
-function need(it) { if (it.opt || RF.itemDone(it, ST)) return ''; var t = it.type === 'scale' || it.type === 'grow' ? 'Choose one.' : it.type === 'pick' ? (it.need > 1 ? 'Choose ' + it.need + '.' : 'Choose one.') : it.type === 'free' ? 'Write at least ' + it.min + ' words.' : 'Finish the sentence.';
+function need(it) { if (it.opt || RF.itemDone(it, ST)) return ''; var t = it.type === 'order' ? ((ST.r || {})[it.k + '_shown'] ? 'Read the order. Then tap ✓ I read it.' : 'Put the pictures in order: 1, 2, 3.') : it.type === 'say' ? 'Tap 🎤 and read your sentences out loud.' : it.type === 'pick' && it.meaning ? 'Tap a word card.' : it.type === 'pick' && it.need > 1 ? 'Tap ' + it.need + '.' : it.type === 'scale' || it.type === 'grow' ? 'Choose one.' : it.type === 'pick' ? (it.need > 1 ? 'Choose ' + it.need + '.' : 'Choose one.') : it.type === 'free' ? 'Write at least ' + it.min + ' words.' : 'Finish the sentence.';
   return ' data-need="' + esc(t) + '"'; }
 function itemHTML(it, num) {
   var ro = TV ? ' disabled' : '';
@@ -263,12 +269,15 @@ function itemHTML(it, num) {
   if (it.type === 'pick') {
     var sel = (ST.p || {})[it.k] || [];
     return '<div class="box wq" id="w_' + it.k + '"' + need(it) + '>' + qline(num, it.q) + '<div class="cards c' + (it.cols || 4) + '">' + it.choices.map(function (c, i) {
-      var on = sel.indexOf(c.t) > -1; return '<button type="button" class="pcard' + (on ? ' on' : '') + '"' + ro + ' onclick="RFX.pick(\'' + it.k + '\',' + i + ')" aria-pressed="' + on + '">' + (c.pic && ART[c.pic] ? ART[c.pic]() : '') + '<span class="fl" data-en="' + esc(c.t) + '" translate="no">' + (on ? '✓ ' : '') + esc(c.t) + '</span></button>'; }).join('') + '</div>' +
-      (sel.length >= (it.need || 1) ? '<div class="good"><b>✓ Good choice!</b></div>' : '') + '</div>';
+      var on = sel.indexOf(c.t) > -1; return '<button type="button" class="pcard' + (on ? ' on' : '') + '"' + ro + ' onclick="RFX.pick(\'' + it.k + '\',' + i + ')" aria-pressed="' + on + '">' + (c.pic ? '<span class="cpic" data-pic="' + c.pic + '">' + (ART[c.pic] ? ART[c.pic]() : '') + '</span>' : '') + '<span class="fl" data-en="' + esc(c.t) + '" translate="no">' + (on ? '✓ ' : '') + esc(c.t) + '</span></button>'; }).join('') + '</div>' +
+      pickGood(it, sel) + '</div>';
   }
+  if (it.type === 'order') return orderHTML(it, num);
+  if (it.type === 'say') return sayHTML(it, num);
   if (it.type === 'frame') {
     var val = (ST.t || {})[it.k] || '', h = '<div class="box wq' + (it.opt ? ' optbox' : '') + '" id="w_' + it.k + '"' + need(it) + '>' + (it.pic ? spic(it.pic) : '') + qline(num, it.q);
-    if (LV === 101 && it.chips) h += '<div class="chips">' + it.chips.map(function (c) { return '<button type="button" class="chip' + (clean(val) === clean(c) ? ' on' : '') + '"' + ro + ' onclick="RFX.chip(\'' + it.k + '\',\'' + q1(c) + '\')"><span data-en="' + esc(c) + '" translate="no">' + esc(c) + '</span></button>'; }).join('') +
+    var chipList = typeof it.chips === 'function' ? it.chips(ST) : it.chips;
+    if (LV === 101 && chipList) h += '<div class="chips">' + chipList.map(function (c) { return '<button type="button" class="chip' + (clean(val) === clean(c) ? ' on' : '') + '"' + ro + ' onclick="RFX.chip(\'' + it.k + '\',\'' + q1(c) + '\')"><span data-en="' + esc(c) + '" translate="no">' + esc(c) + '</span></button>'; }).join('') +
       (it.recent ? '<span class="recentChips" data-k="' + it.k + '">' + recentChips(it.k) + '</span>' : '') + '</div>';
     if (it.bank) h += bankHTML(it.bank);
     h += '<div class="fill"><b class="pre">' + esc(it.pre) + '</b><input data-mk="' + it.k + '" id="in_' + it.k + '" value="' + esc(val) + '" maxlength="220" autocomplete="off" oninput="RFX.type(\'' + it.k + '\',this.value)"' + (TV ? ' readonly' : '') + ' placeholder="' + (LV === 101 ? 'tap an idea or type' : 'type here') + '" translate="no"><b class="post">' + esc(it.post || '') + '</b></div>' +
@@ -285,6 +294,80 @@ function itemHTML(it, num) {
   }
   return '';
 }
+/* T-552: what a pick says back: the sentence it makes, or the word's meaning */
+function nameList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+function pickGood(it, sel) {
+  if (sel.length < (it.need || 1)) return sel.length && it.need > 1 ? '<p class="hint dir" data-en="Tap one more." translate="no" data-nospk>Tap one more.</p>' : '';
+  if (it.meaning) return '<div class="good">' + sel.map(function (t) { var c = it.choices.filter(function (x) { return x.t === t; })[0] || {}, line = t + ' means ' + (c.m || '') + '.';
+    return '<div><b>✓ ' + esc(t) + '</b> = <span class="dir" data-en="' + esc(c.m || '') + '" translate="no" data-nospk>' + esc(c.m || '') + '</span> ' + spk(line) + '</div>'; }).join('') + '</div>';
+  if (it.sayPre) { var line = it.sayPre + ' ' + nameList(sel) + '.'; return '<div class="good"><b>✓</b> <span class="said2">' + esc(line) + '</span> ' + spk(line) + '</div>'; }
+  return '<div class="good"><b>✓ Good choice!</b></div>';
+}
+/* T-552: order. Tap a still and it drops into the next numbered box. */
+var BUDDY = [['Jun', '#2f7d4f', 'Look again! What happens first?'], ['Amira', '#7d4f9e', 'Almost! Where is Linh at the start?'], ['Paolo', '#c8741e', 'Not yet. Where does Linh go next?']];
+function ordShuffle(it) {
+  var k = it.k + '_o', o = (ST.p || {})[k];
+  if (!o || o.length !== it.cards.length) { do { o = it.cards.map(function (x, i) { return i; }).sort(function () { return Math.random() - .5; }); } while (o.every(function (v, i) { return v === i; })); ST.p[k] = o; }
+  return o;
+}
+function ocard(it, ci, extra) { var c = it.cards[ci]; return '<span class="cpic" data-pic="' + c.pic + '">' + (ART[c.pic] ? ART[c.pic]() : '') + '</span><span class="fl" data-en="' + esc(c.t) + '" translate="no">' + esc(c.t) + '</span>'; }
+function orderHTML(it, num) {
+  var placed = (ST.p || {})[it.k] || [], solved = !!(ST.r || {})[it.k], shown = !!(ST.r || {})[it.k + '_shown'], miss = (ST.r || {})[it.k + '_m'] || 0, ro = TV ? ' disabled' : '';
+  var o = ordShuffle(it), h = '<div class="box wq" id="w_' + it.k + '"' + need(it) + '>' + qline(num, it.q) + '<ol class="slots">';
+  it.cards.forEach(function (x, i) { var ci = placed[i];
+    h += '<li class="slot' + (ci != null ? ' full' : '') + '"><div class="slh"><span class="sn">' + (i + 1) + '</span><span class="sl" data-en="' + esc(it.labels[i]) + '" translate="no">' + esc(it.labels[i]) + '</span></div>' +
+      (ci != null ? '<button type="button" class="ocard in"' + ro + (solved || shown ? ' disabled' : '') + ' onclick="RFX.unplace(\'' + it.k + '\',' + i + ')">' + ocard(it, ci) + '</button>'
+         : '<span class="empty">?</span>') + '</li>'; });
+  h += '</ol>';
+  var left = o.filter(function (ci) { return placed.indexOf(ci) < 0; });
+  if (left.length) h += '<div class="pool">' + left.map(function (ci) { return '<button type="button" class="ocard"' + ro + ' onclick="RFX.place(\'' + it.k + '\',' + ci + ')">' + ocard(it, ci) + '</button>'; }).join('') + '</div>';
+  if (solved) { var story = it.cards.map(function (c, i) { return it.labels[i] + ': ' + c.t; }).join(' '); h += '<div class="good"><b>✓ Great! That is the story.</b> ' + spk(story) + '</div>'; }
+  else if (shown) h += '<div class="good"><b>Here is the order.</b> Read it, then tap: <button type="button" class="btn" id="gotBtn" style="margin:6px 0 0" onclick="RFX.gotIt(\'' + it.k + '\')">✓ I read it</button></div>';
+  else if (miss && placed.length < it.cards.length) { var b = BUDDY[(miss - 1) % BUDDY.length]; h += '<div class="good" style="background:#fffbea;border-color:#b8860b"><span class="who" style="color:' + b[1] + '">' + b[0] + ':</span> <span class="dir" data-en="' + esc(b[2]) + '" translate="no">' + esc(b[2]) + '</span></div>'; }
+  return h + '</div>';
+}
+function place(k, ci) {
+  if (TV || !LOADED) return; var it = itemOf(k), pl = (ST.p[k] || []).slice(); if (ST.r[k] || ST.r[k + '_shown'] || pl.indexOf(ci) > -1) return;
+  pl.push(ci); speak(it.cards[ci].t);
+  if (pl.length === it.cards.length) {
+    if (pl.every(function (v, i) { return v === i; })) { ST.r[k] = 1; setTimeout(function () { speak(it.cards.map(function (c, i) { return it.labels[i] + ', ' + c.t; }).join(' ')); }, 900); }
+    else { ST.r[k + '_m'] = (ST.r[k + '_m'] || 0) + 1; var keep = []; for (var i = 0; i < pl.length && pl[i] === i; i++) keep.push(i); pl = keep;
+      if (ST.r[k + '_m'] >= 3) { ST.r[k + '_shown'] = 1; pl = it.cards.map(function (x, i) { return i; }); } }
+  }
+  ST.p[k] = pl; rerender(k); save();
+}
+function unplace(k, i) { if (TV || !LOADED || ST.r[k] || ST.r[k + '_shown']) return; var pl = (ST.p[k] || []).slice(); pl.splice(i, 1); ST.p[k] = pl; rerender(k); save(); }
+function gotIt(k) { if (TV || !LOADED) return; ST.r[k] = 1; rerender(k); save(); }
+/* T-552: say. Record yourself reading your sentences (kept in this browser only, never uploaded). */
+var REC = { mr: null, chunks: [], url: '', t0: 0, on: false, err: '' };
+function sayHTML(it, num) {
+  var done = !!(ST.r || {})[it.k], ro = TV ? ' disabled' : '';
+  var h = '<div class="box wq" id="w_' + it.k + '"' + need(it) + '>' + qline(num, it.q) + '<div class="saylist">' + mySentences() + '</div><div class="recrow">';
+  if (REC.on) h += '<button type="button" class="btn rec on" id="recBtn" onclick="RFX.recStop()">■ Stop</button><span class="recdot">● Recording…</span>';
+  else h += '<button type="button" class="btn rec" id="recBtn"' + ro + ' onclick="RFX.recStart()">🎤 ' + (REC.url || done ? 'Record again' : 'Record') + '</button>';
+  if (REC.url) h += '<audio controls src="' + REC.url + '"></audio>';
+  h += '</div>';
+  if (REC.err) h += '<p class="hint dir" data-en="' + esc(REC.err) + '" translate="no" data-nospk>' + esc(REC.err) + '</p>';
+  h += '<button type="button" class="linkish"' + ro + ' onclick="RFX.saidAlt()">No microphone? Read them to a partner, then tap here.</button>';
+  if (done) h += '<div class="good"><b>✓ Great!</b> ' + ((ST.r || {})[it.k + '_alt'] && !REC.url ? 'You read them to a partner.' : 'Listen to yourself. You can say it again.') + '</div>';
+  return h + '</div>';
+}
+function recStart() {
+  if (TV || !LOADED) return; REC.err = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { REC.err = 'This computer can not record. Read your sentences to a partner, then tap the link below.'; rerender('say'); return; }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    REC.chunks = []; try { REC.mr = new MediaRecorder(stream); } catch (e) { REC.err = 'The microphone did not start.'; rerender('say'); return; }
+    REC.mr.ondataavailable = function (e) { if (e.data && e.data.size) REC.chunks.push(e.data); };
+    REC.mr.onstop = function () { stream.getTracks().forEach(function (t) { t.stop(); }); var secs = Math.round((Date.now() - REC.t0) / 1000);
+      if (REC.url) try { URL.revokeObjectURL(REC.url); } catch (e) {}
+      REC.url = REC.chunks.length ? URL.createObjectURL(new Blob(REC.chunks, { type: REC.mr.mimeType || 'audio/webm' })) : ''; REC.on = false;
+      if (secs >= 2) { ST.r.say = 1; ST.r.say_s = secs; ST.r.say_n = (ST.r.say_n || 0) + 1; } else REC.err = 'That was very short. Try again and read all your sentences.';
+      rerender('say'); save(); };
+    REC.t0 = Date.now(); REC.on = true; REC.mr.start(); rerender('say');
+  }).catch(function () { REC.err = 'The microphone is blocked. Read your sentences to a partner, then tap the link below.'; rerender('say'); });
+}
+function recStop() { try { if (REC.mr && REC.mr.state !== 'inactive') REC.mr.stop(); } catch (e) {} }
+function saidAlt() { if (TV || !LOADED) return; ST.r.say = 1; ST.r.say_alt = 1; rerender('say'); save(); }
 function bankHTML(b) { return '<div class="bank"><b>Word bank</b>' + Object.keys(b).map(function (g) { return '<div class="bg"><span class="bgt">' + esc(g) + '</span>' + b[g].map(function (w) { return '<span class="bw">' + esc(w) + '</span>'; }).join('<span class="sep"> · </span>') + '</div>'; }).join('') + '</div>'; }
 function wcText(it) { var n = RF.words((ST.t || {})[it.k]).length, ok = n >= (it.min || 1); return ok ? '<span class="okc">✓ ' + n + ' word' + (n === 1 ? '' : 's') + '</span>' : n + ' / ' + it.min + ' words'; }
 /* the student's own activities, as idea chips for "proud" (semester page) */
@@ -340,11 +423,12 @@ function semSummary() {
 
 /* ===================== ANSWERS ===================== */
 function itemOf(k) { var f = null; C.steps.forEach(function (st) { st.items.forEach(function (it) { if (it.k === k) f = it; }); }); return f; }
-function rerender(k) { var it = itemOf(k), box = $('w_' + k); if (!it || !box) return; var num = box.querySelector('.qn'); var tmp = document.createElement('div'); tmp.innerHTML = itemHTML(it, num ? +num.textContent : 0); box.replaceWith(tmp.firstChild); showDirections(); paintMarks(); }
+function rerender(k) { var it = itemOf(k), box = $('w_' + k); if (!it || !box) return; var num = box.querySelector('.qn'); var tmp = document.createElement('div'); tmp.innerHTML = itemHTML(it, num ? +num.textContent : 0); box.replaceWith(tmp.firstChild); showDirections(); paintMarks(); fillPics(); updateNext(); }
 function rate(k, n) { if (TV || !LOADED) return; ST.r[k] = n; speak(((itemOf(k) || {}).labels || RF.FACES[LV])[n - 1]); rerender(k); save(); }
 function pick(k, i) {
   if (TV || !LOADED) return; var it = itemOf(k), c = it.choices[i].t, sel = (ST.p[k] || []).slice(), at = sel.indexOf(c);
-  if (at > -1) sel.splice(at, 1); else { if (sel.length >= (it.max || 1)) sel.shift(); sel.push(c); speak(c); }
+  if (at > -1) sel.splice(at, 1); else { if (sel.length >= (it.max || 1)) sel.shift(); sel.push(c);
+    speak(it.meaning ? c + '. ' + (it.choices[i].m || '') : sel.length >= (it.need || 1) && it.sayPre ? it.sayPre + ' ' + nameList(sel) : c); }
   ST.p[k] = sel; rerender(k); save();
 }
 function chip(k, c) { if (TV || !LOADED) return; ST.t[k] = c; var it = itemOf(k); speak(it.pre + ' ' + c + (it.post || '')); rerender(k); save(); var f = $('in_' + k); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
@@ -364,7 +448,7 @@ function nextTarget() {
   if (st.type === 'done') { return firstOpen() ? { t: 'Almost done! Finish the parts with no ✓.', el: sec.querySelector('.left .btn') } : { t: 'You finished this part. Great work!', el: null }; }
   if (st.n === 0 && !ST.tools.spk) return { t: 'Start here — tap 🔊 to listen.', el: $('tkSpk') };
   var nd = sec.querySelector('[data-need]');
-  if (nd) return { t: nd.getAttribute('data-need'), el: nd.querySelector('.qn') || nd.querySelector('.qt') || nd };
+  if (nd) return { t: nd.getAttribute('data-need'), el: nd.querySelector('#gotBtn') || nd.querySelector('#recBtn') || nd.querySelector('.qn') || nd.querySelector('.qt') || nd };
   var n = C.steps[st.n + 1]; return { t: n && n.type === 'done' ? 'You finished this part. Tap Finish.' : 'You finished this part. Next: ' + (n ? n.label : ''), el: $('nextBtn') };
 }
 function updateNext() {
@@ -413,7 +497,7 @@ function checkCanary() {
   var c = $('canary'), got = c ? (c.textContent || '').trim().toLowerCase() : '', cls = document.documentElement.className || '', drift = (c && got !== 'the quick brown fox jumps over the lazy dog') ? got : '';
   if (!drift && !/translated/.test(cls)) return; if (!ST.browserTranslated && LOADED) { ST.browserTranslated = true; save(); }
   if (!ST.email || TV) return; var sig = drift + '|' + (document.documentElement.lang || ''); if (sig === SENT_T) return; SENT_T = sig;
-  fetch(SUPA_URL + '/rest/v1/page_translation?on_conflict=email,set_slug', { method: 'POST', headers: hdr('resolution=merge-duplicates,return=minimal'), body: JSON.stringify([{ email: ST.email, set_slug: 'talk-' + STORY, translated: true, observed: drift, html_lang: document.documentElement.lang || '', html_class: cls, updated_at: new Date().toISOString() }]) }).catch(function () {});
+  fetch(SUPA_URL + '/rest/v1/page_translation?on_conflict=email,set_slug', { method: 'POST', headers: hdr('resolution=merge-duplicates,return=minimal'), body: JSON.stringify([{ email: ST.email, set_slug: UNIT, translated: true, observed: drift, html_lang: document.documentElement.lang || '', html_class: cls, updated_at: new Date().toISOString() }]) }).catch(function () {});
 }
 
 /* ===================== BOOT ===================== */
@@ -431,7 +515,7 @@ function boot() {
   document.addEventListener('visibilitychange', function () { if (document.hidden) leaveSave(); else refreshMarks(); });
   window.addEventListener('pagehide', leaveSave);
 }
-window.RFX = { go: go, speak: speak, tool: tool, rate: rate, pick: pick, chip: chip, type: typeIn, askName: askName, saveName: saveName, setLang: setLang,
+window.RFX = { place: place, unplace: unplace, gotIt: gotIt, recStart: recStart, recStop: recStop, saidAlt: saidAlt, go: go, speak: speak, tool: tool, rate: rate, pick: pick, chip: chip, type: typeIn, askName: askName, saveName: saveName, setLang: setLang,
   state: function () { return ST; }, score: SC, push: push, level: function () { return LV; }, unit: UNIT };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

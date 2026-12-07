@@ -24,6 +24,7 @@ h1{margin:0;font-size:22pt}.sub{color:#5c6b62;font-weight:800;margin:2px 0 10px}
 .pic{border:1.5px solid #1c2640;border-radius:8px;overflow:hidden;line-height:0;margin:4px 0}.pic svg{width:100%;height:auto;max-height:2.4in}
 .key{break-before:page}.key p{margin:4px 0;font-size:11pt}
 @media print{body{background:#fff}.noprint{display:none}.page{box-shadow:none;margin:0;width:auto;padding:0}@page{margin:.5in}}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}.opt{border:1.5px solid #555;border-radius:8px;padding:4px 8px;font-weight:700;font-size:10.5pt;display:inline-flex;align-items:center;gap:6px}.opic{display:inline-block;width:90px;line-height:0}.opic svg{width:100%;height:auto}.numbox{display:inline-block;width:22px;height:22px;border:2px solid #333;border-radius:4px}
 </style>
 </head>
 <body>
@@ -33,6 +34,7 @@ h1{margin:0;font-size:22pt}.sub{color:#5c6b62;font-weight:800;margin:2px 0 10px}
 <script src="/readings/talk/art.js"></script>
 <script>
 (function(){
+/* T-552: ?v=2 / ?v=3 print the short versions */
 var Q=new URLSearchParams(location.search),S=RF.STORY,LV=/^(101|103)$/.test(Q.get('level')||'')?+Q.get('level'):S.level,C=RF.DAY[LV],PICS={};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function bank(b){if(!b)return '';return Object.keys(b).map(function(g){return '<div class="bank"><b>'+esc(g)+':</b> '+b[g].map(esc).join(' · ')+'</div>';}).join('');}
@@ -44,16 +46,22 @@ function draw(){
   h+='<div class="sec"><h2>'+esc(st.label)+'</h2><p class="dir">'+esc(st.dir)+'</p>';
   st.items.forEach(function(it){
    h+='<div class="it"><div class="q">'+esc(it.q)+'</div>'+(it.pic?'<div class="pic">'+(PICS[it.pic]||'')+'</div>':'');
+   var ch=typeof it.chips==='function'?it.chips({}):it.chips;
    if(it.type==='frame') h+='<div class="line">'+esc(it.pre)+' <i></i>'+esc(it.post||'')+'</div><div class="line2"></div>';
+   /* T-552: tap parts become circle / number / tick on paper */
+   else if(it.type==='pick') h+='<div class="opts">'+it.choices.map(function(c){return '<span class="opt">○ '+(c.pic&&(PICS[c.pic]||RF_ART[c.pic])?'<span class="opic">'+(PICS[c.pic]||RF_ART[c.pic]())+'</span>':'')+esc(c.t)+(c.m?' <small>('+esc(c.m)+')</small>':'')+'</span>';}).join('')+'</div><p class="dir">Circle '+(it.need>1?it.need:'one')+'.</p>';
+   else if(it.type==='order') h+='<div class="opts">'+it.cards.slice().reverse().map(function(c){return '<span class="opt"><b class="numbox"></b> '+(PICS[c.pic]?'<span class="opic">'+PICS[c.pic]+'</span>':'')+esc(c.t)+'</span>';}).join('')+'</div><p class="dir">Write 1, 2, 3 in the boxes.</p>';
+   else if(it.type==='say') h+='<p class="dir">☐ I read my sentences out loud to a partner.</p>';
    else h+='<div class="line2"></div><div class="line2"></div>';
-   h+=bank(it.bank||(it.chips?{Ideas:it.chips}:null))+'</div>';
+   h+=bank(it.bank||(ch?{Ideas:ch}:null))+'</div>';
   });
   h+='</div>';
  });
  /* sample answers (for Mr. Toby): one way to say each part */
  h+='<div class="key"><h1 style="font-size:16pt">Sample answers</h1><p class="dir">Any answer the student can explain from the story is fine. These are examples.</p>';
- C.steps.forEach(function(st){st.items.forEach(function(it){if(it.type!=='frame')return;
-  var ex=(it.chips&&it.chips[0])||(it.bank&&it.bank[Object.keys(it.bank)[0]][0])||'…';
+ C.steps.forEach(function(st){st.items.forEach(function(it){if(it.type==='order'){h+='<p><b>'+esc(st.label)+':</b> '+it.cards.map(function(c,i){return (i+1)+'. '+esc(c.t);}).join(' ')+'</p>';return;}if(it.type!=='frame')return;
+  var ch=typeof it.chips==='function'?it.chips({}):it.chips;
+  var ex=(ch&&ch[0])||(it.bank&&it.bank[Object.keys(it.bank)[0]][0])||'…';
   if(it.k==='w2')ex='(the meaning of the word they chose)'; if(/^p\d/.test(it.k))ex='(what they see: people, the place, what is happening)';
   h+='<p><b>'+esc(st.label)+':</b> '+esc(it.pre)+' '+esc(ex)+esc(it.post||'')+'</p>';});});
  h+='</div>';

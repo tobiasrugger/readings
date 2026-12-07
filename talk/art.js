@@ -75,5 +75,43 @@ A.ready = function () {
     '<text x="51" y="46" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="11" fill="#1c2640">I am ready!</text>' +
     '<g transform="translate(150 40)"><path d="M-9 0 l6 6 12 -14" stroke="#2f7d4f" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>');
 };
+/* T-552: word cards for the "tap first" version (Story Reel 5 direction words). The arrow carries the meaning. */
+function stairs(up) {
+  var b = '<rect width="200" height="160" fill="#eef4f8"/><rect y="132" width="200" height="28" fill="#cfc4b0"/><path d="M0 132 H200" stroke="#a89b82" stroke-width="2"/>' +
+    '<rect x="150" y="20" width="36" height="52" rx="3" fill="#fff" stroke="#8aa0b0" stroke-width="2"/><path d="M168 20 V72 M150 46 H186" stroke="#8aa0b0" stroke-width="2"/>';
+  for (var i = 0; i < 5; i++) { var x = 20 + i * 24, y = 132 - (i + 1) * 20;
+    b += '<rect x="' + x + '" y="' + y + '" width="' + (140 - i * 24) + '" height="20" fill="' + (i % 2 ? '#b08a5e' : '#c49a6a') + '"/><path d="M' + x + ' ' + y + ' h' + (140 - i * 24) + '" stroke="#7d5c38" stroke-width="2"/>'; }
+  b += '<path d="M20 112 L116 28" stroke="#5c6b62" stroke-width="4" stroke-linecap="round"/><path d="M20 112 v-14 M116 28 v-14" stroke="#5c6b62" stroke-width="3"/>';
+  b += up ? person(46, 92, '#d9567f', '#e9b98f', '#2a1d16') : person(98, 52, '#2f7d4f', '#d9a676', '#1b1b1b');
+  b += up ? '<path d="M70 84 L112 46" stroke="#1f7a4d" stroke-width="9" stroke-linecap="round"/><path d="M96 44 L114 44 L114 62" fill="none" stroke="#1f7a4d" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>'
+          : '<path d="M120 52 L80 90" stroke="#b5451b" stroke-width="9" stroke-linecap="round"/><path d="M78 72 L78 92 L98 92" fill="none" stroke="#b5451b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
+  return svg(b);
+}
+A.w_upstairs = function () { return stairs(true); };
+A.w_downstairs = function () { return stairs(false); };
+function hall(arrow) {
+  var b = '<rect width="200" height="160" fill="#f3efe6"/><path d="M0 0 L70 50 H130 L200 0 Z" fill="#e6dccb"/><path d="M0 160 L70 110 H130 L200 160 Z" fill="#c9b99c"/>' +
+    '<rect x="70" y="50" width="60" height="60" fill="#d9cdb6" stroke="#a89b82" stroke-width="2"/>' +
+    '<path d="M0 0 L70 50 M200 0 L130 50 M0 160 L70 110 M200 160 L130 110" stroke="#a89b82" stroke-width="2"/>' +
+    '<path d="M18 30 L48 50 V112 L18 132 Z" fill="#8fb3c9" stroke="#5c7d91" stroke-width="2"/><path d="M182 30 L152 50 V112 L182 132 Z" fill="#c98f8f" stroke="#916060" stroke-width="2"/>' +
+    '<circle cx="42" cy="84" r="3" fill="#3b3f58"/><circle cx="158" cy="84" r="3" fill="#3b3f58"/>' + person(100, 150, '#2f6fbd', '#c68e5f', '#2a1d16', 0.75);
+  return svg(b + arrow);
+}
+A.w_left = function () { return hall('<path d="M100 92 V70 H50" fill="none" stroke="#1f7a4d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 56 L46 70 L64 84" fill="none" stroke="#1f7a4d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<g transform="translate(14 14)"><rect width="46" height="30" rx="6" fill="#fff" stroke="#1c2640" stroke-width="2"/><text x="23" y="21" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="15" fill="#1c2640">L</text></g>'); };
+A.w_right = function () { return hall('<path d="M100 92 V70 H150" fill="none" stroke="#1f7a4d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M136 56 L154 70 L136 84" fill="none" stroke="#1f7a4d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<g transform="translate(140 14)"><rect width="46" height="30" rx="6" fill="#fff" stroke="#1c2640" stroke-width="2"/><text x="23" y="21" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="15" fill="#1c2640">R</text></g>'); };
+A.w_straight = function () { return hall('<path d="M100 104 V52" stroke="#1f7a4d" stroke-width="10" stroke-linecap="round"/><path d="M84 66 L100 48 L116 66" fill="none" stroke="#1f7a4d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'); };
+A.w_map = function () {
+  var b = '<rect width="200" height="160" fill="#e9e2cf"/><g transform="rotate(-4 100 80)"><rect x="22" y="18" width="156" height="124" fill="#fffdf3" stroke="#1c2640" stroke-width="3"/>' +
+    '<path d="M74 18 V142 M126 18 V142" stroke="#d8cfa8" stroke-width="2" stroke-dasharray="4 3"/>' +
+    '<rect x="34" y="30" width="40" height="28" fill="#cfe3f2" stroke="#5c7d91" stroke-width="2"/><rect x="84" y="30" width="40" height="28" fill="#f6d6c4" stroke="#916060" stroke-width="2"/><rect x="134" y="30" width="32" height="28" fill="#d8f0e2" stroke="#2d6a4f" stroke-width="2"/>' +
+    '<rect x="34" y="96" width="56" height="34" fill="#efe1b0" stroke="#8a6a1a" stroke-width="2"/><rect x="112" y="96" width="54" height="34" fill="#cfe3f2" stroke="#5c7d91" stroke-width="2"/>' +
+    '<path d="M34 76 H166" stroke="#9aa6b2" stroke-width="10"/>' +
+    '<text x="54" y="48" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="10" fill="#1c2640">118</text><text x="104" y="48" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="10" fill="#1c2640">art</text><text x="150" y="48" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="10" fill="#1c2640">318</text>' +
+    '<path d="M46 76 C 80 70, 110 84, 146 64" fill="none" stroke="#d9567f" stroke-width="3.5" stroke-dasharray="6 4"/><circle cx="46" cy="76" r="6" fill="#d9567f"/>' +
+    '<path d="M172 28 l-6 -12 h12 Z" fill="#b5451b"/><circle cx="172" cy="14" r="6" fill="#b5451b"/><circle cx="172" cy="14" r="2.4" fill="#fff"/></g>';
+  return svg(b);
+};
 window.RF_ART = A;
 })();
