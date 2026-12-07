@@ -222,7 +222,7 @@ details.st .frame{border:2px dashed var(--pine2);border-radius:10px;padding:6px 
 <script>
 /* one gradebook slug per letter: advice-101/<letter> (track.js reads GAL_SLUG_KEEP) */
 (function(){var k=new URLSearchParams(location.search).get('l')||'wen';k=String(k).toLowerCase().replace(/[^a-z0-9-]/g,'')||'wen';window.GAL_SLUG_KEEP='advice-101/'+k;})();
-window.GAL_META={title:'Dear Lion (ELD 101): Lonely at Lunch',unit:'Dear Lion',sort_order:90,skills:['reading-comprehension','should-advice','complete-sentences','opinion-writing']};
+window.GAL_META={title:'Dear Lion (ELD 101): Lonely at Lunch',unit:'Dear Lion',course:'101',sort_order:90,skills:['reading-comprehension','should-advice','complete-sentences','opinion-writing']};
 </script>
 </head>
 <body>
@@ -386,6 +386,7 @@ window.GAL_META={title:'Dear Lion (ELD 101): Lonely at Lunch',unit:'Dear Lion',s
 <script src="/readings/thanksgiving/rail.js"></script>
 <script>
 /* ===================== CONFIG ===================== */
+var REALFETCH=window.fetch?window.fetch.bind(window):null;   /* T-549: captured before std.js wraps fetch */
 var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
 var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
 var P=new URLSearchParams(location.search);
@@ -515,7 +516,8 @@ function drawTools(){var s=ST.tools||{};var a=$('tkSpk'),b=$('tkTap');if(!a)retu
 
 /* ===================== 2 · WORDS (one row per word — pick 1 of 3 pictures) ===================== */
 function fillTrans(root){var lg=lang();Array.prototype.forEach.call(root.querySelectorAll('[data-tw]'),function(el){var w=el.getAttribute('data-tw');if(!lg){el.textContent='';return;}
- el.textContent='…';tr(w,lg,function(t){if(lang()!==lg)return;el.className='trn'+(t?'':' none');el.textContent=t||w;});});}
+ el.textContent='…';var we=WORDS.filter(function(x){return x.w===w;})[0];
+ trWord(w,lg,we?we.d:'',function(t){if(lang()!==lg)return;el.className='trn'+(t?'':' none');el.textContent=t||w;});});}
 function quip(n){var c=CAST[(n+SC().score)%CAST.length];return '<span class="quip" style="--qc:'+c[1]+'"><b style="color:'+c[1]+'">'+c[0]+':</b> '+QUIPS[(n*3+SC().score)%QUIPS.length]+'</span>';}
 function rowHTML(i){var w=WORDS[i],st=ST.R.w[i];
  return '<div class="wrow'+(st.done?' done':'')+'" id="wr_w_'+i+'"><div class="wtx"><div class="w">'+esc(w.w)+spk(w.w,'spk')+(st.done?' <span class="ok">✓</span>':'')+'</div>'+
@@ -763,6 +765,23 @@ function saveName(){var err=$('nameErr'),f=$('fnIn').value.trim(),l=$('lnIn').va
 var DIR_ON=false,tcache={};
 function lang(){return $('lang').value;}
 var TRC={},TRL={};
+/* ===== T-549 (Dec 7 2026): tapped words. Toby saw "Wen" → "cyst" and "hard" → 硬 (hard like a rock) in Chinese.
+   1. a name in L.NAMES is shown as written; 2. a word in L.FIX gets its hand-checked translation in the sense the
+   letter uses; 3. anything else goes to the translator WITH its sentence (meaning=) and is never saved to song_tr,
+   so one tap's sense can't stick for everybody. REALFETCH skips std.js's word cache (it ignores the sentence). ===== */
+var LGCODE={'Spanish':'es','Chinese (Simplified)':'zh','Mandarin':'zh','Chinese':'zh','Cantonese':'yue','Arabic':'ar','Vietnamese':'vi','Thai':'th','Nepali':'ne'};
+var NONLAT={zh:1,yue:1,ar:1,th:1,ne:1,'Chinese (Simplified)':1,'Cantonese':1,'Arabic':1,'Thai':1,'Nepali':1,'Korean':1,'Hindi':1,'Russian':1,'Urdu':1,'Darija':1};
+function handTr(word,lg){var w=String(word||'').trim(),lw=w.toLowerCase();
+ if((L.NAMES||[]).some(function(n){return n.toLowerCase()===lw;}))return w;
+ var f=(L.FIX||{})[lw]||(L.FIX||{})[lw.replace(/'s$/,'')];var c=LGCODE[lg];return f&&c&&f[c]?f[c]:null;}
+var WCACHE={};
+function trWord(word,lg,ctx,cb){if(!lg){cb('');return;}var hand=handTr(word,lg);if(hand!=null){cb(hand);return;}
+ var k=lg+'|'+word.toLowerCase()+'|'+(ctx||'');if(WCACHE[k]!=null){cb(WCACHE[k]);return;}
+ function ask(meaning,next){(REALFETCH||fetch)(PROXY+'?action=translate&mode=word&idiom='+encodeURIComponent(word)+'&meaning='+encodeURIComponent(meaning||'')+'&lang='+encodeURIComponent(lg))
+  .then(function(r){return r.json();}).then(function(d){var t=d&&d.translation?String(d.translation.equiv||'').trim():'';
+   if(t&&(/error|错误|no es una palabra/i.test(t)||(NONLAT[lg]&&t.toLowerCase()===word.toLowerCase())))t='';
+   if(t||!next){if(t)WCACHE[k]=t;cb(t);}else next();}).catch(function(){if(next)next();else cb('');});}
+ ask(ctx,ctx?function(){ask('',null);}:null);}
 function trLoad(lg,cb){if(TRL[lg]){if(TRL[lg]===true)cb();else TRL[lg].push(cb);return;}TRL[lg]=[cb];
  fetch(SUPA_URL+'/rest/v1/song_tr?slug=eq.'+SLUG+'&lang=eq.'+encodeURIComponent(lg)+'&select=src,equiv,meaning',{headers:hdr()}).then(function(r){return r.ok?r.json():[];})
  .then(function(rows){(rows||[]).forEach(function(x){var t=x.equiv||x.meaning||'';if(t)TRC[x.src+'|'+lg]=t;});}).catch(function(){})
@@ -788,13 +807,17 @@ function toggleWT(){WT=!WT;$('wtBtn').classList.toggle('on',WT);document.body.cl
 var TIPTOK=0;function hideTip(){TIPTOK++;$('wtip').classList.remove('show');}
 function skipTap(t){return !t||!t.closest||!!t.closest('button,input,select,textarea,label,a,.lion,#namewrap,.dirtr,.ph,.phbox,.card,.place');}
 document.addEventListener('click',function(ev){if(!WT||skipTap(ev.target))return;var host=ev.target.closest('[translate="no"],.dir,h2,.hint,.good');if(!host){hideTip();return;}
- var w=pickWord(ev);if(!w){hideTip();return;}if(!lang()){return;}toolUsed('tap');showWord(w,ev.clientX,ev.clientY);},true);
+ var w=pickWord(ev);if(!w){hideTip();return;}if(!lang()){return;}toolUsed('tap');showWord(w,ev.clientX,ev.clientY,ctxOf(ev.target));},true);
+/* T-549: the sentence a tapped word sits in, so the translator picks the right meaning */
+function ctxOf(el){var sn=el.closest&&el.closest('.sn');if(sn&&sn.getAttribute('data-s'))return sn.getAttribute('data-s');
+ var h=el.closest&&el.closest('p,li,.qline,.gsent,.hint,.good,.chip,.opt,.card,.note,.def,.sent,h2,h3,label');var s=h?(h.getAttribute('data-en')||h.textContent||''):'';
+ return s.replace(/\s+/g,' ').replace(/🔊/g,'').trim().slice(0,240);}
 function pickWord(ev){var r=null;if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(ev.clientX,ev.clientY);else if(document.caretPositionFromPoint){var cp=document.caretPositionFromPoint(ev.clientX,ev.clientY);if(cp){r=document.createRange();r.setStart(cp.offsetNode,cp.offset);}}
  if(!r||!r.startContainer||r.startContainer.nodeType!==3){var t=(ev.target.textContent||'').trim();return t.split(/\s+/).length===1?t.replace(/^[^\w']+|[^\w']+$/g,''):'';}
  var s=r.startContainer.textContent,i=r.startOffset,a=i,b=i;while(a>0&&/[\w']/.test(s.charAt(a-1)))a--;while(b<s.length&&/[\w']/.test(s.charAt(b)))b++;return s.slice(a,b);}
-function showWord(word,x,y){var tip=$('wtip');$('wtipW').textContent=word;$('wtipT').textContent='…';tip.classList.add('show');
+function showWord(word,x,y,ctx){var tip=$('wtip');$('wtipW').textContent=word;$('wtipT').textContent='…';tip.classList.add('show');
  var w=tip.offsetWidth||220,h=tip.offsetHeight||60;tip.style.left=Math.max(8,Math.min(x-w/2,window.innerWidth-w-8))+'px';tip.style.top=(y-h-14<8?y+18:y-h-14)+'px';
- var tok=++TIPTOK;tr(word,lang(),function(t){if(tok!==TIPTOK)return;var e=$('wtipT');e.textContent='';var b=document.createElement('b');b.style.textDecoration='underline';if(!t)b.style.color='#c8d6cd';b.textContent=t||word;e.appendChild(b);});}
+ var tok=++TIPTOK;trWord(word,lang(),ctx||'',function(t){if(tok!==TIPTOK)return;var e=$('wtipT');e.textContent='';var b=document.createElement('b');b.style.textDecoration='underline';if(!t)b.style.color='#c8d6cd';b.textContent=t||word;e.appendChild(b);});}
 document.addEventListener('scroll',hideTip,true);
 
 /* ===================== BROWSER-TRANSLATION CANARY ===================== */

@@ -151,6 +151,43 @@
       ideas: 'Ideas: a song about friends, about missing home, or about being brave. A painting of a person alone, or of a happy kitchen. Search: “painting person alone” or “painting family kitchen”.'
     },
 
+    /* T-549 (Dec 7 2026): names are never translated ("Wen" came back as "cyst"), and words with two meanings get a
+       hand-checked translation in the sense the letter uses ("hard" came back as 硬, hard like a rock).
+       Keys are lowercase. Codes: es, zh (Mandarin), yue (Cantonese), ar, vi, th, ne. Other languages go to the
+       translator WITH the sentence they sit in, so the sentence picks the meaning. */
+    NAMES: ['Wen'],
+    FIX: {
+      hard:       { es: 'difícil', zh: '难', yue: '難', ar: 'صعب', vi: 'khó', th: 'ยาก', ne: 'गाह्रो' },
+      fast:       { es: 'rápido', zh: '快', yue: '快', ar: 'بسرعة', vi: 'nhanh', th: 'เร็ว', ne: 'छिटो' },
+      miss:       { es: 'extrañar', zh: '想念', yue: '掛住', ar: 'يشتاق إلى', vi: 'nhớ', th: 'คิดถึง', ne: 'सम्झनु' },
+      draw:       { es: 'dibujar', zh: '画画', yue: '畫畫', ar: 'يرسم', vi: 'vẽ', th: 'วาดรูป', ne: 'चित्र कोर्नु' },
+      drew:       { es: 'dibujé', zh: '画了', yue: '畫咗', ar: 'رسمتُ', vi: 'đã vẽ', th: 'วาด', ne: 'कोरेँ' },
+      drawings:   { es: 'dibujos', zh: '画', yue: '畫', ar: 'رسوماتك', vi: 'tranh vẽ', th: 'ภาพวาด', ne: 'चित्रहरू' },
+      club:       { es: 'club', zh: '社团', yue: '學會', ar: 'نادٍ', vi: 'câu lạc bộ', th: 'ชมรม', ne: 'क्लब' },
+      bell:       { es: 'el timbre', zh: '铃声', yue: '鐘聲', ar: 'الجرس', vi: 'tiếng chuông', th: 'กริ่ง', ne: 'घण्टी' },
+      paper:      { es: 'la hoja', zh: '纸', yue: '紙', ar: 'الورقة', vi: 'tờ giấy', th: 'กระดาษ', ne: 'कागज' },
+      'class':    { es: 'clase', zh: '课', yue: '堂', ar: 'حصة', vi: 'lớp học', th: 'คาบเรียน', ne: 'कक्षा' },
+      mandarin:   { es: 'mandarín (idioma chino)', zh: '普通话', yue: '普通話', ar: 'الصينية الماندرينية', vi: 'tiếng Quan Thoại', th: 'ภาษาจีนกลาง', ne: 'मन्डारिन (चिनियाँ भाषा)' },
+      cantonese:  { es: 'cantonés (idioma)', zh: '粤语', yue: '廣東話', ar: 'الكانتونية', vi: 'tiếng Quảng Đông', th: 'ภาษากวางตุ้ง', ne: 'क्यान्टोनिज (भाषा)' },
+      chengdu:    { es: 'Chengdu', zh: '成都', yue: '成都', ar: 'تشنغدو', vi: 'Thành Đô', th: 'เฉิงตู', ne: 'छेङ्दु' },
+      nice:       { es: 'amables', zh: '友好', yue: '好人', ar: 'لطفاء', vi: 'tốt bụng', th: 'ใจดี', ne: 'असल' },
+      strong:     { es: 'poderosa', zh: '有力', yue: '有力', ar: 'قوية', vi: 'mạnh mẽ', th: 'ทรงพลัง', ne: 'प्रभावशाली' },
+      growing:    { es: 'mejorando', zh: '在进步', yue: '進步緊', ar: 'تتحسّن', vi: 'đang tiến bộ', th: 'กำลังพัฒนา', ne: 'सुध्रिँदैछ' },
+      show:       { es: 'mostrar', zh: '给…看', yue: '俾…睇', ar: 'تُري', vi: 'cho xem', th: 'ให้ดู', ne: 'देखाउनु' },
+      lonely:     { es: 'solo/a y triste', zh: '孤单', yue: '孤單', ar: 'وحيد', vi: 'cô đơn', th: 'เหงา', ne: 'एक्लो' },
+      alone:      { es: 'solo/a', zh: '一个人', yue: '一個人', ar: 'وحدي', vi: 'một mình', th: 'คนเดียว', ne: 'एक्लै' },
+      joke:       { es: 'chiste', zh: '笑话', yue: '笑話', ar: 'نكتة', vi: 'chuyện cười', th: 'มุกตลก', ne: 'ठट्टा' },
+      jokes:      { es: 'chistes', zh: '笑话', yue: '笑話', ar: 'النكات', vi: 'chuyện cười', th: 'มุกตลก', ne: 'ठट्टा' },
+      shy:        { es: 'tímida', zh: '害羞', yue: '怕醜', ar: 'خجولة', vi: 'nhút nhát', th: 'ขี้อาย', ne: 'लजालु' },
+      brave:      { es: 'valiente', zh: '勇敢', yue: '勇敢', ar: 'شجاع', vi: 'dũng cảm', th: 'กล้าหาญ', ne: 'साहसी' },
+      understand: { es: 'entender', zh: '明白', yue: '明白', ar: 'أفهم', vi: 'hiểu', th: 'เข้าใจ', ne: 'बुझ्नु' },
+      call:       { es: 'llamada', zh: '通话', yue: '通話', ar: 'مكالمة', vi: 'cuộc gọi', th: 'การโทร', ne: 'कल' },
+      'video call':{ es: 'videollamada', zh: '视频通话', yue: '視像通話', ar: 'مكالمة فيديو', vi: 'cuộc gọi video', th: 'วิดีโอคอล', ne: 'भिडियो कल' },
+      worst:      { es: 'peor', zh: '最糟糕', yue: '最差', ar: 'الأسوأ', vi: 'tệ nhất', th: 'แย่ที่สุด', ne: 'सबैभन्दा नराम्रो' },
+      tray:       { es: 'bandeja', zh: '餐盘', yue: '餐盤', ar: 'صينية', vi: 'khay', th: 'ถาด', ne: 'थाल' },
+      'lunch tray':{ es: 'bandeja del almuerzo', zh: '午餐餐盘', yue: '午餐餐盤', ar: 'صينية الغداء', vi: 'khay ăn trưa', th: 'ถาดอาหารกลางวัน', ne: 'खानाको थाल' }
+    },
+
     DIR: {
       l1: 'Look at the picture. Finish the two sentences. Any answer is OK!',
       w1: 'Read the word and its meaning. Tap 🔊 and listen. Then tap the right picture.',
