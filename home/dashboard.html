@@ -74,6 +74,16 @@ details.bells summary{font-weight:900;cursor:pointer}
 .live.off i{background:#f6b8b0}
 .err{color:var(--red);font-weight:800}
 .w .b{overflow-wrap:anywhere}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid #22302b;margin-right:6px;vertical-align:middle}
+.dot.g{background:#3cb371}.dot.y{background:#f2c94c}.dot.n{background:#fff}
+.chip.now{background:#1f7a4d;color:#fff;border-color:#12302a;box-shadow:0 0 0 2px #bfe8cf}
+.chip.old{border-style:dashed}
+.chip.done{background:#eef6f0;color:#5d6b66;border-color:#9ab;text-decoration:line-through}
+table.cl td.nmc a{font-weight:900;color:var(--ink);text-decoration:none}
+table.cl td.nmc a:hover{text-decoration:underline}
+.seg{display:inline-flex;border:var(--line);border-radius:9px;overflow:hidden;margin-left:8px}
+.seg button{font:inherit;font-size:.8rem;font-weight:800;border:0;background:#fff;padding:3px 9px;cursor:pointer}
+.seg button.on{background:var(--green);color:#fff}
 </style></head>
 <body>
 <div class="gate" id="gate"><form class="gbox" id="gform"><h1>🍎 Teacher Home</h1><p class="mut">Mr. Toby's page. Type the password once; this computer remembers it.</p><input id="pw" type="password" placeholder="Password" autofocus><p class="err" id="perr"></p><button class="btn go" style="width:100%">Open</button></form></div>
@@ -85,6 +95,7 @@ details.bells summary{font-weight:900;cursor:pointer}
 <nav class="links" id="links"></nav>
 <main id="main">
   <section class="w" id="wTest"></section>
+  <section class="w big" id="wClass"></section>
   <section class="w" id="wNeeds"></section>
   <section class="w" id="wRecent"></section>
   <section class="w" id="wNext"></section>
@@ -140,6 +151,7 @@ var ICON={
  unfin:'<svg width="30" height="30" viewBox="0 0 30 30"><rect x="4" y="9" width="17" height="19" fill="#f6b8b0" stroke="#22302b" stroke-width="1.6" transform="rotate(-6 12 18)"/><rect x="8" y="5" width="17" height="19" fill="#fff" stroke="#22302b" stroke-width="1.6"/><path d="M11 10h11M11 14h11M11 18h7" stroke="#8a948f" stroke-width="1.5"/></svg>',
  syn:'<svg width="30" height="30" viewBox="0 0 30 30"><path d="M5 11a10 10 0 0 1 18-4" fill="none" stroke="#1d4f91" stroke-width="2.5"/><path d="M23 2v6h-6" fill="none" stroke="#1d4f91" stroke-width="2.5"/><path d="M25 19a10 10 0 0 1-18 4" fill="none" stroke="#1f7a4d" stroke-width="2.5"/><path d="M7 28v-6h6" fill="none" stroke="#1f7a4d" stroke-width="2.5"/></svg>',
  check:'<svg width="30" height="30" viewBox="0 0 30 30"><path d="M3 5h16v11H9l-4 4v-4H3z" fill="#e3eefc" stroke="#22302b" stroke-width="1.8"/><path d="M27 12H13v10h8l4 4v-4h2z" fill="#dff3e6" stroke="#22302b" stroke-width="1.8"/></svg>',
+ cls:'<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="9" cy="9" r="4" fill="#f2d6b3" stroke="#22302b" stroke-width="1.5"/><path d="M3 22c0-5 3-8 6-8s6 3 6 8z" fill="#9fdcb3" stroke="#22302b" stroke-width="1.5"/><circle cx="21" cy="9" r="4" fill="#e8c39e" stroke="#22302b" stroke-width="1.5"/><path d="M15 22c0-5 3-8 6-8s6 3 6 8z" fill="#bcd3f2" stroke="#22302b" stroke-width="1.5"/><rect x="2" y="23" width="26" height="4" fill="#c9a273" stroke="#22302b" stroke-width="1.5"/></svg>',
  tr:'<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" fill="#e3eefc" stroke="#22302b" stroke-width="2"/><path d="M3 15h24M15 3c-5 6-5 18 0 24M15 3c5 6 5 18 0 24" fill="none" stroke="#22302b" stroke-width="1.5"/></svg>'
 };
 function head(icon,title,right){return '<h2>'+ICON[icon]+'<span>'+title+'</span>'+(right?'<span class="r">'+right+'</span>':'')+'</h2>';}
@@ -187,7 +199,27 @@ function paintBells(){
 
 /* ======================= data ======================= */
 var STU={}, ACT={}, GB={}, PUSH=[], LLT=[], RT=[], PARTE=[], LISTEN=[], NOTES={}, TYMA=[], PEN={}, SYN={}, ENTERED={}, TR={n:null,soft:1500};
-var OK={};
+var OK={}, NOW={};
+/* T-554: what each student is on right now = their newest save in the last 20 minutes, from the main work tables */
+var NOW_SRC=[
+  ['activity_attempts','slug','completed_at',function(v){return canonSlug(v);}],
+  ['reel_views','episode','updated_at',function(v){return 'reel-v2/'+v;}],
+  ['reel_tests','test_key','updated_at',function(v){return 'reel-test/'+v;}],
+  ['landlady_responses','guide_key','updated_at',function(v){return ({landlady:'landlady',landlady_easy:'landlady-easy',landlady_hard:'landlady-hard',thank_you_maam:'thank-you-maam',landlady_test:'landlady/test',landlady_test_practice:'landlady/test-practice'})[v]||v;}],
+  ['eld103_donow','unit','updated_at',function(v){var m;if((m=/^talk-(.+?)(-v\d)?$/.exec(v)))return 'talk/'+m[1]+(m[2]||'');if(/^reflect-day/.test(v))return 'reflect';if(/^reflect-sem/.test(v))return 'reflect/semester';if(/^reel-\d+$/.test(v))return 'donow/'+v;return v;}],
+  ['launch_plus','unit','updated_at',function(v){return 'launch-plus/'+v;}],
+  ['song_work','set_slug','updated_at',function(v){return 'songs/'+v;}]
+];
+function loadNow(){
+  var since=encodeURIComponent(iso(Date.now()-20*60e3));
+  return Promise.all(NOW_SRC.map(function(x){return soft(get(x[0]+'?select=email,'+x[1]+','+x[2]+'&'+x[2]+'=gte.'+since+'&order='+x[2]+'.desc&limit=500')).then(function(rows){return (rows||[]).map(function(r){return {u:canon(r.email),slug:x[3](String(r[x[1]]||'')),at:r[x[2]]};});});}))
+  .then(function(all){NOW={};[].concat.apply([],all).forEach(function(r){if(!r.u||!r.slug)return;var o=NOW[r.u];if(!o||Date.parse(r.at)>Date.parse(o.at))NOW[r.u]=r;});OK.now=true;});
+}
+function titleOf(sl){var a=ACT[sl]||ACT[sl.replace(/-(practice|test)$/,'')];if(a&&a.title)return a.title;var m;
+  if((m=/^reel-v2\/ep0*(\d+)/.exec(sl)))return 'Story Reel #'+m[1];if((m=/^reel-test\/ep0*(\d+)-(test|practice)/.exec(sl)))return (m[2]==='test'?'TEST: ':'TEST PRACTICE: ')+'Story Check '+m[1];
+  if((m=/^launch-plus\/u(\d+)-l(\d+)/.exec(sl)))return 'Launch Plus L'+m[2];if((m=/^donow\/reel-0*(\d+)/.exec(sl)))return 'Do Now: Reel '+m[1];
+  return sl.replace(/[-_\/]+/g,' ').replace(/^./,function(c){return c.toUpperCase();});}
+function sameWork(a,b){a=String(a||'');b=String(b||'');return a===b||a.indexOf(b+'/')===0||b.indexOf(a+'/')===0;}
 function stuIn(p){return Object.keys(STU).map(function(k){return STU[k];}).filter(function(s){return s.period===p;}).sort(function(a,b){if(a.ro!=null&&b.ro!=null)return a.ro-b.ro;return (a.first+a.last).localeCompare(b.first+b.last);});}
 function nm(u){var s=STU[u];return s?s.first+(s.last?' '+s.last.charAt(0)+'.':''):u;}
 function perOf(u,fallback){var s=STU[u];return s?s.period:String(fallback||'');}
@@ -315,6 +347,34 @@ function wTest(p){
       list.map(function(x){var r=x.r,s=st(r);return '<tr><td><b>'+esc(x.s.first)+'</b> '+esc(x.s.last)+'</td><td class="'+['st-work','st-idle','st-in','st-none'][s]+'">'+['working','quiet','turned in','not started'][s]+'</td><td>'+(r?esc(r.prog):'')+'</td><td>'+(r&&r.pct!=null?bchip(band(r.pct))+' <span class="small mut">'+r.pct+'%</span>':'')+'</td><td>'+(r&&r.lv?'<span class="chip red">left ×'+r.lv+'</span>':'')+'</td><td class="small">'+(r?ago(r.at):'')+'</td></tr>';}).join('')+'</table></div>';
   }).join('')+'<p class="small mut">"Score so far" is the computer\'s score for the questions answered. Your scores on the dashboard (Part E, read-alouds) are added there and win.</p></div>';
 }
+/* --- 1b. the class right now (T-554): every student, what they're on, what's still open --- */
+var CL_SORT='roster';try{CL_SORT=sessionStorage.getItem('home_clsort')||'roster';}catch(e){}
+function openFor(u,list){return list.filter(function(a){var c=(GB[u]||{})[a.sl];if(!c)return true;if(c.pct==null)return !c.completion;return +c.pct<70;});}
+function wClass(p){
+  var kids=stuIn(p),have={},list=[],mid=pacificMidnight();
+  PUSH.forEach(function(x){if(String(x.period)!==p&&x.period!=='all')return;var sl=slugOf(x.href);if(!sl||have[sl])return;have[sl]=1;list.push({sl:sl,title:x.title||titleOf(sl),at:Date.parse(x.created_at)});});
+  list.sort(function(a,b){return a.at-b.at;});            // oldest push first: that's the one to finish first
+  var rows=kids.map(function(s){
+    var n=NOW[s.u],age=n?Date.now()-Date.parse(n.at):null,st=n?(age<5*60e3?'g':'y'):'n';
+    var open=openFor(s.u,list),done=list.filter(function(a){return open.indexOf(a)<0;});
+    var today=0,m=GB[s.u]||{};for(var k in m){var c=m[k];if(Date.parse(c.last_at)>=mid&&(c.pct==null?c.completion:+c.pct>=70))today++;}
+    return {s:s,n:n,st:st,open:open,done:done,today:today,onList:n&&list.some(function(a){return sameWork(a.sl,n.slug);})};
+  });
+  if(CL_SORT==='nudge')rows.sort(function(a,b){var o={n:0,y:1,g:2};return (o[a.st]-o[b.st])||(b.open.length-a.open.length);});
+  var cnt={g:0,y:0,n:0};rows.forEach(function(r){cnt[r.st]++;});
+  var h='<div class="small" style="margin-bottom:6px"><span class="dot g"></span>'+cnt.g+' working now <span class="dot y" style="margin-left:10px"></span>'+cnt.y+' quiet 5–20 min <span class="dot n" style="margin-left:10px"></span>'+cnt.n+' on nothing we can see'+
+    '<span class="seg" id="clSeg"><button type="button" data-s="roster" class="'+(CL_SORT==='roster'?'on':'')+'">Roster order</button><button type="button" data-s="nudge" class="'+(CL_SORT==='nudge'?'on':'')+'">Needs a nudge first</button></span></div>';
+  h+='<table class="t cl"><tr><th>Student</th><th>Working on now</th><th>Still to do <span class="mut" style="text-transform:none;letter-spacing:0">(what you pushed, oldest first · green = the one they\'re on)</span></th><th>Done today</th></tr>'+
+    rows.map(function(r){
+      var link=R+'student/?email='+encodeURIComponent(r.s.u+'@s.sfusd.edu')+'&view=teacher';
+      var now=r.n?'<span class="dot '+r.st+'"></span><b>'+esc(titleOf(r.n.slug))+'</b>'+(r.onList?'':' <span class="chip amb" title="Not one of the pushed assignments">not on the list</span>')+' <span class="small mut">'+ago(r.n.at)+'</span>':'<span class="dot n"></span><span class="mut">—</span>';
+      var todo=r.open.length?r.open.map(function(a){var on=r.n&&sameWork(a.sl,r.n.slug),old=Date.now()-a.at>3*864e5;return '<span class="chip'+(on?' now':'')+(old&&!on?' old':'')+'" title="pushed '+esc(day(a.at))+(old?' (3+ days ago)':'')+'">'+esc(a.title)+'</span>';}).join(''):(list.length?'<span class="small" style="color:#1f7a4d;font-weight:900">✓ all done</span>':'<span class="mut small">nothing pushed</span>');
+      return '<tr><td class="nmc"><a href="'+link+'" target="_blank" title="See their Assignments page as they see it">'+esc(r.s.first)+' '+esc(r.s.last)+'</a></td><td>'+now+'</td><td>'+todo+'</td><td>'+(r.today?'<span class="chip grn">✓ '+r.today+'</span>':'')+'</td></tr>';
+    }).join('')+'</table>';
+  h+='<p class="small mut">"Working on now" = their newest save in the last 20 minutes. Dashed chip = pushed 3+ days ago. Tap a name to see that student\'s Assignments page as they see it.</p>';
+  $('wClass').innerHTML=head('cls','Class right now — Period '+esc(p),kids.length+' students')+'<div class="b">'+h+'</div>';
+  var sg=$('clSeg');if(sg)sg.onclick=function(e){var b=e.target.closest('button');if(!b)return;CL_SORT=b.dataset.s;try{sessionStorage.setItem('home_clsort',CL_SORT);}catch(x){}wClass(curPer());};
+}
 /* --- 2. recent scores --- */
 var REC_ALL=false;
 function wRecent(p){
@@ -418,12 +478,12 @@ function wTr(){
 /* ======================= paint + timers ======================= */
 function order(){
   /* test running → top, full width. Otherwise Needs you + Recent scores first. */
-  var o=TEST_ON?['wTest','wNeeds','wRecent','wUnfin','wNext','wSyn','wCheck','wTr']:['wNeeds','wRecent','wNext','wUnfin','wSyn','wCheck','wTr','wTest'];
+  var o=TEST_ON?['wTest','wClass','wNeeds','wRecent','wUnfin','wNext','wSyn','wCheck','wTr']:['wClass','wNeeds','wRecent','wNext','wUnfin','wSyn','wCheck','wTr','wTest'];
   o.forEach(function(id,i){$(id).style.order=i;});
 }
 function paintAll(){
   var p=curPer();
-  [wTest,wNeeds,wRecent,wNext,wUnfin,wSyn,wCheck].forEach(function(f){try{f(p);}catch(e){console.error(f.name,e);}});
+  [wTest,wClass,wNeeds,wRecent,wNext,wUnfin,wSyn,wCheck].forEach(function(f){try{f(p);}catch(e){console.error(f.name,e);}});
   try{wTr();}catch(e){}
   order();
 }
@@ -434,7 +494,7 @@ function links(){
 }
 var lastSlow=0,lastBase=0,lastPer=null;
 function tick(){
-  var jobs=[loadFast(),loadTests()];
+  var jobs=[loadFast(),loadTests(),loadNow()];
   if(Date.now()-lastBase>10*60e3){lastBase=Date.now();jobs.unshift(loadBase());}
   return Promise.all(jobs).then(function(){liveDot(true);paintPers();paintAll();
     if(Date.now()-lastSlow>5*60e3){lastSlow=Date.now();loadSlow().then(paintAll);}
