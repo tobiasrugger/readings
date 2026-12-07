@@ -39,6 +39,11 @@ input[type=password],input[type=text]{font:inherit;padding:9px 11px;border:2px s
 .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #gal04-back{background:#fff;color:var(--plum-dk);border:2px solid var(--plum-dk);border-radius:10px;padding:5px 12px;font-weight:900;text-decoration:none}
 .err{color:var(--red);font-weight:800}
+.course{border:3px solid var(--plum);border-radius:18px;padding:10px 14px;margin:18px 0;background:#f7f4fc}
+.chead h2{margin:0;color:var(--plum-dk);font-size:24px}
+.focus{display:inline-block;margin:4px 0;background:var(--plum);color:#fff;border-radius:999px;padding:2px 12px;font-weight:900;font-size:14px}
+.msgl{display:block;margin:8px 0 4px;font-weight:800;font-size:14px;color:var(--plum-dk)}.msgl input{display:block;max-width:none;margin-top:4px}
+.drift{display:inline-block;margin-left:6px;background:var(--gold-bg);color:var(--gold);border:1.5px solid var(--gold);border-radius:8px;padding:0 6px;font-size:12px;font-weight:900}
 @media(max-width:700px){.cols{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -64,7 +69,12 @@ input[type=password],input[type=text]{font:inherit;padding:9px 11px;border:2px s
 var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
 var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
 var PW='galileo2026', DONE_AT=90, ALMOST_AT=60;
-var PLAN=window.PLAN_NEXT||{periods:{}};
+var PLAN=window.PLAN_NEXT||{courses:{}};
+/* T-550: planned by course; every period of a course gets the course's items, plus any per-period extra */
+var COURSE_OF={};PLAN.periods={};
+Object.keys(PLAN.courses||{}).forEach(function(c){var C=PLAN.courses[c];(C.periods||[]).forEach(function(p){COURSE_OF[p]=c;PLAN.periods[p]={items:(C.items||[]).concat(((PLAN.extra||{})[p]||{}).items||[])};});});
+Object.keys(PLAN.extra||{}).forEach(function(p){if(!PLAN.periods[p])PLAN.periods[p]={items:PLAN.extra[p].items||[]};});
+function msgOf(p){var c=COURSE_OF[p],el=c&&document.getElementById('msg-'+c);return el?el.value.trim()||null:(c?PLAN.courses[c].message||null:null);}
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function H(){return{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'};}
@@ -146,10 +156,14 @@ function nameList(a){return a.length?a.map(esc).join(', '):'<span class="muted">
 function render(byP,plan,ix,planDay,pushes){
   $('status').textContent='Plan for '+nice(planDay)+'. Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.';
   var ps=Object.keys(byP).sort();
-  $('out').innerHTML=ps.map(function(p){
+  /* the last-work items each period of a course had, to flag a period that drifted from the others */
+  var hrefsBy={};ps.forEach(function(p){hrefsBy[p]=plan[p].items.map(function(x){return x.href;});});
+  function periodBox(p){
     var pl=plan[p], roster=byP[p], np=(PLAN.periods||{})[p]||{};
     function grid(x){var g={done:[],almost:[],finish:[],none:[]};roster.forEach(function(s){g[status(x._rule,s.u,ix)].push(s.name);});return g;}
-    var last=pl.items.map(function(x){var g=grid(x);return'<div class="item"><div class="t">'+esc(x.title||x.href)+'</div><div class="d">pushed '+esc(nice(x._d))+' · '+g.done.length+' of '+roster.length+' done</div><div class="cols">'+
+    var mates=((PLAN.courses[COURSE_OF[p]]||{}).periods||[]).filter(function(q){return q!==p&&byP[q];});
+    function only(x){var miss=mates.filter(function(q){return hrefsBy[q].indexOf(x.href)<0;});return miss.length?' <span class="drift">only some periods — not Period '+miss.join(', ')+'</span>':'';}
+    var last=pl.items.map(function(x){var g=grid(x);return'<div class="item"><div class="t">'+esc(x.title||x.href)+only(x)+'</div><div class="d">pushed '+esc(nice(x._d))+' · '+g.done.length+' of '+roster.length+' done</div><div class="cols">'+
       '<div class="col c-done"><b>✓ Done '+g.done.length+'</b>'+nameList(g.done)+'</div><div class="col c-almost"><b>◑ Almost '+g.almost.length+'</b>'+nameList(g.almost)+'</div>'+
       '<div class="col c-finish"><b>○ Need to finish '+g.finish.length+'</b>'+nameList(g.finish)+'</div><div class="col c-none"><b>Not started '+g.none.length+'</b>'+nameList(g.none)+'</div></div></div>';}).join('');
     var older=pl.older.map(function(x){var g=grid(x),left=g.almost.length+g.finish.length+g.none.length;return left?'<div class="d">• '+esc(x.title||x.href)+' ('+esc(nice(x._d))+'): '+left+' not done — '+nameList(g.almost.concat(g.finish,g.none))+'</div>':'';}).join('');
@@ -161,12 +175,20 @@ function render(byP,plan,ix,planDay,pushes){
       '<h3>Last work'+(pl.last?' · '+esc(nice(pl.last)):'')+'</h3>'+(last||'<p class="muted">No pushes in the last two weeks.</p>')+
       (older?'<h3>Still open from earlier</h3>'+older:'')+
       '<h3>New for '+esc(nice(planDay))+'</h3>'+(news||'<p class="muted">Nothing planned yet for this period.</p>')+
-      '<p class="muted" style="font-size:13px">On each student\'s Assignments page, unfinished older work shows first as "⏳ Finish this first", then the new work.</p></div>';
-  }).join('');
+      '</div>';
+  }
+  var cs=Object.keys(PLAN.courses||{}), html='';
+  cs.forEach(function(c){var C=PLAN.courses[c],mine=(C.periods||[]).filter(function(p){return byP[p];});
+    html+='<div class="course"><div class="chead"><h2>'+esc(C.name)+' · Periods '+esc((C.periods||[]).join(', '))+'</h2>'+(C.focus?'<span class="focus">Focus: '+esc(C.focus)+'</span>':'')+
+      '<label class="msgl">Message at the top of every '+esc(C.name)+' Assignments page<input type="text" id="msg-'+c+'" value="'+esc(C.message||'')+'" placeholder="e.g. Test on Thursday! Today: practice."></label></div>'+
+      mine.map(periodBox).join('')+'</div>';});
+  var rest=ps.filter(function(p){return !COURSE_OF[p];});
+  if(rest.length) html+='<div class="course"><div class="chead"><h2>Other periods</h2></div>'+rest.map(periodBox).join('')+'</div>';
+  $('out').innerHTML=html+'<p class="muted" style="font-size:13px">On each student\'s Assignments page: the message on top, then unfinished older work as "⏳ Finish this first", then the new work.</p>';
   allSum();
 }
 function pushRows(list){
-  return fetch(SUPA_URL+'/rest/v1/class_assignments',{method:'POST',headers:Object.assign(H(),{Prefer:'return=minimal'}),body:JSON.stringify(list.map(function(x){return{area:'site',period:x.p,href:x.it.href,title:x.it.title,note:null,expires_at:null};}))})
+  return fetch(SUPA_URL+'/rest/v1/class_assignments',{method:'POST',headers:Object.assign(H(),{Prefer:'return=minimal'}),body:JSON.stringify(list.map(function(x){return{area:'site',period:x.p,href:x.it.href,title:x.it.title,note:msgOf(x.p),expires_at:null};}))})
     .then(function(r){if(!r.ok)throw 0;});
 }
 function waiting(){var out=[];Object.keys(PLAN.periods||{}).forEach(function(p){(PLAN.periods[p].items||[]).forEach(function(it,i){var b=document.querySelector('button[data-p="'+p+'"][data-i="'+i+'"]');if(b)out.push({p:p,i:i,it:it,b:b});});});return out;}
