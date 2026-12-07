@@ -26,6 +26,19 @@ header a{color:#fff;opacity:.85;font-size:.8rem}
 .controls select,.controls input{padding:6px 8px;border:1px solid var(--edge);border-radius:8px;font:inherit;font-size:.84rem;background:#fff}
 .tally{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
 .tally div{background:#fff;border:1px solid var(--edge);border-radius:10px;padding:7px 11px;font-size:.74rem;min-width:100px}
+/* T-534 activity-type header colours, hide buttons, Basics summary */
+thead th.act.typed{color:#fff}
+thead th.act.typed small{color:rgba(255,255,255,.82)}
+thead th.act.typed:hover{filter:brightness(1.15)}
+thead th.act.typed .pushtag{color:#1F4D3D}
+thead th.act.hid{opacity:.45}
+.hidebtn{font:inherit;font-size:.68rem;line-height:1;padding:2px 5px;margin-left:3px;border:1px solid #9aa8a1;border-radius:5px;background:#fff;color:#44524b;cursor:pointer}
+.hidebtn:hover{background:#fde3de;border-color:#c66}
+.hidebtn.un{background:#e8f0ec}
+#typekey{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:.74rem}
+#typekey span{display:inline-block;padding:2px 9px;border-radius:6px;color:#fff;font-weight:700}
+#typekey b{font-weight:700;color:var(--muted);margin-right:2px}
+td.c span.bsum{background:#fde4cc;color:#8a3b05;outline:2px solid #c2570c;outline-offset:-2px}
 .notag{display:block;margin:3px auto 0;width:max-content;font-size:.6rem;font-weight:700;color:#6b7b74;background:#eef1ef;border:1px solid #c9d2cd;border-radius:6px;padding:0 5px}
 .tally b{display:block;font-size:1.15rem;color:var(--pine)}
 .gridwrap{overflow:auto;background:#fff;border:1px solid var(--edge);border-radius:12px;max-height:78vh}
@@ -195,10 +208,12 @@ dialog .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
       <a class="btn" href="synergy.html" style="text-decoration:none;background:#b5820c" title="T-489: Synergy's own columns and student order, big marks, gold = changed">⌨ Synergy typing view</a>
       <button class="btn sec" id="csv">Download CSV</button>
       <button class="btn sec" id="reload">Reload</button>
+      <button class="btn sec" id="showhid" style="display:none">Show hidden (0)</button><button class="btn sec" id="showhidx" style="display:none" title="Close the preview without changing anything">Cancel</button>
       <button class="btn" id="edit" style="background:#b5820c">✏ Edit students</button>
       <label title="Accounts marked test or teacher are hidden from the grades"><input type="checkbox" id="showhidden"> show test/teacher rows</label>
     </div>
     <div class="tally" id="tally"></div>
+    <div id="typekey"></div>
     <div class="gridwrap"><table id="grid"></table></div>
     <div id="tray" style="display:none"></div>
     <p class="legend">Cell = best attempt as a mark out of 4 (4 = 90%+, 3 = 75–89, 2 = 60–74, 1 = anything started, 0 = nothing right; ✓ = done but the activity reports no number). Press <b>Show percents</b> to switch back. A dotted outline means a completion score: parts done over parts on the page, for activities with no quiz number. Hover a cell for attempts and date. <b>Click an activity header</b> to copy that column for Synergy in roster order. Change a student's period with the dropdown in their row; it saves. Sort order inside a period = roster order if set, else last name. <span class="goldkey">Gold</span> = new since you pressed <b>✓ In Synergy</b> for that column.</p>
@@ -341,8 +356,10 @@ function load(){
     getAll('student_aliases?select=alias_email,email').catch(function(){return [];}),
     getAll('class_assignments?select=area,period,href,title,created_at,expires_at&area=in.(site,vocab)&period=neq.extra').catch(function(){return [];}),
     getAll('gal_settings?key=eq.gradebook_t459&select=value').catch(function(){return [];}),
-    getAll('synergy_col_marks?select=slug,email,shown,pct,entered_at&order=entered_at').catch(function(){return [];})
+    getAll('synergy_col_marks?select=slug,email,shown,pct,entered_at&order=entered_at').catch(function(){return [];}),
+    getAll('gal_settings?key=eq.gradebook_hidden&select=value').catch(function(){return [];})
   ]).then(function(r){
+    var hv=r[7]&&r[7][0]&&r[7][0].value; HIDDEN={cols:(hv&&Array.isArray(hv.cols))?hv.cols.map(String):[]};   // T-534
     T459=t459Norm(r[5]&&r[5][0]&&r[5][0].value);
     PUSHES=pushCols(r[4]||[]);
     /* aliases first: every later canon() call needs them */
@@ -492,6 +509,51 @@ function courseOK(tag,course){
   if(!course || !tag) return true;
   if(tag===course) return true;
   return (course==='101'||course==='103') && tag==='both';
+}
+/* ---- T-534 activity types (Toby, Dec 7) ---------------------------
+   ONE list: the first pattern that matches a slug gives the header colour.
+   A new type = one line here. Cells keep their 0-4 band colours. */
+var COL_TYPES=[
+  {key:'test',     label:'TEST',             bg:'#8b1a1a', re:/^reel-test\/[^\/]+-test$|^landlady\/test(?!.*practice)|(^|[\/-])test$/},
+  {key:'practice', label:'TEST PRACTICE',    bg:'#d0504a', re:/^reel-test\/|^landlady\/test.*practice/},
+  {key:'basics',   label:'Basics',           bg:'#c2570c', re:/^basics(\/|$)/},
+  {key:'reel',     label:'Story Reel',       bg:'#1f6f3a', re:/^reel(-v2)?(\/|$)/},
+  {key:'launch',   label:'Launch Plus',      bg:'#1d4f91', re:/^launch-plus(\/|$)/},
+  {key:'vocab',    label:'Vocab',            bg:'#5b2a86', re:/^vocab(\/|$)/},
+  {key:'news',     label:'News',             bg:'#0f6b6b', re:/^news(\/|$)/},
+  {key:'story103', label:'ELD 103 stories + Writing Ladder', bg:'#1b2a4a', re:/^(landlady|landlady-easy|landlady-hard|telltale|monkeyspaw|omelas|write|thank-you-maam|tyma)(\/|$)/},
+  {key:'games',    label:'Games',            bg:'#6b4423', re:/^games(\/|$)/},
+  {key:'donow',    label:'Do Now',           bg:'#8a2a5c', re:/^donow(\/|$)/},
+  {key:'teachme',  label:'Teach Mr. Toby',   bg:'#556b1f', re:/^teachme(\/|$)/},
+  {key:'other',    label:'Other',            bg:'#5c6670', re:/./}
+];
+function colType(slug){ slug=String(slug||''); for(var i=0;i<COL_TYPES.length;i++) if(COL_TYPES[i].re.test(slug)) return COL_TYPES[i]; return COL_TYPES[COL_TYPES.length-1]; }
+var BASICS_SUM='__basics';        // the one "Basics (summary)" column
+var BASICS_OPEN=false;            // click the summary header to show the separate days
+var HIDDEN={cols:[]};             // gal_settings gradebook_hidden — this teacher, every computer
+var SHOWHID=false;               // preview: hidden columns drawn faded, each with a 👁 show tick-box
+var UNH={};                      // ticked in the preview; Save unhides them
+function isHidden(slug){ return HIDDEN.cols.indexOf(slug)>=0; }
+function hiddenSave(){
+  return fetch(SUPA_URL+'/rest/v1/gal_settings?on_conflict=key',{method:'POST',headers:H({Prefer:'resolution=merge-duplicates,return=minimal'}),
+    body:JSON.stringify([{key:'gradebook_hidden',value:HIDDEN,updated_at:new Date().toISOString()}])})
+    .then(function(r){ if(!r.ok) throw new Error('settings '+r.status); })
+    .catch(function(e){ toast('Hidden columns did NOT save ('+String(e.message||e).slice(0,40)+')',true); });
+}
+var HIDHERE=0;
+function paintHidBtns(){
+  var shb=document.getElementById('showhid'), cx=document.getElementById('showhidx'); if(!shb) return;
+  var n=Object.keys(UNH).length;
+  shb.style.display=(HIDHERE||SHOWHID)?'':'none';
+  shb.textContent=SHOWHID?('Save'+(n?' \u2014 show '+n+' again':'')):'Show hidden ('+HIDHERE+')';
+  shb.title=SHOWHID?'Tick 👁 show on the columns you want back, then press Save':'Preview the columns you hid with ✕';
+  if(cx) cx.style.display=SHOWHID?'':'none';
+}
+function setHidden(slug,on){
+  var i=HIDDEN.cols.indexOf(slug);
+  if(on && i<0) HIDDEN.cols.push(slug);
+  if(!on && i>=0) HIDDEN.cols.splice(i,1);
+  render(); hiddenSave();
 }
 function byCellOf(s,slug){ return view && view.byCell ? view.byCell[s.email+'|'+slug] : null; }
 function bandClass(b){ return b==null?'g0': b>=4.5?'g45': b>=3?'g1': b==2?'g2': b==1?'g3':'g0'; }
@@ -997,16 +1059,37 @@ function render(){
     cols=cols.filter(function(sl){ return rows.some(function(s){ return isNewCell(s.email,sl,byCell[s.email+'|'+sl]); }); });
   }
   buildReqMax();
+  /* T-534: allCols = every column in the filters (the Avg uses these, exactly as before);
+     disp = what is drawn: Basics days folded into one summary column, hidden columns out */
+  var allCols=cols.slice();
+  var basicsCols=allCols.filter(function(sl){ return colType(sl).key==='basics'; });
+  var disp=[], hidHere=0, putSum=false;
+  allCols.forEach(function(sl){
+    if(basicsCols.length && colType(sl).key==='basics' && !putSum){ disp.push(BASICS_SUM); putSum=true; }
+    if(colType(sl).key==='basics' && !BASICS_OPEN) return;
+    if(isHidden(sl)){ hidHere++; if(!SHOWHID) return; }
+    disp.push(sl);
+  });
+  cols=disp.filter(function(sl){ return sl!==BASICS_SUM; });
   view={rows:rows,cols:cols,byCell:byCell};
   function byCellAny(sl){ for(var k in byCell){ if(byCell[k].slug===sl) return byCell[k]; } return null; }
 
   var h='<thead><tr class="synrow"><th class="corner"></th><th class="corner" style="left:auto"></th><th></th>';
-  cols.forEach(function(sl){ var w=stampWhen(rows,sl);
+  disp.forEach(function(sl){
+    if(sl===BASICS_SUM){ h+='<th class="syn"></th>'; return; }
+    var w=stampWhen(rows,sl), hd=isHidden(sl);
     h+='<th class="syn" data-slug="'+esc(sl)+'"><button class="synbtn" data-syn="'+esc(sl)+'" title="Press after you type this column into Synergy">\u2713 In Synergy</button>'+
+       (hd?'<label class="hidebtn un" title="Tick, then press Save to show this column again"><input type="checkbox" data-unh="'+esc(sl)+'"'+(UNH[sl]?' checked':'')+'> \ud83d\udc41 show</label>'
+          :'<button class="hidebtn" data-hide="'+esc(sl)+'" title="Hide this column (saved for you; Show hidden brings it back)">\u2715</button>')+
        '<span class="synwhen'+(w==='mixed'?' mixed':'')+'">'+esc(w)+'</span></th>'; });
   h+='</tr><tr class="titles"><th class="corner">Student</th><th class="corner" style="left:auto">Per.</th><th>Avg</th>';
-  cols.forEach(function(s){var a=activities[s]||{}, x=isExtras(s);
-    h+='<th class="act'+(x?' xcol':'')+'" data-slug="'+esc(s)+'" title="'+esc(x?(s+' — optional work; not part of the average'):(s+' — click to copy for Synergy'))+'">'+
+  disp.forEach(function(s){
+    if(s===BASICS_SUM){
+      h+='<th class="act typed bsumh" style="background:'+colType('basics/').bg+'" title="'+esc('Each student\'s average of all '+basicsCols.length+' Basics set'+(basicsCols.length==1?'':'s')+' in this Since window, as 0–4. Click to '+(BASICS_OPEN?'hide':'show')+' the separate days.')+'">Basics (summary)<small>'+basicsCols.length+' set'+(basicsCols.length==1?'':'s')+' \u00b7 click to '+(BASICS_OPEN?'hide':'show')+' days</small></th>';
+      return;
+    }
+    var a=activities[s]||{}, x=isExtras(s), ty=colType(s);
+    h+='<th class="act'+(x?' xcol':' typed')+(isHidden(s)?' hid':'')+'" data-slug="'+esc(s)+'"'+(x?'':' style="background:'+ty.bg+'"')+' title="'+esc(ty.label+' \u00b7 '+(x?(s+' — optional work; not part of the average'):(s+' — click to copy for Synergy')))+'">'+
        esc(a.title||pushed[s]||s)+'<small>'+esc(a.unit||'')+'</small>'+(x?'<em>optional \u00b7 not in the average</em>':'')+
        (s in pushed?'<span class="pushtag" title="Pushed to this period from the Push page">pushed</span>':'')+
        (courseTag(s,byCellAny(s))?'':'<span class="notag" title="This activity has no course tag (101 / 103 / both), so it shows in every course view">no course tag</span>')+'</th>';});
@@ -1015,7 +1098,16 @@ function render(){
   rows.forEach(function(s){
     var sum=0,n=0;
     var line='';
-    cols.forEach(function(slug){
+    /* T-534: the Avg counts every column in the filters, hidden or folded or not — same as before */
+    allCols.forEach(function(slug){ if(isExtras(slug)) return; var c=byCell[s.email+'|'+slug]; if(c&&c.pct!=null){sum+=+c.pct;n++;} });
+    disp.forEach(function(slug){
+      if(slug===BASICS_SUM){
+        var bs=0,bn=0,bd=0; basicsCols.forEach(function(sl){ var c=byCell[s.email+'|'+sl]; if(!c) return; bd++; var p=c.pct!=null?+c.pct:((+c.max_score>0&&c.score!=null)?100*c.score/c.max_score:100); bs+=p; bn++; });
+        if(!bn){ line+='<td class="c"></td>'; return; }
+        var bp=Math.round(bs/bn), bb=band(bp);
+        line+='<td class="c" title="'+esc('Basics average '+bp+'% from '+bd+' of '+basicsCols.length+' set'+(basicsCols.length==1?'':'s')+' · mark '+bb+' (sets not done are left out)')+'"><span class="bsum">'+(SHOW04?String(bb):bp+'%')+'</span></td>';
+        return;
+      }
       var c=byCell[s.email+'|'+slug];
       if(!c){line+='<td class="c'+(isExtras(slug)?' xcol':'')+'"></td>';return;}
       total++; done++;
@@ -1032,12 +1124,11 @@ function render(){
       var b=band(c.pct);
       var label=c.pct!=null?(SHOW04?String(b):c.pct+'%'):'✓';
       var pcttip=(c.pct!=null?c.pct+'% · mark '+b+' · ':'');
-      if(c.pct!=null){sum+=+c.pct;n++;}
       var gd=isNewCell(s.email,slug,c); if(gd) newN++;
       line+='<td class="c'+(gd?' gold':'')+'" title="'+esc((gd?goldTip(s.email,slug,c)+' \u00b7 ':'')+pcttip+(c.score!=null?c.score+' / '+(c.max_score||'?'):'')+(c.completion?' · completion (parts done / parts on the page)':'')+' · '+c.attempts+' attempt'+(c.attempts==1?'':'s')+' · '+(c.last_at||'').slice(0,10))+'"><span class="'+(SHOW04?bandClass(b):grade(c.pct))+(c.completion?' cmp':'')+'">'+label+'</span></td>';
     });
     var avgRaw=n?(sum/n):null;
-    var bonus=avgRaw!=null?extrasBonus(s,cols,n):0;
+    var bonus=avgRaw!=null?extrasBonus(s,allCols,n):0;
     var avg=avgRaw!=null?Math.min(100,Math.round(avgRaw+bonus)):null;
     h+='<tr><th>'+esc(studentName(s))+'<br><span style="font-weight:400;color:var(--muted);font-size:.7rem">'+esc(signInEmail(s))+'</span>'+
        (AUTOTAG[s.email]||[]).map(function(f){return '<span class="automerge">auto-merged from '+esc(f)+'@<button data-undo="'+esc(f)+'" title="Make '+esc(f)+'@ its own row again">Undo</button></span>';}).join('')+'</th>'+
@@ -1049,7 +1140,13 @@ function render(){
   h+='</tbody>';
   document.getElementById('grid').innerHTML=h;
   document.getElementById('tally').innerHTML='<div><b>'+rows.length+'</b>students</div><div><b>'+cols.length+'</b>activities</div><div><b>'+done+'</b>scores in view</div><div><b>'+rows.filter(function(s){return !s.period;}).length+'</b>without a period</div>'+(newN?'<div style="border-color:#c9930a"><b style="color:#9a6b00">'+newN+'</b>new since Synergy</div>':'');
-  document.querySelectorAll('th.act').forEach(function(th){th.onclick=function(){openCopy(th.dataset.slug);};});
+  document.querySelectorAll('th.act').forEach(function(th){th.onclick=function(){ if(th.classList.contains('bsumh')){ BASICS_OPEN=!BASICS_OPEN; render(); return; } openCopy(th.dataset.slug);};});
+  document.querySelectorAll('button[data-hide]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();setHidden(b.dataset.hide,true);};});
+  document.querySelectorAll('input[data-unh]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();};b.onchange=function(){ if(b.checked) UNH[b.dataset.unh]=1; else delete UNH[b.dataset.unh]; paintHidBtns(); };});
+  HIDHERE=hidHere; paintHidBtns();
+  var seen={}, keyH='';
+  disp.forEach(function(sl){ var t=sl===BASICS_SUM?colType('basics/'):colType(sl); if(!isExtras(sl)&&!seen[t.key]){ seen[t.key]=1; keyH+='<span style="background:'+t.bg+'">'+esc(t.label)+'</span>'; } });
+  document.getElementById('typekey').innerHTML=keyH?'<b>Column colours:</b>'+keyH:'';
   document.querySelectorAll('select.per').forEach(function(sel){sel.onchange=function(){setPeriod(sel.dataset.email,sel.value?+sel.value:null,sel);};});
   document.querySelectorAll('button[data-undo]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();t459Undo(b.dataset.undo);};});
   document.querySelectorAll('button[data-syn]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();stampColumn(b.dataset.syn);};});
@@ -1615,6 +1712,14 @@ document.getElementById('mgdo').onclick=function(){
   doMerge(keep, drop);
 };
 document.getElementById('showhidden').onchange=function(){ SHOWHIDDEN=this.checked; render(); };
+document.getElementById('showhid').onclick=function(){   // T-534: preview → tick → Save
+  if(!SHOWHID){ SHOWHID=true; UNH={}; render(); return; }
+  var back=Object.keys(UNH); SHOWHID=false; UNH={};
+  if(!back.length){ render(); return; }
+  HIDDEN.cols=HIDDEN.cols.filter(function(sl){ return back.indexOf(sl)<0; });
+  render(); hiddenSave().then(function(){ toast(back.length+' column'+(back.length==1?'':'s')+' shown again'); });
+};
+document.getElementById('showhidx').onclick=function(){ SHOWHID=false; UNH={}; render(); };
 
 ['period','course','unit','since','hideempty','onlynew'].forEach(function(id){document.getElementById(id).addEventListener('change',render);});
 document.getElementById('q').addEventListener('input',render);
