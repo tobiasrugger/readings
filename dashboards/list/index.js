@@ -46,6 +46,7 @@ window.DASHBOARD_FILES = [
   'habits',
   'health',
   'holidays',
+  'home',
   'landlady',
   'launch-plus',
   'manzanar',
