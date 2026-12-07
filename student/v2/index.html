@@ -1904,6 +1904,7 @@ function loadSpeaking(email){
 /* ---------- render ---------- */
 function renderGlance(){
   var box=document.getElementById('glance'); if(!box)return;
+  if(window.V2GL){ box.innerHTML=window.V2GL; return; }   /* T-553 */
   var sk=DATA.skills||[];
   var strong=sk.filter(function(x){return x.pct>=80;}).length;
   var weak=sk.filter(function(x){return x.pct<70;}).length;
@@ -2009,7 +2010,7 @@ function setLang(v){
 /* every heading and skill name gets a line underneath in their language */
 function translatePage(){
   try{ translateRows(); }catch(e){}  /* T-267 */
-  var nodes=document.querySelectorAll('#page h2, .skill b, .gbox span, .tag, #page .qname, #gradeCard p.gtr:not(.hide)');  /* T-143 / T-301: big-cell label stays English */
+  var nodes=document.querySelectorAll('#page h2, .skill b, .gbox > span, .tag, #page .qname, #gradeCard p.gtr:not(.hide)');  /* T-143 / T-301: big-cell label stays English */
   Array.prototype.forEach.call(nodes,function(el){
     var out=el.querySelector(':scope > .tr');
     if(!el.hasAttribute('data-en')){
@@ -2924,6 +2925,12 @@ function buildV2(){
       return'<div class="v2day"><div class="v2date">'+esc(nice(d))+'</div>'+(n?'<div class="v2note">'+esc(n.note)+'</div>':'')+byDay[d].map(function(x){return v2Row(x,today,'',false,d===today);}).join('')+'</div>';
     }).join(''):'<p>No posts yet.</p>')+'</div>'+
     '<p class="v2old"><a href="/readings/student/">See the full Assignments page &rarr;</a></p>';
+  /* T-553 (Toby): the top tiles count the pushed work — finished this week / in progress / not started */
+  var wk=new Date(Date.now()-7*864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+  var nF=items.filter(function(x){return x.st==='done'&&x.day>=wk;}).length, nI=items.filter(function(x){return x.st==='need';}).length, nN=items.filter(function(x){return x.st==='new';}).length;
+  var gl=document.getElementById('glance');
+  window.V2GL='<div class="gbox g"><b>&#10003; '+nF+'</b><span>finished this week</span></div><div class="gbox y"><b>&#9680; '+nI+'</b><span>in progress</span></div><div class="gbox'+(nN?' r':'')+'"><b>&#9675; '+nN+'</b><span>not started</span></div>';
+  if(gl) gl.innerHTML=window.V2GL;
   try{translatePage();}catch(e){}
 }
 </script>
