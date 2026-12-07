@@ -99,6 +99,8 @@ textarea{width:100%;border:2px solid var(--dark);border-radius:10px;padding:8px;
 .panel.stu .wd .w{font-size:1.6rem}
 .panel.stu .words{grid-template-columns:1fr 1fr 1fr}
 .panel.stu h2{font-size:1.9rem}
+.wtr{display:block;font-size:1rem;font-weight:800;color:var(--blue);margin-top:1px}
+.wtr .lgn{font-size:.7rem;font-weight:800;color:var(--muted);border:1px solid #c9cfcb;border-radius:5px;padding:0 4px;margin-left:2px}
 </style>
 </head>
 <body>
@@ -148,8 +150,9 @@ var PASSWORD = 'galileo2026';
 /* One line per story. page = the story page (its window.DATA tells us each part's questions).
    Pages built on the Thank You, Ma'am engine all save the same way, so new ones only need a line here. */
 var STORIES = [
-  { key: 'thank_you_maam', title: 'Thank You, Ma’am', page: '/readings/thank-you-maam/', table: 'landlady_responses' }
+  { key: 'thank_you_maam', title: 'Thank You, Ma’am', page: '/readings/thank-you-maam/', table: 'landlady_responses', trSlug: 'tyma' }
 ];
+var PROXY = 'https://script.google.com/macros/s/AKfycbwbFr3oopIITlxKDhI5wGhEZdomWc3tmB5ZSK6NpBVisPAz-CMA4uKiruXDkCEU3T0Q/exec';
 var POLL_MS = 30000, FAST_MIN = 4, GUESS_FLAG = 4, SHORT_WORDS = 6;
 
 function H(extra){ var h = { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY }; for(var k in (extra||{})) h[k] = extra[k]; return h; }
@@ -239,14 +242,14 @@ function start(){
   var st = story();
   Promise.all([
     loadParts(st),
-    get('students?select=email,first_name,last_name,name,period,roster_order,kind'),
+    get('students?select=email,first_name,last_name,name,period,roster_order,kind,home_language'),
     loadNotes()
   ]).then(function(r){
     STU = {};
     (r[1] || []).forEach(function(s){
       if(per(s.period) !== $('selPer').value || /^(test|teacher|ta)$/i.test(String(s.kind || ''))) return;
       var u = key(s.email), cur = STU[u] || { u: u };
-      ['first_name','last_name','name','roster_order'].forEach(function(k){ if(s[k] != null && s[k] !== '' && cur[k] == null) cur[k] = s[k]; });
+      ['first_name','last_name','name','roster_order','home_language'].forEach(function(k){ if(s[k] != null && s[k] !== '' && cur[k] == null) cur[k] = s[k]; });
       STU[u] = cur;
     });
     poll();
@@ -257,7 +260,7 @@ $('reload').onclick = function(){ clearTimeout(TIMER); poll(); };
 
 function poll(){
   var st = story();
-  var sel = 'email,student_name,period,updated_at,mode:payload->mode,mc:payload->mc,q:payload->q,ty:payload->ty,sort:payload->sort,read:payload->read';
+  var sel = 'email,student_name,period,updated_at,mode:payload->mode,mc:payload->mc,q:payload->q,ty:payload->ty,sort:payload->sort,read:payload->read,lang:payload->meta->lang';
   var path = st.table + '?select=' + sel + '&guide_key=eq.' + encodeURIComponent(st.key) + (LAST ? '&updated_at=gt.' + encodeURIComponent(LAST) : '') + '&order=updated_at.asc';
   Promise.all([get(path), loadNotes()]).then(function(r){
     var now = Date.now();
@@ -365,6 +368,56 @@ document.addEventListener('click', function(e){
   var p = t.getAttribute('data-open').split('|'); openPanel(p[0], p[1]);
 });
 
+/* ---------- the word in the student's own language (T-543) ----------
+   Same cache the story page uses (song_tr, slug = the story's trSlug, lang = a code like zh-CN).
+   Language = what the student picked on the story page, else their home language. */
+var LANGNAME = { 'zh-CN': '中文', yue: '廣東話', es: 'Español', ar: 'العربية', vi: 'Tiếng Việt', th: 'ไทย', ne: 'नेपाली',
+  ary: 'Darija', ru: 'Русский', ur: 'اردو', tl: 'Tagalog', fr: 'Français', ko: '한국어', hi: 'हिन्दी', so: 'Soomaali' };
+function langCode(u){
+  var row = ROWS[u] || {}, v = String(row.lang || '').trim();
+  if(v && v !== 'en' && LANGNAME[v]) return v;
+  var h = String((STU[u] || {}).home_language || v || '').toLowerCase();
+  if(/cantonese|yue/.test(h)) return 'yue'; if(/mandarin|chinese|zh/.test(h)) return 'zh-CN';
+  if(/spanish|espa|^es/.test(h)) return 'es'; if(/darija/.test(h)) return 'ary'; if(/arabic|^ar/.test(h)) return 'ar';
+  if(/vietnam|^vi/.test(h)) return 'vi'; if(/thai|^th/.test(h)) return 'th'; if(/nepal|^ne/.test(h)) return 'ne';
+  if(/russian/.test(h)) return 'ru'; if(/urdu/.test(h)) return 'ur'; if(/tagalog|filipino/.test(h)) return 'tl'; if(/french/.test(h)) return 'fr';
+  if(/korean/.test(h)) return 'ko'; if(/hindi/.test(h)) return 'hi'; if(/somali/.test(h)) return 'so';
+  return '';
+}
+var TRC = {};
+function fillWordTr(u, words){
+  var st = story(), lg = langCode(u);
+  if(!lg || !st.trSlug || !words.length) return;
+  var want = words.map(function(w){ return w[0]; });
+  function paint(){
+    Array.prototype.forEach.call($('panel').querySelectorAll('[data-trw]'), function(el){
+      var v = TRC[lg + '|' + el.getAttribute('data-trw')];
+      el.innerHTML = v ? '<b>' + esc(v) + '</b> <span class="lgn">' + esc(LANGNAME[lg] || lg) + '</span>' : (v === '' ? '' : '…');
+      if(/^(ar|ur|ary)$/.test(lg)) el.setAttribute('dir', 'rtl');
+    });
+  }
+  var miss = want.filter(function(w){ return TRC[lg + '|' + w] == null; });
+  paint(); if(!miss.length) return;
+  get('song_tr?select=src,equiv&slug=eq.' + encodeURIComponent(st.trSlug) + '&lang=eq.' + encodeURIComponent(lg) + '&src=in.(' + miss.map(function(w){ return encodeURIComponent('"' + w + '"'); }).join(',') + ')')
+    .catch(function(){ return []; })
+    .then(function(rows){
+      (rows || []).forEach(function(r){ if(r.equiv) TRC[lg + '|' + r.src] = r.equiv; });
+      paint();
+      /* not in the cache yet: ask the translator once per word (the same call the story page makes) and save it for next time */
+      miss.filter(function(w){ return TRC[lg + '|' + w] == null; }).forEach(function(w){
+        var def = (words.filter(function(x){ return x[0] === w; })[0] || [])[1] || '';
+        fetch(PROXY + '?action=translate&idiom=' + encodeURIComponent(w) + '&meaning=' + encodeURIComponent(def) + '&lang=' + encodeURIComponent(lg))
+          .then(function(r){ return r.json(); }).then(function(d){
+            var t = d && d.translation, v = (t && typeof t === 'object') ? (t.equiv || t.meaning || '') : (t || '');
+            if(v && v.trim().toLowerCase() === w.toLowerCase()) v = '';
+            TRC[lg + '|' + w] = v; paint();
+            if(v) fetch(SUPA_URL + '/rest/v1/song_tr?on_conflict=slug,lang,src', { method: 'POST', headers: H({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+              body: JSON.stringify([{ slug: st.trSlug, lang: lg, src: w, equiv: v, meaning: '', note: '' }]) }).catch(function(){});
+          }).catch(function(){ TRC[lg + '|' + w] = ''; paint(); });
+      });
+    });
+}
+
 /* ---------- the questions panel ---------- */
 var CUR = null;
 function openPanel(u, partId){
@@ -378,7 +431,7 @@ function openPanel(u, partId){
   if(old) h += '<p class="prev tonly">Checked in at ' + esc(clock(old.at)) + ' on ' + esc(new Date(old.at).toLocaleDateString()) + '. Change anything and save again.</p>';
   if(sc.words && sc.words.length){
     h += '<div class="sec-h">Words — say the word, they tell you what it means</div><div class="words">' + sc.words.map(function(w, i){
-      return '<div class="wd"><span class="w">' + esc(w[0]) + '<small class="tonly">' + esc(w[1]) + '</small></span>' + rate('w' + i) + '</div>'; }).join('') + '</div>';
+      return '<div class="wd"><span class="w">' + esc(w[0]) + '<small class="tonly">' + esc(w[1]) + '</small><span class="wtr tonly" data-trw="' + esc(w[0]) + '"></span></span>' + rate('w' + i) + '</div>'; }).join('') + '</div>';
   }
   if(sc.qs && sc.qs.length){
     h += '<div class="sec-h">Ask out loud</div>' + sc.qs.map(function(q, i){
@@ -394,6 +447,7 @@ function openPanel(u, partId){
     (old ? '<button class="btn ghost" id="pUndo" style="color:#b5304a">Undo check-in</button>' : '') + '<span class="prev" id="pMsg"></span></div></div>';
   $('panel').innerHTML = h; $('panel').classList.remove('hide'); $('shade').classList.remove('hide'); $('panel').scrollTop = 0;
   paintRates(); setView(VIEW);
+  if(sc.words && sc.words.length) fillWordTr(u, sc.words);
   Array.prototype.forEach.call($('panel').querySelectorAll('[data-view]'), function(b){ b.onclick = function(){ setView(b.getAttribute('data-view')); }; });
   $('pX').onclick = $('pLater').onclick = closePanel;
   $('pSave').onclick = function(){

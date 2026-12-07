@@ -83,6 +83,7 @@ window.DASHBOARD_FILES = [
   'studentdata',
   'stand-by-me',
   'survival-english',
+  'talk',
   'taste',
   'teacher',
   'teachme',

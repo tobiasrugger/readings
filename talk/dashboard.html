@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get ready to talk · dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- T-545 (Dec 2026): dashboard for "Get ready to talk with Mr. Toby" (https://tobiasrugger.github.io/readings/talk/?story=tyma, ?story=reel05).
+     Reads eld103_donow rows with unit talk-<story>. Shows each student's sentences by part, ✓ / ✗ / note on each (readings/marks.js),
+     who is ready (every part done), and their optional question. 🌐 Pre-translate fills song_tr slug "talk". -->
+<style>
+:root{--pine:#1b4332;--pine2:#2d6a4f;--paper:#f4f5f2;--ink:#1c2640;--muted:#5c6b62}
+*{box-sizing:border-box}body{margin:0;font-family:'Nunito',system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+#top{background:var(--pine);color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;border-bottom:4px solid #0f2a20}
+#top h1{margin:0;font-size:1.25rem;flex:1}
+.wrap{max-width:1200px;margin:0 auto;padding:14px 16px 60px}
+.box{background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 rgba(0,0,0,.18);padding:12px 16px;margin:0 0 14px}
+.box h2{margin:0 0 6px;font-size:1.15rem;color:var(--pine)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.lab{display:block;font-weight:900;font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+select,input{font:inherit;border:2px solid var(--ink);border-radius:10px;padding:6px 10px;background:#fff}
+button.ghost{font:inherit;font-weight:800;border:2px solid var(--ink);border-radius:10px;padding:6px 12px;background:#fff;color:var(--pine);cursor:pointer}
+.sum{display:flex;gap:10px;flex-wrap:wrap}.sum div{border:2px solid var(--ink);border-radius:10px;padding:4px 12px;font-weight:900}.sum b{font-size:1.3rem;margin-right:4px}
+.stu{border:2px solid var(--ink);border-radius:12px;margin:0 0 12px;overflow:hidden;background:#fff}
+.stu>header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#eef6f1;border-bottom:2px solid var(--ink);padding:6px 12px}
+.stu>header .nm{font-weight:900;font-size:1.1rem;flex:1}
+.pill{border:2px solid var(--ink);border-radius:20px;padding:1px 10px;font-weight:900;font-size:.85rem;background:#fff}
+.pill.ok{background:#1f7a4d;color:#fff;border-color:#1f7a4d}.pill.part{background:#fdf0d5}
+.pen{color:#b5451b;font-weight:900}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0}
+.part{padding:8px 12px;border-right:1px solid #d6dcd8;border-bottom:1px solid #d6dcd8}
+.part h3{margin:0 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--pine2)}
+.ans{margin:4px 0 8px}.ans .a{font-weight:700}.ans .none{color:#9aa6a0;font-style:italic}
+.qbox{background:#fff8e1;border:2px dashed #b8860b;border-radius:10px;padding:6px 10px;margin:8px 12px;font-weight:700}
+.view{font-weight:800;color:var(--pine2)}
+.gate{max-width:340px;margin:80px auto;text-align:center}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="top"><a id="gal04-back" href="/readings/dashboards/" style="background:#fff;color:#1F4D3D;border:2px solid #0f2a20;border-radius:10px;padding:5px 12px;font-weight:900;text-decoration:none">← All dashboards</a><h1>🗣️ Get ready to talk · dashboard</h1></div>
+<div class="gate box" id="gate"><h2>Teacher password</h2><input type="password" id="pw" style="width:100%;margin:8px 0" onkeydown="if(event.key==='Enter')go()"><button class="ghost" onclick="go()">Open</button><p id="pwErr" style="color:#b5451b;font-weight:800"></p></div>
+<div class="wrap" id="main" style="display:none">
+  <div class="box">
+    <div class="row">
+      <div><span class="lab">Story</span><select id="story" onchange="location.search='?story='+this.value"></select></div>
+      <div><span class="lab">Period</span><select id="per" onchange="draw()"><option value="">All</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+      <div><span class="lab">Show</span><select id="show" onchange="draw()"><option value="">Everyone who started</option><option value="ready">Ready (all parts done)</option><option value="not">Not ready yet</option><option value="q">Has a question for me</option></select></div>
+      <button class="ghost" onclick="load()">↻ Reload</button>
+      <button class="ghost" onclick="window.open('/readings/talk/print.html?story='+encodeURIComponent(RF.KEY))">🖨️ Paper version</button>
+    </div>
+    <p class="muted" style="margin:8px 0 0">Student page: <a id="stuLink" target="_blank"></a> · Check-in Desk: <a href="https://tobiasrugger.github.io/readings/checkin/" target="_blank">https://tobiasrugger.github.io/readings/checkin/</a></p>
+    <div class="sum" id="sum" style="margin-top:10px"></div>
+  </div>
+  <div id="list"></div>
+  <div class="box" id="ptbox"><h2>🌐 Pre-translate</h2><div id="pt"></div></div>
+</div>
+<script>
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PW='galileo2026',ALL=[];
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};if(x)for(var k in x)h[k]=x[k];return h;}
+function key(e){return window.GAL04?GAL04.key(e):String(e||'').trim().toLowerCase().split('@')[0];}
+function go(){if($('pw').value!==PW){$('pwErr').textContent='Not it.';return;}try{sessionStorage.setItem('talk_pw','1');}catch(e){}start();}
+function start(){$('gate').style.display='none';$('main').style.display='block';
+ $('story').innerHTML=Object.keys(RF.STORIES).map(function(k){return '<option value="'+k+'"'+(k===RF.KEY?' selected':'')+'>'+esc(RF.STORIES[k].title)+' ('+RF.STORIES[k].course+')</option>';}).join('');
+ var u='https://tobiasrugger.github.io/readings/talk/?story='+RF.KEY;$('stuLink').href=u;$('stuLink').textContent=u;load();pre();}
+function lv(){return RF.STORY.level;}
+function off(m,k,a){return !!(window.GALMARK&&GALMARK.off(m,k,a));}
+function scoreOf(r){return RF.score('day',lv(),r.payload||{},r.marks||{},off);}
+function written(r){return RF.written('day',lv(),r.payload||{});}
+function load(){var unit='talk-'+RF.KEY;
+ fetch(SUPA_URL+'/rest/v1/eld103_donow?unit=eq.'+encodeURIComponent(unit)+'&select=email,name,period,unit,score,max_score,turned_in,payload,marks,updated_at&order=updated_at.desc',{headers:H()})
+ .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+ .then(function(rows){var by={};(rows||[]).forEach(function(r){var k=key(r.email);if(!by[k]||(r.score||0)>(by[k].score||0))by[k]=r;});ALL=Object.keys(by).map(function(k){return by[k];});draw();})
+ .catch(function(e){$('list').innerHTML='<div class="box" style="color:#b5451b;font-weight:800">Can’t reach the server ('+esc(e.message)+'). Press Reload.</div>';});}
+function draw(){
+ var p=$('per').value,sh=$('show').value;
+ var rows=ALL.filter(function(r){return !p||String(r.period)===p;}).sort(function(a,b){return String(a.period).localeCompare(String(b.period))||String(a.name).localeCompare(String(b.name));});
+ var ready=rows.filter(function(r){var s=scoreOf(r);return s.score>=s.max;}),qs=rows.filter(function(r){return String(((r.payload||{}).t||{}).q||'').trim();});
+ $('sum').innerHTML='<div><b>'+rows.length+'</b>started</div><div style="background:#dff2e6"><b>'+ready.length+'</b>ready</div><div style="background:#fff8e1"><b>'+qs.length+'</b>have a question</div>';
+ if(sh==='ready')rows=ready;else if(sh==='not')rows=rows.filter(function(r){return ready.indexOf(r)<0;});else if(sh==='q')rows=qs;
+ var C=RF.DAY[lv()];
+ $('list').innerHTML=rows.length?rows.map(function(r){
+  var s=scoreOf(r),P=r.payload||{},W={};written(r).forEach(function(w){W[w.key]=w;});
+  var pen=window.GALMARK?GALMARK.unmarked(r.marks||{},written(r).map(function(w){return {key:w.key,a:w.raw};})):0;
+  var view='/readings/talk/?story='+RF.KEY+'&view=teacher&email='+encodeURIComponent(r.email);
+  var h='<div class="stu" data-email="'+esc(r.email)+'"><header><span class="nm">'+esc(r.name||key(r.email))+'</span><span class="pill">P'+esc(r.period)+'</span>'+
+   '<span class="pill '+(s.score>=s.max?'ok':'part')+'">'+(s.score>=s.max?'✓ Ready ':'')+s.score+'/'+s.max+'</span>'+(pen?'<span class="pen" title="answers you have not marked">✎ '+pen+'</span>':'')+
+   '<a class="view" href="'+view+'" target="_blank">👀 See their page</a><span class="muted">'+esc(String(r.updated_at||'').slice(0,16).replace('T',' '))+'</span></header><div class="parts">';
+  C.steps.forEach(function(st){ if(st.type==='done')return;
+   h+='<div class="part"><h3>'+esc(st.label)+'</h3>'+st.items.map(function(it){var w=W[it.k];
+    return '<div class="ans">'+(w?'<div class="a">'+esc(w.a)+'</div>'+(window.GALMARK?GALMARK.controls(r.marks||{},w.key,w.raw):''):'<div class="none">'+esc(it.pre)+' …</div>')+'</div>';}).join('')+'</div>';});
+  h+='</div>';var q=String((P.t||{}).q||'').trim();if(q)h+='<div class="qbox">❓ Their question: '+esc(q)+'</div>';
+  return h+'</div>';}).join(''):'<div class="box muted">Nobody here yet.</div>';
+}
+/* ✓ / ✗ / note — marks.js saves the mark, then the score is recounted */
+function bindMarks(){ if(!window.GALMARK)return;
+ GALMARK.bind(document.body,function(k,c){var el=c.closest('.stu'),email=el&&el.getAttribute('data-email');var r=ALL.filter(function(x){return x.email===email;})[0];if(!r)return null;
+  var it=written(r).filter(function(x){return x.key===k;})[0];if(!it)return null;
+  var f='email=eq.'+encodeURIComponent(r.email)+'&unit=eq.'+encodeURIComponent(r.unit);
+  return {table:'eld103_donow',filter:f,ans:it.raw,after:function(m){r.marks=m;var s=scoreOf(r);r.score=s.score;
+   fetch(SUPA_URL+'/rest/v1/eld103_donow?'+f,{method:'PATCH',headers:H({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({score:s.score})}).catch(function(){});setTimeout(draw,50);}};});}
+/* every direction, question, sentence starter and word-bank entry on the student page */
+function lines(){var out={};function add(s){s=String(s||'').trim();if(s)out[s]=1;}
+ Object.keys(RF.STORIES).forEach(function(k){[101,103].forEach(function(L){var C=RF.build(L);add(C.title);C.steps.forEach(function(st){add(st.label);add(st.dir);st.items.forEach(function(it){add(it.q);add(it.pre);(it.chips||[]).forEach(add);Object.keys(it.bank||{}).forEach(function(g){add(g);it.bank[g].forEach(add);});});});});});
+ ['Start here — tap 🔊 to listen.','Finish the sentence.','Write at least 1 words.','You finished this part. Tap Finish.','You finished this part. Great work!','Almost done! Finish the parts with no ✓.',
+  'Finish these parts:','Read your sentences out loud. These are your answers for Mr. Toby.','Look at the story again'].forEach(add);
+ return Object.keys(out);}
+function pre(){if(!window.GAL||!GAL.pretr)return;
+ GAL.pretr({host:'#pt',title:'Pre-translate the “Get ready to talk” pages',
+  items:[{key:'talk',title:'Get ready to talk (every story, ELD 101 + 103) · every direction, question, sentence starter and word-bank word',lines:function(){return lines().map(function(s){return {src:s,slug:'talk',mode:s.split(/\s+/).length<=3?'word':'sentence'};});}}],
+  langs:[['Spanish','Spanish'],['Chinese (Simplified)','Mandarin'],['Cantonese','Cantonese'],['Arabic','Arabic'],['Vietnamese','Vietnamese'],['Thai','Thai'],['Nepali','Nepali'],['Russian','Russian'],
+   ['Darija','Darija'],['Urdu','Urdu'],['Tagalog','Tagalog'],['French','French'],['Korean','Korean'],['Hindi','Hindi'],['Somali','Somali']]});}
+window.addEventListener('load',function(){bindMarks();try{if(sessionStorage.getItem('talk_pw')){start();}}catch(e){}});
+</script>
+<script src="/readings/talk/content.js"></script>
+<script src="/readings/marks.js"></script>
+<script src="/readings/pretr.js"></script>
+<script src="/readings/grade04.js"></script>
+</body>
+</html>
