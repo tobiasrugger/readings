@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recordings archive · Teacher</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- T-547 (Dec 7 2026): Recordings archive helper.
+     Copies a whole Supabase storage bucket (default fluency-recordings, the one over the free 1 GB)
+     to the teacher's computer as a few big zips (about 150 MB each, folders kept), so they can go into
+     SFUSD Google Drive before the bucket is emptied in Supabase. This page only READS; it never deletes.
+     File list: Storage list API first; if the public key can't list, falls back to rpc archive_files
+     (SQL shown on the page). Part status is remembered in this browser (localStorage, teacher setting). -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--pine:#1b4332;--pine2:#2d6a4f;--ink:#1c2640;--muted:#5c6b62;--paper:#f4f5f2}
+*{box-sizing:border-box}body{margin:0;font-family:'Nunito',system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--pine);color:#fff;padding:48px 16px 14px}header h1{margin:0;font-size:1.25rem}header p{margin:2px 0 0;font-size:.9rem;opacity:.92}
+main{max-width:1100px;margin:0 auto;padding:14px}
+.box{background:#fff;border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:12px 14px;margin:0 0 14px;display:flow-root}
+.box h2{margin:0 0 8px;font-size:1.08rem;color:var(--pine)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lab{display:block;font-size:.75rem;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+select,button,input{font-family:inherit;font-size:.95rem;font-weight:800;border:2px solid var(--ink);border-radius:8px;padding:6px 12px;background:#fff}
+button{cursor:pointer;background:var(--pine2);color:#fff}button.ghost{background:#fff;color:var(--pine)}button:disabled{opacity:.45;cursor:default}
+button.big{font-size:1.1rem;padding:10px 18px}
+ol.steps{margin:0;padding-left:22px}ol.steps li{margin:4px 0}
+.warn{background:#fff4e0;border:2px solid #b5451b;border-radius:10px;padding:8px 12px;font-weight:700}
+.ok{color:#1f7a3a;font-weight:900}.bad{color:#b5451b;font-weight:900}.muted{color:var(--muted)}
+table.t{border-collapse:collapse;width:100%;font-size:.9rem}
+.t th,.t td{border:1px solid #b9c4bd;padding:6px 8px;text-align:left;vertical-align:middle}
+.t th{background:#e8f1ec}.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:16px;background:#e6efe9;border:1px solid #9fb3a6;border-radius:8px;overflow:hidden;min-width:160px}.bar i{display:block;height:100%;width:0;background:#40916c;transition:width .3s}
+pre{background:#f3f5f4;border:1px solid #b9c4bd;border-radius:8px;padding:8px;white-space:pre-wrap;font-size:.82rem;margin:6px 0}
+#gate{position:fixed;inset:0;background:rgba(27,67,50,.96);display:flex;align-items:center;justify-content:center;z-index:100}
+#gate .gb{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:22px;width:300px;text-align:center}#gateErr{color:#b5451b;font-weight:800;min-height:1.2em}
+.pic{float:right;width:150px;margin:0 0 6px 12px}
+</style>
+</head>
+<body>
+<div id="gate"><div class="gb"><h2 style="margin:0 0 10px">Teacher</h2>
+ <input id="pw" type="password" placeholder="Password" style="width:100%" onkeydown="if(event.key==='Enter')unlock()">
+ <button onclick="unlock()" style="width:100%;margin-top:10px">Open</button><div id="gateErr"></div></div></div>
+
+<header><h1>🎤 Recordings archive</h1><p>Save student recordings to your computer as a few big zips, then put them in Google Drive.</p></header>
+<main>
+
+<div class="box">
+ <svg class="pic" viewBox="0 0 150 110" aria-hidden="true">
+  <rect x="4" y="30" width="60" height="70" rx="6" fill="#3ecf8e" stroke="#1c2640" stroke-width="2"/>
+  <rect x="12" y="40" width="44" height="8" rx="3" fill="#1c2640" opacity=".25"/><rect x="12" y="54" width="44" height="8" rx="3" fill="#1c2640" opacity=".25"/><rect x="12" y="68" width="44" height="8" rx="3" fill="#1c2640" opacity=".25"/>
+  <text x="34" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="#1c2640">Supabase</text>
+  <path d="M70 62 H96" stroke="#1c2640" stroke-width="4" stroke-linecap="round"/><path d="M90 54 L100 62 L90 70" fill="none" stroke="#1c2640" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 50 L118 26 L146 26 L132 50 Z" fill="#fbbc04" stroke="#1c2640" stroke-width="2"/><path d="M104 50 L118 74 L146 74 L132 50 Z" fill="#34a853" stroke="#1c2640" stroke-width="2"/><path d="M118 26 L104 50 L118 74" fill="none" stroke="#1c2640" stroke-width="2"/>
+  <text x="125" y="92" text-anchor="middle" font-size="11" font-weight="800" fill="#1c2640">Drive</text>
+ </svg>
+ <h2>How it works</h2>
+ <ol class="steps">
+  <li><b>Load the list</b> below. The page finds every recording and splits them into parts of about 150 MB.</li>
+  <li><b>Download all parts.</b> One click. Each part saves as a zip in your Downloads folder. If Chrome asks to allow multiple downloads, press <b>Allow</b>.</li>
+  <li>In your <b>SFUSD Google Drive</b>, make a folder like “Recordings archive 2026” and drag the zips into it.</li>
+  <li>Open one zip from Drive and play a recording to check it worked.</li>
+  <li>Only then, empty the bucket in Supabase (Storage → the bucket’s ⋯ → Empty bucket). This page never deletes anything.</li>
+ </ol>
+</div>
+
+<div class="box">
+ <h2>1. Load the list</h2>
+ <div class="row">
+  <div><span class="lab">Bucket</span>
+   <select id="bucket">
+    <option value="fluency-recordings">fluency-recordings (the big one)</option>
+    <option value="recordings">recordings (old, small)</option>
+    <option value="vocab-recordings">vocab-recordings</option>
+    <option value="assessment-recordings">assessment-recordings</option>
+   </select></div>
+  <div><span class="lab">&nbsp;</span><button id="bLoad" onclick="loadList()">Load the list</button></div>
+ </div>
+ <p id="listMsg" class="muted" style="margin:8px 0 0"></p>
+ <div id="sqlBox" style="display:none;margin-top:8px">
+  <div class="warn">The page can’t see the file list with the public key. Run this once in the Supabase SQL editor
+   (<a href="https://supabase.com/dashboard/project/lhmwtfyceilgndpygivj/sql" target="_blank">https://supabase.com/dashboard/project/lhmwtfyceilgndpygivj/sql</a>), then press Load the list again.
+   It only lists file names and sizes; it changes nothing.</div>
+<pre id="sql">create or replace function public.archive_files(b text)
+returns table(name text, size bigint, created_at timestamptz)
+language sql security definer set search_path = storage, public as $$
+  select o.name, coalesce((o.metadata->>'size')::bigint, 0), o.created_at
+  from storage.objects o where o.bucket_id = b order by o.name
+$$;
+grant execute on function public.archive_files(text) to anon;</pre>
+  <p class="muted" style="margin:0">After the archive is done you can remove it with: <code>drop function public.archive_files(text);</code></p>
+ </div>
+</div>
+
+<div class="box" id="sumBox" style="display:none">
+ <h2>What’s in the bucket</h2>
+ <p id="sumLine" style="margin:0 0 8px;font-weight:800"></p>
+ <div style="max-height:320px;overflow:auto"><table class="t"><thead><tr><th>Folder (activity)</th><th class="n">Files</th><th class="n">Size</th><th>Oldest → newest</th></tr></thead><tbody id="fb"></tbody></table></div>
+</div>
+
+<div class="box" id="partBox" style="display:none">
+ <h2>2. Download</h2>
+ <div class="row" style="margin-bottom:10px">
+  <button class="big" id="bAll" onclick="runAll()">⬇ Download all parts</button>
+  <button class="ghost" id="bStop" onclick="STOP=true" disabled>Stop after this part</button>
+  <button class="ghost" onclick="saveCsv()">List of every file (.csv)</button>
+ </div>
+ <div class="row" style="margin-bottom:10px"><div class="bar" style="flex:1"><i id="barAll"></i></div><span id="allTxt" class="muted"></span></div>
+ <table class="t"><thead><tr><th>Part</th><th class="n">Files</th><th class="n">Size</th><th>Folders</th><th>Status</th><th></th></tr></thead><tbody id="pb"></tbody></table>
+ <p class="muted" style="margin:8px 0 0">Keep this tab open while it works. Each part takes a minute or two. Inside each zip the files keep their folders, plus a <b>files-in-this-part.csv</b>. Done parts are remembered in this browser, so if something stops, press a part’s own button to redo just that one.</p>
+</div>
+
+</main>
+<script>
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PW='galileo2026',PART_BYTES=150*1024*1024,FILES=[],PARTS=[],BUCKET='',STOP=false,BUSY=false;
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};if(x)for(var k in x)h[k]=x[k];return h;}
+function mb(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(b<10485760?1:0)+' MB';}
+function day(s){return s?String(s).slice(0,10):'';}
+function unlock(){if($('pw').value===PW){try{sessionStorage.setItem('arc_pw','1');}catch(e){}$('gate').style.display='none';}else $('gateErr').textContent='Not the right password.';}
+window.addEventListener('load',function(){try{if(sessionStorage.getItem('arc_pw'))$('gate').style.display='none';}catch(e){}});
+
+/* ---------- 1. the file list ---------- */
+function listFolder(prefix,out){ // Storage list API, recursive; folders come back with id null
+  var all=[];
+  function page(off){
+    return fetch(SUPA_URL+'/storage/v1/object/list/'+encodeURIComponent(BUCKET),{method:'POST',headers:H({'Content-Type':'application/json'}),
+      body:JSON.stringify({prefix:prefix,limit:1000,offset:off,sortBy:{column:'name',order:'asc'}})})
+    .then(function(r){if(!r.ok)throw new Error('list '+r.status);return r.json();})
+    .then(function(rows){all=all.concat(rows||[]);if(rows&&rows.length===1000)return page(off+1000);});
+  }
+  return page(0).then(function(){
+    var subs=[];
+    all.forEach(function(o){var path=(prefix?prefix+'/':'')+o.name;
+      if(o.id==null&&!o.metadata)subs.push(path);
+      else if(o.name!=='.emptyFolderPlaceholder')out.push({name:path,size:(o.metadata&&o.metadata.size)||0,created:o.created_at||''});});
+    $('listMsg').textContent='Finding files… '+out.length+' so far';
+    return subs.reduce(function(p,s){return p.then(function(){return listFolder(s,out);});},Promise.resolve());
+  });
+}
+function listRpc(){
+  var out=[];
+  function page(off){
+    return fetch(SUPA_URL+'/rest/v1/rpc/archive_files?b='+encodeURIComponent(BUCKET)+'&offset='+off+'&limit=1000',{headers:H()})
+    .then(function(r){if(!r.ok)throw new Error('rpc '+r.status);return r.json();})
+    .then(function(rows){rows.forEach(function(o){out.push({name:o.name,size:+o.size||0,created:o.created_at||''});});
+      $('listMsg').textContent='Finding files… '+out.length+' so far';
+      if(rows.length===1000)return page(off+1000);});
+  };
+  return page(0).then(function(){return out;});
+}
+function loadList(){
+  if(BUSY)return;BUCKET=$('bucket').value;$('sqlBox').style.display='none';$('bLoad').disabled=true;
+  $('listMsg').textContent='Finding files…';
+  var out=[];
+  listFolder('',out).then(function(){return out;},function(){return [];})
+  .then(function(f){if(f.length)return f;return listRpc().catch(function(){return null;});})
+  .then(function(f){
+    $('bLoad').disabled=false;
+    if(f===null){$('listMsg').textContent='';$('sqlBox').style.display='';return;}
+    if(!f.length){$('listMsg').innerHTML='<span class="ok">This bucket is empty.</span>';$('sumBox').style.display='none';$('partBox').style.display='none';return;}
+    f.sort(function(a,b){return a.name<b.name?-1:a.name>b.name?1:0;});
+    FILES=f;$('listMsg').textContent='';drawSummary();makeParts();drawParts();
+  });
+}
+function top2(n){var p=n.split('/');return p.length>2?p[0]+'/'+p[1]:p.length>1?p[0]:'(top level)';}
+function drawSummary(){
+  var by={},tot=0;FILES.forEach(function(f){tot+=f.size;var k=top2(f.name);var g=by[k]||(by[k]={n:0,b:0,lo:'',hi:''});g.n++;g.b+=f.size;var d=day(f.created);if(d){if(!g.lo||d<g.lo)g.lo=d;if(!g.hi||d>g.hi)g.hi=d;}});
+  $('sumLine').textContent=FILES.length.toLocaleString()+' files · '+mb(tot)+' in '+BUCKET;
+  $('fb').innerHTML=Object.keys(by).sort(function(a,b){return by[b].b-by[a].b;}).map(function(k){var g=by[k];
+    return '<tr><td>'+esc(k)+'</td><td class="n">'+g.n.toLocaleString()+'</td><td class="n">'+mb(g.b)+'</td><td>'+g.lo+' → '+g.hi+'</td></tr>';}).join('');
+  $('sumBox').style.display='';
+}
+
+/* ---------- 2. parts ---------- */
+function doneKey(){return 'archive_done_'+BUCKET+'_'+FILES.length;}
+function doneMap(){try{return JSON.parse(localStorage.getItem(doneKey())||'{}');}catch(e){return {};}}
+function setDone(i,v){var m=doneMap();m[i]=v;try{localStorage.setItem(doneKey(),JSON.stringify(m));}catch(e){}}
+function makeParts(){
+  PARTS=[];var cur=null;
+  FILES.forEach(function(f){if(!cur||(cur.bytes+f.size>PART_BYTES&&cur.files.length)){cur={files:[],bytes:0};PARTS.push(cur);}cur.files.push(f);cur.bytes+=f.size;});
+}
+function partName(i){return BUCKET+'-part-'+String(i+1).padStart(2,'0')+'-of-'+String(PARTS.length).padStart(2,'0')+'.zip';}
+function drawParts(){
+  var dm=doneMap();
+  $('pb').innerHTML=PARTS.map(function(p,i){
+    var a=top2(p.files[0].name),z=top2(p.files[p.files.length-1].name),d=dm[i];
+    var st=d?(d.miss?'<span class="bad">saved, '+d.miss+' missing</span>':'<span class="ok">✓ saved</span>'):'<span class="muted">not yet</span>';
+    return '<tr><td><b>'+(i+1)+'</b></td><td class="n">'+p.files.length.toLocaleString()+'</td><td class="n">'+mb(p.bytes)+'</td><td>'+esc(a)+(a!==z?' … '+esc(z):'')+'</td><td id="st'+i+'">'+st+'</td><td><button class="ghost" data-i="'+i+'" onclick="runOne('+i+')">'+(d?'Redo':'Download')+'</button></td></tr>';}).join('');
+  $('partBox').style.display='';allBar();
+}
+function allBar(){var dm=doneMap(),n=Object.keys(dm).length;$('barAll').style.width=(PARTS.length?100*n/PARTS.length:0)+'%';$('allTxt').textContent=n+' of '+PARTS.length+' parts saved';}
+function getFile(f,tries){
+  var url=SUPA_URL+'/storage/v1/object/public/'+encodeURIComponent(BUCKET)+'/'+f.name.split('/').map(encodeURIComponent).join('/');
+  return fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.blob();})
+  .catch(function(e){if((tries||0)<2)return new Promise(function(ok){setTimeout(ok,800);}).then(function(){return getFile(f,(tries||0)+1);});throw e;});
+}
+function runPart(i){
+  var p=PARTS[i],zip=new JSZip(),done=0,miss=[],q=p.files.slice(),st=$('st'+i);
+  function worker(){var f=q.shift();if(!f)return Promise.resolve();
+    return getFile(f).then(function(b){zip.file(f.name,b,{date:f.created?new Date(f.created):new Date()});},function(){miss.push(f.name);})
+    .then(function(){done++;st.innerHTML='<div class="bar"><i style="width:'+(100*done/p.files.length)+'%"></i></div>'+done+' / '+p.files.length;return worker();});}
+  var ws=[];for(var k=0;k<6;k++)ws.push(worker());
+  return Promise.all(ws).then(function(){
+    var csv='path,bytes,created,status\n'+p.files.map(function(f){return '"'+f.name.replace(/"/g,'""')+'",'+f.size+','+f.created+','+(miss.indexOf(f.name)>=0?'MISSING':'ok');}).join('\n');
+    zip.file('files-in-this-part.csv',csv);
+    st.textContent='Making the zip…';
+    return zip.generateAsync({type:'blob',compression:'STORE'});
+  }).then(function(blob){
+    var a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=partName(i);document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(u);},120000);
+    setDone(i,{at:Date.now(),miss:miss.length});
+    st.innerHTML=miss.length?'<span class="bad">saved, '+miss.length+' missing</span>':'<span class="ok">✓ saved</span>';
+    allBar();
+  });
+}
+function lock(on){BUSY=on;$('bAll').disabled=on;$('bStop').disabled=!on;$('bLoad').disabled=on;[].forEach.call(document.querySelectorAll('#pb button'),function(b){b.disabled=on;});}
+function runOne(i){if(BUSY)return;lock(true);STOP=false;runPart(i).then(function(){lock(false);drawParts();},function(e){lock(false);$('st'+i).innerHTML='<span class="bad">stopped: '+esc(e.message||e)+'</span>';});}
+function runAll(){
+  if(BUSY)return;lock(true);STOP=false;var dm=doneMap(),todo=[];PARTS.forEach(function(p,i){if(!dm[i])todo.push(i);});
+  if(!todo.length){lock(false);alert('Every part is already saved. Use a part’s Redo button if you need one again.');return;}
+  todo.reduce(function(pr,i){return pr.then(function(){if(STOP)return;return runPart(i).then(function(){return new Promise(function(ok){setTimeout(ok,1500);});});});},Promise.resolve())
+  .then(function(){lock(false);drawParts();},function(e){lock(false);drawParts();alert('Stopped: '+(e.message||e)+'. Press Download all parts again to carry on.');});
+}
+function saveCsv(){
+  var csv='path,bytes,created\n'+FILES.map(function(f){return '"'+f.name.replace(/"/g,'""')+'",'+f.size+','+f.created;}).join('\n');
+  var a=document.createElement('a'),u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.href=u;a.download=BUCKET+'-all-files.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},60000);
+}
+</script>
+<script src="/readings/grade04.js"></script>
+</body>
+</html>

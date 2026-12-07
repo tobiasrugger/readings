@@ -14,6 +14,7 @@
 window.DASHBOARD_FILES = [
   'advice',
   'advice-101',
+  'archive',
   'arrival',
   'assign',
   'atlas',

@@ -27,6 +27,31 @@
   window.__GAL_TRACK__ = true;
 
   /* ---------------------------------------------------------------
+     T-548 (Dec 7 2026): SMALLER RECORDINGS. Supabase storage went over
+     the free 1 GB, almost all of it student 🎤 recordings. No recorder set
+     a bitrate, so browsers used ~128 kbps. Any audio-only MediaRecorder a
+     page makes now records at 24 kbps (clear for speech, about 5× smaller)
+     unless the page set its own bitrate. Format (mimeType) is untouched,
+     so playback and file names don't change. Video recorders untouched.
+     --------------------------------------------------------------- */
+  (function () {
+    var MR = window.MediaRecorder;
+    if (!MR || MR.__galSmall) return;
+    function Small(stream, opts) {
+      var o = {}, k;
+      if (opts) for (k in opts) o[k] = opts[k];
+      var vid = false;
+      try { vid = !!(stream && stream.getVideoTracks && stream.getVideoTracks().length); } catch (e) {}
+      if (!vid && o.audioBitsPerSecond == null && o.bitsPerSecond == null) o.audioBitsPerSecond = 24000;
+      return new MR(stream, o);
+    }
+    Small.prototype = MR.prototype;
+    try { Small.isTypeSupported = MR.isTypeSupported.bind(MR); } catch (e) {}
+    Small.__galSmall = true;
+    try { window.MediaRecorder = Small; } catch (e) {}
+  })();
+
+  /* ---------------------------------------------------------------
      T-463 (Nov 17 2026): Chrome's own page translation is OFF on every
      page that loads track.js. Students turned on "Translate to 中文" and
      Chrome rewrote the whole page, English included (seen on landlady/
