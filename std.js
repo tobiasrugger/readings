@@ -648,7 +648,7 @@
     match:  { es: 'Unir', 'zh-CN': '配对', yue: '配對', ar: 'طابِق', vi: 'Nối', th: 'จับคู่', ne: 'मिलाउनुहोस्',
               ary: 'طابق', ru: 'Сопоставить', ur: 'ملائیں', tl: 'Itugma', fr: 'Associer', ko: '짝 맞추기', hi: 'मिलाएँ' },
     tap:    { es: 'Toca', 'zh-CN': '点击', yue: '㩒', ar: 'اضغط', vi: 'Chạm', th: 'แตะ', ne: 'थिच्नुहोस्',
-              ru: 'Нажмите', ur: 'ٹیپ کریں', tl: 'I-tap', fr: 'Touchez', ko: '탭하기', hi: 'टैप करें' },
+              ary: 'ضغط', ru: 'Нажмите', ur: 'ٹیپ کریں', tl: 'I-tap', fr: 'Touchez', ko: '탭하기', hi: 'टैप करें', so: 'Taabo' },
     play:   { es: 'Reproducir', 'zh-CN': '播放', yue: '播放', ar: 'تشغيل', vi: 'Phát', th: 'เล่น', ne: 'बजाउनुहोस्',
               ru: 'Воспроизвести', ur: 'چلائیں', tl: 'I-play', fr: 'Lire', ko: '재생', hi: 'चलाएँ' },
     present:{ es: 'Presente', 'zh-CN': '现在时', yue: '現在式', ar: 'المضارع', vi: 'Hiện tại', th: 'ปัจจุบัน',
@@ -704,6 +704,11 @@
               ru: 'Ваша очередь', ur: 'باری', tl: 'Iyong turn', fr: 'Tour', ko: '차례', hi: 'बारी' }
   };
   /* Names and titles: shown exactly as written, never translated */
+  /* T-546 (Toby, Dec 7): on this site "tap" always means touch the screen, so lowercase "tap" and
+     a word tapped alone (mode=word) get the screen sense too — before the cache, so an old "faucet"
+     row (grifo, 水龙头) is never shown again. Only a sentence about water keeps the faucet. */
+  var ALWAYS = { tap: 'tap', taps: 'tap', tapped: 'tap', tapping: 'tap' };
+  var NOT_SCREEN = /water|sink|faucet|kitchen|bathroom|drink|turn (on|off) the tap/i;
   var KEEP = { jun: 1, dahl: 1, roald: 1, eld: 1, bath: 1, temple: 1, rugger: 1, lee: 1, launch: 1, reel: 1 };
   var NONLAT = { 'zh-CN': 1, yue: 1, ar: 1, ary: 1, th: 1, ne: 1, ru: 1, ur: 1, ko: 1, hi: 1 };
   function labelKey(text) {
@@ -735,6 +740,8 @@
       return s;                                                            /* numbers, blanks, … : as they are */
     }
     if (!q.meaning && q.mode !== 'word') { var fx = labelFix(s, lg); if (fx) return fx; }
+    var aw = ALWAYS[labelKey(s).toLowerCase()];                            /* T-546 */
+    if (aw && !NOT_SCREEN.test(q.meaning || '')) { var ar = LABEL_FIX[aw][codeOf(lg, lg) || lg]; if (ar) return ar; }
     return null;
   }
   function badAnswer(src, lg, v) {
