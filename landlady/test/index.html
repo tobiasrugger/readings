@@ -460,7 +460,7 @@ function payload(){
   window.GAL_SCORE=sc.auto+(typeof S.eScore==='number'?S.eScore:0);
   window.GAL_MAX=sc.autoMax+(typeof S.eScore==='number'?4:0);
   return {mode:S.mode,perm:S.perm,order0:S.order0,events:S.events,dOrder:S.dOrder,ans:S.ans,aLocked:S.aLocked,leaves:S.leaves,away:Math.round(S.away),
-    fsExits:S.fsExits,tr:S.tr,startedAt:S.startedAt,screen:S.screen,score:sc,eScore:S.eScore,lang:S.lang,at:new Date().toISOString(),
+    fsExits:S.fsExits,ipad:!!S.ipad,tr:S.tr,startedAt:S.startedAt,screen:S.screen,score:sc,eScore:S.eScore,lang:S.lang,at:new Date().toISOString(),
     practice:!!window.PRACTICE,miss:S.miss,wrong:S.wrong,bok:S.bok,bfirst:S.bfirst};
 }
 /* T-517: one place builds the row, for normal saves and leave saves */
@@ -715,8 +715,10 @@ $('btnStayA').onclick=function(){ $('ovTurnOver').classList.add('hidden'); };
 $('btnGoB').onclick=function(){ $('ovTurnOver').classList.add('hidden'); S.aLocked=true; S.screen=A_END; touch(); save(); draw(); };
 
 /* ---------- start (full screen) ---------- */
+var IOS544=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 $('btnStart').onclick=function(){
-  var el=document.documentElement; if(!window.PRACTICE){ try{ if(el.requestFullscreen) el.requestFullscreen().catch(function(){}); }catch(e){} }
+  var el=document.documentElement; if(!window.PRACTICE&&!IOS544){ try{ if(el.requestFullscreen) el.requestFullscreen().catch(function(){}); }catch(e){} }
+  if(IOS544) S.ipad=true;
   S.screen=Math.min(S.screen||0,SCREENS.length-1);
   if(window.PRACTICE){ show('scrTest'); draw(); save(); return; }
   show('scrTest'); if(S.aLocked&&S.screen<A_END) S.screen=A_END; if(!S.aLocked&&S.screen>=A_END) S.screen=0; draw(); save();
@@ -755,12 +757,18 @@ document.addEventListener('visibilitychange',function(){
   if(document.hidden){ awayAt=Date.now(); }
   else if(awayAt){ S.leaves++; S.away+=(Date.now()-awayAt)/1000; awayAt=0; touch(); save(); $('ovLeft').classList.remove('hidden'); trDirs($('ovLeft')); }
 });
+/* T-544: on iPad/iPhone, tapping a text box opens the keyboard, which knocks Safari out of full screen.
+   That is not leaving. On those devices: no full screen, and only a real tab/app switch counts.
+   Everywhere: a full-screen exit within 2 s of tapping a text box is the keyboard, not leaving. */
+var kbAt544=0;
+document.addEventListener('focusin',function(e){ if(e.target&&/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) kbAt544=Date.now(); });
 document.addEventListener('fullscreenchange',function(){
-  if(window.PRACTICE) return;
+  if(window.PRACTICE||IOS544) return;
+  if(!document.fullscreenElement&&Date.now()-kbAt544<2000) return;
   if(document.fullscreenElement||$('scrTest').classList.contains('hidden')||S.submitted) return;
   S.fsExits++; touch(); $('ovLeft').classList.remove('hidden'); trDirs($('ovLeft'));
 });
-$('btnBackIn').onclick=function(){ $('ovLeft').classList.add('hidden'); try{ document.documentElement.requestFullscreen().catch(function(){}); }catch(e){} };
+$('btnBackIn').onclick=function(){ $('ovLeft').classList.add('hidden'); if(IOS544) return; try{ document.documentElement.requestFullscreen().catch(function(){}); }catch(e){} };
 
 /* ---------- browser translation canary ---------- */
 var CANARY=$('canary').textContent;
