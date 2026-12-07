@@ -1377,7 +1377,8 @@ async function classDoing(email,p,pushed){
    from the newest period they typed on a reading page. Known reading guides also
    show how far the student got. */
 /* pages that are a fresh job every day: done only if finished TODAY */
-var DAILY_SLUGS=['basics'];
+var DAILY_SLUGS=['basics','reflect'];   /* T-542: reflect/ logs reflect/YYYY-MM-DD like Basics (reflect/semester is NOT a daily row) */
+function dailyOk(prefix,as){ return as.indexOf(prefix)===0 && as!=='reflect/semester'; }
 var PUSH_PROGRESS={
   '/readings/landlady':{table:'landlady_responses',keys:['landlady','landlady_easy','landlady_hard']},
   '/readings/telltale':{table:'telltale_responses',keys:['telltale']},
@@ -1482,7 +1483,7 @@ function attOk(m,as){
   if(m.set){ var ns=DATA.newsSets&&DATA.newsSets[m.set];
     if(ns&&ns.slugs.length) return ns.slugs.some(function(x){ return as==='news/'+x; });
     return as.indexOf(m.prefix)===0; }   /* set list not loaded: any article since the push, as before */
-  return slugAlts(m.slug).indexOf(as)>-1||(!!m.prefix&&as.indexOf(m.prefix)===0);
+  return slugAlts(m.slug).indexOf(as)>-1||(!!m.prefix&&dailyOk(m.prefix,as));   /* T-542: dailyOk also skips reflect/semester */
 }
 /* T-516: news ?set=<slug> pushes — which articles are in the set, and its name (from news_articles, read-only) */
 function loadNewsSets(rows){
@@ -1707,7 +1708,7 @@ async function loadPushed(email){
       if(daily){var t=new Date();t.setHours(0,0,0,0);if(t>since)since=t; prefix=slug+'/';}   /* T-347: today's row is logged as basics/DATE (T-275) */
       var best=null;
       (DATA.atts||[]).forEach(function(a){
-        var as=String(a.slug||''); if(!(daily?as.indexOf(prefix)===0:attOk(g,as)))return; var when=a.completed_at?new Date(a.completed_at):null;
+        var as=String(a.slug||''); if(!(daily?dailyOk(prefix,as):attOk(g,as)))return; var when=a.completed_at?new Date(a.completed_at):null;
         if(!when||when<since)return;
         var pc=a.max_score>0?(a.score||0)/a.max_score:-1, bp=best?(best.max>0?best.score/best.max:-1):-2;
         if(!best||pc>bp||(pc===bp&&(a.score||0)>best.score))best={score:a.score||0,max:a.max_score||0,daily:daily,slug:as};   /* T-435: best = best PERCENT */
@@ -1736,7 +1737,7 @@ async function loadPushed(email){
            attempt reaches its max (Daily Basics gives 20/20 when a level is finished, misses included). */
         if(at&&at.daily){
           DATA.dailyBand=true;
-          if(at.max>0&&at.score>=at.max) line='<div class="pp done dailyok">&#10003; Done today &middot; more levels optional</div>';
+          if(at.max>0&&at.score>=at.max) line='<div class="pp done dailyok">&#10003; Done today'+(/^basics/.test(at.slug||'')?' &middot; more levels optional':'')+'</div>';
           else { started=true; line='<div class="pp dailyip">In progress today'+(at.max?' &middot; score '+at.score+' of '+at.max:'')+'</div>'; }
         }
         else if(line){}
