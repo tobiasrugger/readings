@@ -20,6 +20,7 @@ window.DASHBOARD_FILES = [
   'audit',
   'basics',
   'brothers-in-arms',
+  'checkin',
   'checks',
   'creativity',
   'describe',
