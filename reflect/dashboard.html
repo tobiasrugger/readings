@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflections · Teacher</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- T-538 (Dec 7 2026): dashboard for the reflection pages — quick reflections (https://tobiasrugger.github.io/readings/reflect/) and the
+     semester reflection (https://tobiasrugger.github.io/readings/reflect/semester/), ELD 101 + ELD 103.
+     Reads eld103_donow rows with unit reflect-day-YYYY-MM-DD / reflect-sem-<term>; one row per student (GAL04.key) per day.
+     ⚠ flags: any face 1 ("Not good"/"Poor") or a private note. 📽 Class view = averages and word counts only, never names.
+     Mr. Toby's ✓/✗/note on written answers via readings/marks.js. 🌐 Pre-translate fills song_tr slug "reflect". -->
+<style>
+:root{--pine:#1b4332;--pine2:#2d6a4f;--ink:#1c2640;--muted:#5c6b62;--paper:#f4f5f2}
+*{box-sizing:border-box}body{margin:0;font-family:'Nunito',system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--pine);color:#fff;padding:48px 16px 14px}header h1{margin:0;font-size:1.25rem}header p{margin:2px 0 0;font-size:.86rem;opacity:.92}header a{color:#f2c230}
+main{max-width:1500px;margin:0 auto;padding:14px}
+.box{background:#fff;border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:12px 14px;margin:0 0 14px;display:flow-root}
+.box h2{margin:0 0 8px;font-size:1.08rem;color:var(--pine)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lab{display:block;font-size:.75rem;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+select,button:not([data-gm]),input{font-family:inherit;font-size:.95rem;font-weight:700;border:2px solid var(--ink);border-radius:8px;padding:6px 10px;background:#fff}
+button:not([data-gm]){cursor:pointer;background:var(--pine2);color:#fff}button.ghost{background:#fff;color:var(--pine)}button.on{background:#f2c230;color:#3d2c00}
+.wrap{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;font-size:.88rem}
+.t th,.t td{border:1px solid #b9c4bd;padding:6px 8px;text-align:left;vertical-align:top}
+.t th{background:#e8f1ec;position:sticky;top:0}
+.t td.n{text-align:center;font-weight:800}
+.f svg{width:30px;height:30px;vertical-align:middle}
+.flag{background:#fff4e0}.flagt{color:#b5451b;font-weight:900}
+.note{background:#f3ecf8;border:2px solid #7d4f9e;border-radius:8px;padding:4px 8px;font-weight:700}
+.muted{color:var(--muted)}
+.cl{margin:0 0 8px;padding-bottom:6px;border-bottom:1px dashed #cfd6d1}.cl:last-child{border-bottom:0}.cl b{display:block}
+.pen{display:inline-block;background:#fff1bf;border:1px solid #d4a017;border-radius:6px;padding:0 5px;font-weight:900;margin-left:4px}
+.trend .f svg{width:20px;height:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.stat{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;text-align:center}.stat b{display:block;font-size:1rem}.stat .f svg{width:54px;height:54px}.stat .big{font-size:1.6rem;font-weight:900}
+.words span{display:inline-block;border:2px solid var(--ink);border-radius:16px;padding:2px 10px;margin:3px;font-weight:800}
+.bar{height:14px;background:#e6efe9;border:1px solid #9fb3a6;border-radius:7px;overflow:hidden;min-width:120px}.bar i{display:block;height:100%;background:#40916c}
+#gate{position:fixed;inset:0;background:rgba(27,67,50,.96);display:flex;align-items:center;justify-content:center;z-index:100}
+#gate .gb{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:22px;width:300px;text-align:center}#gateErr{color:#b5451b;font-weight:800;min-height:1.2em}
+a{color:var(--pine2);font-weight:800}
+/* 📽 class view */
+#wall{display:none}#wall.show{display:block}body.wallmode header,body.wallmode #ctl,body.wallmode #tblbox,body.wallmode #ptbox,body.wallmode #sumbox{display:none}
+#wall .box{font-size:1.25rem}#wall h2{font-size:1.7rem}#wall .stat b{font-size:1.3rem}#wall .stat .f svg{width:90px;height:90px}#wall .words span{font-size:1.4rem}
+</style>
+<script src="/readings/marks.js"></script>
+</head>
+<body>
+<div id="gate"><div class="gb"><h2 style="margin:0 0 10px">Teacher</h2>
+ <input id="pw" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')unlock()" style="width:100%">
+ <button onclick="unlock()" style="width:100%;margin-top:10px">Open</button><div id="gateErr"></div></div></div>
+<header><h1>Reflections · how students see their focus, behavior, effort and our class</h1>
+<p>Student pages: quick reflection <a href="https://tobiasrugger.github.io/readings/reflect/" target="_blank">https://tobiasrugger.github.io/readings/reflect/</a> · semester <a href="https://tobiasrugger.github.io/readings/reflect/semester/" target="_blank">https://tobiasrugger.github.io/readings/reflect/semester/</a> · level comes from the period (1, 4, 6 = ELD 101; 3, 5 = ELD 103)</p></header>
+<main>
+ <div class="box" id="ctl"><div class="row">
+  <div><span class="lab">Kind</span><button id="bday" class="ghost" onclick="setKind('day')">Quick reflection</button> <button id="bsem" class="ghost" onclick="setKind('sem')">Semester</button></div>
+  <div id="dayPick"><span class="lab">Day</span><select id="day" onchange="draw()"></select></div>
+  <div id="termPick"><span class="lab">Semester</span><select id="term" onchange="draw()"></select></div>
+  <div><span class="lab">Period</span><select id="per" onchange="draw()"><option value="">All</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+  <div><span class="lab">Show</span><label><input type="checkbox" id="onlyFlag" onchange="draw()"> only ⚠ flagged</label> <label><input type="checkbox" id="onlyPen" onchange="draw()"> only ✎ to read</label></div>
+  <div><span class="lab">&nbsp;</span><button class="ghost" onclick="load()">↻ Reload</button> <button onclick="wall(true)">📽 Class view</button>
+   <button class="ghost" onclick="window.open('/readings/reflect/print.html?kind='+KIND+'&level='+(LVsel()||101))">🖨️ Paper version</button></div>
+ </div><div id="sum" class="muted" style="margin-top:8px"></div></div>
+ <div id="wall"><div class="box"><div class="row"><h2 id="wallT" style="margin:0;flex:1"></h2><button class="ghost" onclick="wall(false)">✕ Close</button></div><p class="muted">Averages and word counts only. No names are shown.</p></div><div id="wallBody"></div></div>
+ <div class="box" id="sumbox"></div>
+ <div class="box wrap" id="tblbox"><table class="t"><thead id="th"></thead><tbody id="tb"><tr><td>Loading…</td></tr></tbody></table>
+ <p class="muted" style="font-size:.85rem">Every answer is opinion, so every part answered = 1 point. ⚠ = a face 1 or a private note. A ✗ on a written answer needs a note; it takes that point off until the student changes it (ELD 101 sees a soft “Mr. Toby: try this again ✏️”).</p></div>
+ <div class="box" id="ptbox"><h2>🌐 Pre-translate</h2><div id="pt"></div></div>
+</main>
+<script>
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PW='galileo2026',ALL=[],MARKCOL=true,QS=new URLSearchParams(location.search),KIND=QS.get('kind')==='sem'?'sem':'day';
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function key(e){return window.GAL04&&GAL04.key?GAL04.key(e):String(e||'').trim().toLowerCase().split('@')[0];}
+function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};if(x)for(var k in x)h[k]=x[k];return h;}
+function unlock(){if($('pw').value===PW){try{sessionStorage.setItem('rf_pw','1');}catch(e){}$('gate').style.display='none';start();}else $('gateErr').textContent='Not the right password.';}
+function off(m,k,a){return window.GALMARK?GALMARK.off(m,k,a):false;}
+function lvOf(r){var p=r.payload||{};return p.lv||RF.levelOf(r.period);}
+function LVsel(){var p=$('per').value;return p?RF.levelOf(p):0;}
+function face(n,cls){return n?'<span class="f'+(cls?' '+cls:'')+'" title="'+n+'">'+RF_ART.face(n)+'</span>':'<span class="muted">—</span>';}
+function scoreOf(r){return RF.score(r.kind,lvOf(r),r.payload||{},r.marks||{},off);}
+function written(r){return RF.written(r.kind,lvOf(r),r.payload||{});}
+function pens(r){return window.GALMARK?GALMARK.unmarked(r.marks||{},written(r).map(function(w){return {key:w.key,a:w.raw};})):0;}
+function ctl(r,w){return window.GALMARK&&MARKCOL?GALMARK.controls(r.marks||{},w.key,w.raw):'';}
+function flagged(r){var P=r.payload||{},R=P.r||{},t=P.t||{};return Object.keys(R).some(function(k){return R[k]===1&&!/^can/.test(k);})||!!String(t.note||'').trim();}
+function setKind(k){KIND=k;$('bday').classList.toggle('on',k==='day');$('bsem').classList.toggle('on',k==='sem');$('dayPick').style.display=k==='day'?'':'none';$('termPick').style.display=k==='sem'?'':'none';
+ try{history.replaceState(null,'','?kind='+k);}catch(e){}fillPickers();draw();}
+function start(){setKind(KIND);load();pre();}
+function load(){var sel='email,name,period,unit,score,max_score,turned_in,payload,updated_at'+(MARKCOL?',marks':'');
+ fetch(SUPA_URL+'/rest/v1/eld103_donow?unit=like.reflect-*&select='+sel+'&order=updated_at.desc&limit=20000',{headers:H()})
+ .then(function(r){if(!r.ok&&MARKCOL){MARKCOL=false;throw 'retry';}return r.json();}).then(function(rows){
+  var by={};(rows||[]).forEach(function(r){r.kind=/^reflect-sem-/.test(r.unit)?'sem':'day';var k=key(r.email)+'|'+r.unit;if(!by[k]||(r.score||0)>(by[k].score||0))by[k]=r;});
+  ALL=Object.keys(by).map(function(k){return by[k];});fillPickers();draw();
+ }).catch(function(e){if(e==='retry'){$('sum').textContent='⚠ The marks column is missing on eld103_donow, so ✓/✗ can’t save.';load();return;}$('tb').innerHTML='<tr><td>Could not load.</td></tr>';});}
+function fillPickers(){
+ var days={},terms={};ALL.forEach(function(r){if(r.kind==='day')days[r.unit.slice(11)]=1;else terms[r.unit.slice(12)]=1;});
+ var d=Object.keys(days).sort().reverse(),cur=$('day').value||QS.get('d')||d[0]||RF.today();if(d.indexOf(RF.today())<0)d.unshift(RF.today());
+ $('day').innerHTML=d.map(function(x){var p=x.split('-'),dt=new Date(+p[0],+p[1]-1,+p[2]);return '<option value="'+x+'"'+(x===cur?' selected':'')+'>'+dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'</option>';}).join('');
+ var t=Object.keys(terms).sort().reverse();if(t.indexOf(RF.term())<0)t.unshift(RF.term());var ct=$('term').value||t[0];
+ $('term').innerHTML=t.map(function(x){return '<option value="'+x+'"'+(x===ct?' selected':'')+'>'+RF.termName(x)+'</option>';}).join('');}
+function current(){var p=$('per').value,u=KIND==='day'?'reflect-day-'+$('day').value:'reflect-sem-'+$('term').value;
+ return ALL.filter(function(r){return r.unit===u&&(!p||String(r.period)===p);}).sort(function(a,b){return String(a.period).localeCompare(String(b.period))||String(a.name).localeCompare(String(b.name));});}
+function histOf(r,n){var k=key(r.email);return ALL.filter(function(x){return x.kind==='day'&&key(x.email)===k&&x.unit<=r.unit;}).sort(function(a,b){return a.unit<b.unit?-1:1;}).slice(-n);}
+function avg(list,k){var a=list.map(function(r){return ((r.payload||{}).r||{})[k];}).filter(Boolean);return a.length?a.reduce(function(x,y){return x+y;},0)/a.length:0;}
+function wordCounts(list,k){var c={};list.forEach(function(r){(((r.payload||{}).p||{})[k]||[]).forEach(function(w){c[w]=(c[w]||0)+1;});});return Object.keys(c).sort(function(a,b){return c[b]-c[a];}).map(function(w){return [w,c[w]];});}
+function writeCell(r,keys){var w=written(r).filter(function(x){return !keys||keys.indexOf(x.key)>-1;});if(!w.length)return '<span class="muted">—</span>';
+ return w.map(function(x){return '<div class="cl"><span class="muted">'+esc(x.q)+'</span><b>'+esc(x.a)+'</b>'+ctl(r,x)+'</div>';}).join('');}
+function noteCell(r){var n=String(((r.payload||{}).t||{}).note||'').trim();return n?'<div class="note">📩 '+esc(n)+'</div>':'';}
+function nameCell(r){var p=pens(r);return '<b>'+esc(r.name)+'</b>'+(p?'<span class="pen">✎ '+p+'</span>':'')+'<br><span class="muted" style="font-size:.8rem">'+esc(key(r.email))+' · ELD '+lvOf(r)+'</span>';}
+function view(r){var u=r.kind==='day'?'/readings/reflect/?view=teacher&d='+r.unit.slice(11)+'&':'/readings/reflect/semester/?view=teacher&term='+r.unit.slice(12)+'&';return '<a href="'+u+'email='+encodeURIComponent(r.email)+'" target="_blank">👀 view</a>';}
+function draw(){
+ if(!window.RF)return;var list=current(),fo=$('onlyFlag').checked,po=$('onlyPen').checked;
+ var shown=list.filter(function(r){return (!fo||flagged(r))&&(!po||pens(r)>0);});
+ var done=list.filter(function(r){var s=scoreOf(r);return s.score>=s.max;}).length,fl=list.filter(flagged).length;
+ $('sum').textContent=list.length+' students · '+done+' finished · '+fl+' ⚠ flagged';
+ drawSummary(list);
+ if(KIND==='day'){
+  $('th').innerHTML='<tr><th>Student</th><th>Per.</th><th>Done</th><th>Focus</th><th>Behavior</th><th>Effort</th><th>Our class</th><th>Class words</th><th>Last 6 days (focus · behavior · effort)</th><th style="min-width:280px">Learned / proud / better — ✓ ✗ + note</th><th>Goal</th><th>Private note</th><th></th></tr>';
+  $('tb').innerHTML=shown.length?shown.map(function(r){var P=r.payload||{},R=P.r||{},s=scoreOf(r),pp=P.p||{},tt=P.t||{};
+   var goal=(pp.goal||[]).join(', ')||RF.fullText({k:'goal',type:'frame',pre:'Next class I will',post:'.'},P)+(tt.why?' '+RF.fullText({k:'why',type:'frame',pre:'This will help me because',post:'.'},P):'');
+   var tr=histOf(r,6).map(function(h){var x=(h.payload||{}).r||{};return '<div title="'+h.unit.slice(11)+'">'+face(x.focus)+face(x.behave)+face(x.effort)+' <span class="muted" style="font-size:.75rem">'+h.unit.slice(17).replace('-','/')+'</span></div>';}).join('');
+   return '<tr data-email="'+esc(r.email)+'" data-unit="'+esc(r.unit)+'"'+(flagged(r)?' class="flag"':'')+'><td>'+nameCell(r)+(flagged(r)?'<div class="flagt">⚠</div>':'')+'</td><td class="n">'+esc(r.period)+'</td><td class="n">'+s.score+'/'+s.max+'</td>'+
+    '<td class="n">'+face(R.focus)+'</td><td class="n">'+face(R.behave)+'</td><td class="n">'+face(R.effort)+'</td><td class="n">'+face(R.cls)+'</td><td>'+esc((pp.clsw||[]).join(', '))+'</td>'+
+    '<td class="trend">'+tr+'</td><td>'+writeCell(r,['learn','proud','better'])+'</td><td>'+(LVsel()===103||lvOf(r)===103?writeCell(r,['goal','why']):esc(goal))+'</td><td>'+noteCell(r)+'</td><td>'+view(r)+'</td></tr>';}).join(''):'<tr><td colspan="13">No reflections for this day yet.</td></tr>';
+ } else {
+  $('th').innerHTML='<tr><th>Student</th><th>Per.</th><th>Done</th><th>Focus</th><th>Behavior</th><th>Effort</th><th>English grew</th><th>I can… (yes · a little · not yet)</th><th style="min-width:320px">Writing — ✓ ✗ + note</th><th>Goals</th><th>Private note</th><th></th></tr>';
+  $('tb').innerHTML=shown.length?shown.map(function(r){var P=r.payload||{},R=P.r||{},s=scoreOf(r),c=[0,0,0];for(var i=0;i<8;i++){var v=R['can'+i];if(v)c[3-v]++;}
+   return '<tr data-email="'+esc(r.email)+'" data-unit="'+esc(r.unit)+'"'+(flagged(r)?' class="flag"':'')+'><td>'+nameCell(r)+'</td><td class="n">'+esc(r.period)+'</td><td class="n">'+s.score+'/'+s.max+'</td>'+
+    '<td class="n">'+face(R.sFocus)+'</td><td class="n">'+face(R.sBehave)+'</td><td class="n">'+face(R.sEffort)+'</td><td class="n">'+(R.grow?esc(RF.GROW[R.grow-1]):'—')+'</td>'+
+    '<td>'+c[0]+' · '+c[1]+' · '+c[2]+'<br>'+canList(r)+'</td><td>'+writeCell(r,['change','proud','hard','l1','l2','l3','letter'])+'</td><td>'+esc(((P.p||{}).goals||[]).join(', '))+writeCell(r,['g1','g2','help']).replace('<span class="muted">—</span>','')+'</td><td>'+noteCell(r)+'</td><td>'+view(r)+'</td></tr>';}).join(''):'<tr><td colspan="12">No semester reflections yet.</td></tr>';
+ }
+ if($('wall').classList.contains('show'))drawWall();}
+function canList(r){var lv=lvOf(r),C=RF.SEM[lv].steps.filter(function(s){return s.id==='can';})[0],R=(r.payload||{}).r||{};
+ return '<details><summary class="muted">which</summary>'+C.items.map(function(it){var v=R[it.k];return '<div style="font-size:.8rem">'+(v===3?'✅':v===2?'🌿':v===1?'🌱':'·')+' '+esc(it.q)+'</div>';}).join('')+'</details>';}
+function drawSummary(list){var h='';
+ if(KIND==='day'){h='<h2>This day'+($('per').value?' · Period '+$('per').value:' · all periods')+' — averages</h2><div class="cards">'+RF.SCALES.map(function(s){var a=avg(list,s[0]);return '<div class="stat"><b>'+s[1]+'</b>'+(a?face(Math.round(a))+'<div class="big">'+a.toFixed(1)+' / 4</div>':'<div class="muted">—</div>')+'</div>';}).join('')+'</div>';
+  var w=wordCounts(list,'clsw');if(w.length)h+='<p><b>Our class was…</b></p><div class="words">'+w.map(function(x){return '<span>'+esc(x[0])+' ×'+x[1]+'</span>';}).join('')+'</div>';
+  h+=trendTable();}
+ else {var lv=LVsel();if(!lv){h='<h2>Semester</h2><p class="muted">Choose a period to see the class “I can…” chart (ELD 101 and 103 have different statements).</p>';}
+  else{var C=RF.SEM[lv].steps.filter(function(s){return s.id==='can';})[0];h='<h2>I can… — Period '+$('per').value+' (share of students who chose “Yes, I can!”)</h2><table class="t">'+C.items.map(function(it){var a=list.map(function(r){return ((r.payload||{}).r||{})[it.k];}).filter(Boolean),y=a.filter(function(v){return v===3;}).length,pc=a.length?Math.round(100*y/a.length):0;
+   return '<tr><td>'+esc(it.q)+'</td><td style="width:40%"><div class="bar"><i style="width:'+pc+'%"></i></div></td><td class="n">'+pc+'% <span class="muted">('+a.length+')</span></td></tr>';}).join('')+'</table>';}}
+ $('sumbox').innerHTML=h;}
+/* class averages over the last 10 reflection days (period chosen, or all) */
+function trendTable(){var p=$('per').value,days={};ALL.forEach(function(r){if(r.kind==='day'&&(!p||String(r.period)===p))(days[r.unit]=days[r.unit]||[]).push(r);});
+ var ks=Object.keys(days).sort().slice(-10);if(ks.length<2)return '';
+ return '<p><b>Class over time</b> (average face each day)</p><div class="wrap"><table class="t" style="width:auto"><tr><th></th>'+ks.map(function(u){var q=u.slice(17).split('-');return '<th>'+(+q[0])+'/'+(+q[1])+'</th>';}).join('')+'</tr>'+
+  RF.SCALES.map(function(s){return '<tr><th>'+s[1]+'</th>'+ks.map(function(u){var a=avg(days[u],s[0]);return '<td class="n">'+(a?face(Math.round(a))+'<br><span class="muted">'+a.toFixed(1)+'</span>':'—')+'</td>';}).join('')+'</tr>';}).join('')+'</table></div>';}
+function wall(on){$('wall').classList.toggle('show',on);document.body.classList.toggle('wallmode',on);if(on)drawWall();window.scrollTo(0,0);}
+function drawWall(){var list=current(),p=$('per').value;
+ $('wallT').textContent=(KIND==='day'?'How did our class do? ':'Our semester ')+(p?'· Period '+p:'');
+ var s=$('sumbox').innerHTML;$('wallBody').innerHTML='<div class="box">'+s+'</div>';}
+/* ✓ / ✗ / note — marks.js saves the mark, then the row's score is recounted */
+GALMARK.bind(document.body,function(k,c){var tr=c.closest('tr'),email=tr&&tr.getAttribute('data-email'),unit=tr&&tr.getAttribute('data-unit');var r=ALL.filter(function(x){return x.email===email&&x.unit===unit;})[0];if(!r)return null;
+ var it=written(r).filter(function(x){return x.key===k;})[0];if(!it)return null;
+ var f='email=eq.'+encodeURIComponent(r.email)+'&unit=eq.'+encodeURIComponent(r.unit);
+ return {table:'eld103_donow',filter:f,ans:it.raw,after:function(m){r.marks=m;var s=scoreOf(r);r.score=s.score;
+  fetch(SUPA_URL+'/rest/v1/eld103_donow?'+f,{method:'PATCH',headers:H({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({score:s.score})}).catch(function(){});setTimeout(draw,50);}};});
+/* 🌐 Pre-translate every direction, question and choice (both levels, both kinds) */
+function lines(){var out={};function add(s){s=String(s||'').trim();if(s)out[s]=1;}
+ [RF.DAY[101],RF.DAY[103],RF.SEM[101],RF.SEM[103]].forEach(function(C){C.steps.forEach(function(st){add(st.dir);st.items.forEach(function(it){add(it.q);add(it.hint);(it.labels||[]).forEach(add);(it.chips||[]).forEach(add);(it.choices||[]).forEach(function(c){add(c.t);});});});});
+ RF.FACES[101].concat(RF.FACES[103]).forEach(add);
+ ['Start here — tap 🔊 to listen.','Choose one.','Choose 2.','Finish the sentence.','Write at least 2 words.','You finished this part. Tap Finish.','You finished this part. Great work!','Almost done! Finish the parts with no ✓.',
+  'What made it hard today? What could help next time?','Tomorrow is a new day. What is one small thing you can change?','Who could help you with this?','What helped you today? Can you do it again next time?','How did that feel?','What would make it even better?',
+  'Look at your faces. Do you see a change?','Finish these parts:'].forEach(add);
+ return Object.keys(out);}
+function pre(){if(!window.GAL||!GAL.pretr)return;
+ GAL.pretr({host:'#pt',title:'Pre-translate the reflection pages',
+  items:[{key:'reflect',title:'Reflections (quick + semester, ELD 101 + 103) · every direction, question and choice',lines:function(){return lines().map(function(s){return {src:s,slug:'reflect',mode:s.split(/\s+/).length<=3?'word':'sentence'};});}}],
+  langs:[['Spanish','Spanish'],['Chinese (Simplified)','Mandarin'],['Cantonese','Cantonese'],['Arabic','Arabic'],['Vietnamese','Vietnamese'],['Thai','Thai'],['Nepali','Nepali'],['Russian','Russian'],
+   ['Darija','Darija'],['Urdu','Urdu'],['Tagalog','Tagalog'],['French','French'],['Korean','Korean'],['Hindi','Hindi'],['Somali','Somali']]});}
+window.addEventListener('load',function(){try{if(sessionStorage.getItem('rf_pw')){$('gate').style.display='none';start();}}catch(e){}});
+</script>
+<script src="/readings/reflect/content.js"></script>
+<script src="/readings/reflect/art.js"></script>
+<script src="/readings/pretr.js"></script>
+<script src="/readings/grade04.js"></script>
+</body>
+</html>

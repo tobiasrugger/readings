@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>Reflection · paper version</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- T-538 (Dec 7 2026): paper version of the reflection pages. ?kind=day|sem & level=101|103. Works without signing in.
+     Name / period / date lines, pictures, faces with bubbles, sentence frames with lines, and a last page for Mr. Toby (no answer key: all opinion). -->
+<style>
+*{box-sizing:border-box}body{font-family:'Nunito',system-ui,sans-serif;color:#1c2640;margin:0;background:#eee}
+.page{background:#fff;width:8.5in;min-height:11in;margin:12px auto;padding:.55in .6in;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.tools{max-width:8.5in;margin:10px auto 0;display:flex;gap:8px;flex-wrap:wrap}
+.tools button,.tools select{font-family:inherit;font-weight:800;font-size:1rem;border:2px solid #1c2640;border-radius:8px;padding:6px 12px;background:#2d6a4f;color:#fff;cursor:pointer}.tools select{background:#fff;color:#1c2640}
+h1{margin:0 0 2px;font-size:1.6rem;color:#1b4332}.sub{color:#5c6b62;font-weight:700;margin-bottom:10px}
+.who{display:flex;gap:18px;margin:6px 0 14px;font-weight:800}.who span{flex:1;border-bottom:2px solid #1c2640;padding-bottom:2px}
+.sec{border:2px solid #1c2640;border-radius:10px;padding:10px 14px;margin:0 0 12px;page-break-inside:avoid;display:flow-root}
+.sec h2{margin:0 0 4px;font-size:1.15rem;color:#1b4332}.dir{margin:0 0 6px;font-style:italic}
+.pic{float:right;width:1.6in;margin:0 0 6px 10px;border:1.5px solid #1c2640;border-radius:6px;overflow:hidden;line-height:0}.pic svg{width:100%;height:auto}
+.q{margin:8px 0 4px;font-weight:800}.q b{display:inline-block;min-width:1.4em}
+.opts{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 6px}
+.opt{display:flex;align-items:center;gap:5px;font-weight:700;font-size:.92rem}.opt svg{width:.42in;height:.42in}.opt .grow svg{width:.3in;height:.55in}
+.bub{width:16px;height:16px;border:2px solid #1c2640;border-radius:50%;display:inline-block;flex:0 0 auto}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0}.card{border:1.5px solid #9aa6b2;border-radius:6px;padding:3px;text-align:center;font-size:.82rem;font-weight:700}.card svg{width:100%;height:auto;max-height:.6in}
+.line{border-bottom:1.5px solid #1c2640;height:1.9em}.frame{font-weight:800;margin:6px 0 0}
+.ideas{font-size:.85rem;color:#5c6b62;margin:2px 0}.ideas i{font-style:normal;font-weight:700;color:#1c2640}
+.key h2{color:#1b4332}
+@media print{body{background:#fff}.tools{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:0;page-break-after:always}.page:last-child{page-break-after:auto}}
+</style>
+</head>
+<body>
+<div class="tools">
+  <select id="kind" onchange="go()"><option value="day">Quick reflection</option><option value="sem">Semester reflection</option></select>
+  <select id="level" onchange="go()"><option value="101">ELD 101</option><option value="103">ELD 103</option></select>
+  <button onclick="window.print()">🖨️ Print</button>
+</div>
+<div id="out"></div>
+<script src="/readings/reflect/content.js"></script>
+<script src="/readings/reflect/art.js"></script>
+<script>
+var QS=new URLSearchParams(location.search),A=window.RF_ART;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function go(){var k=document.getElementById('kind').value,l=document.getElementById('level').value;history.replaceState(null,'','?kind='+k+'&level='+l);render(k,+l);}
+function lines(n){var h='';for(var i=0;i<n;i++)h+='<div class="line"></div>';return h;}
+function item(it,n,lv){
+ var q='<div class="q"><b>'+(n?n+'.':'')+'</b> '+esc(it.q)+'</div>';
+ if(it.type==='look')return '<div class="q">Look back: How many reflections did you do? What work did you finish this semester?</div>'+lines(2);
+ if(it.type==='scale')return q+'<div class="opts">'+[1,2,3,4].map(function(v){return '<span class="opt"><span class="bub"></span>'+A.face(v)+esc(RF.FACES[lv][v-1])+'</span>';}).join('')+'</div>';
+ if(it.type==='grow')return q+'<div class="opts">'+[1,2,3].map(function(v){return '<span class="opt"><span class="bub"></span><span class="grow">'+A.plant(v)+'</span>'+esc(it.labels[v-1])+'</span>';}).join('')+'</div>';
+ if(it.type==='pick')return q+'<div class="ideas">Circle '+(it.need>1?it.need:'one')+'.</div><div class="cards">'+it.choices.map(function(c){return '<div class="card">'+(A[c.pic]?A[c.pic]():'')+'<div>'+esc(c.t)+'</div></div>';}).join('')+'</div>';
+ if(it.type==='frame'){var ideas=it.chips?'<div class="ideas">Ideas: '+it.chips.map(function(c){return '<i>'+esc(c)+'</i>';}).join(' · ')+'</div>':'';
+  if(it.bank)ideas+='<div class="ideas">Word bank: '+Object.keys(it.bank).map(function(g){return it.bank[g].map(function(w){return '<i>'+esc(w)+'</i>';}).join(' · ');}).join(' · ')+'</div>';
+  return q+ideas+'<div class="frame">'+esc(it.pre)+' ______________________________________________'+esc(it.post||'')+'</div>'+(lv===103?lines(1):'');}
+ if(it.type==='free')return q+(it.example?'<div class="ideas">Example: <i>'+esc(it.example)+'</i></div>':'')+lines(it.big?9:it.private?2:4);
+ return '';}
+function render(kind,lv){
+ var C=(kind==='sem'?RF.SEM:RF.DAY)[lv],h='<div class="page"><h1>'+esc(C.title)+'</h1><div class="sub">'+esc(C.sub)+(kind==='sem'?' · '+RF.termName(RF.term()):'')+'</div>'+
+  '<div class="who"><span>Name:</span><span style="flex:.5">Period:</span><span style="flex:.6">Date:</span></div>';
+ var n=0,parts=0;
+ C.steps.forEach(function(st){var body='';st.items.forEach(function(it){if(it.type!=='look'&&!it.opt)parts+=(it.type==='pick'?it.need||1:1);if(it.type!=='look')n++;body+=item(it,it.type==='look'?0:n,lv);});
+  var pic=st.pic&&A[st.pic]?'<div class="pic">'+A[st.pic]()+'</div>':'';
+  h+='<div class="sec">'+pic+'<h2>'+esc(st.label)+'</h2><p class="dir">'+esc(st.dir)+'</p>'+body+'</div>';});
+ h+='</div><div class="page key"><h2>For Mr. Toby — no answer key</h2><p>Every answer on this page is the student’s own opinion, so there are no wrong answers.</p>'+
+  '<p><b>Scoring (same as the online page):</b> 1 point for each part answered — <b>'+parts+' points</b> in all. The private note is optional and never counts.</p>'+
+  '<p>Look for: any “'+esc(RF.FACES[lv][0])+'” face (check in with the student), the class words (talk about them with the class), and the goal (ask about it next class).</p>'+
+  '<p>Online version: https://tobiasrugger.github.io/readings/reflect/'+(kind==='sem'?'semester/':'')+'</p></div>';
+ document.getElementById('out').innerHTML=h;}
+(function(){var k=QS.get('kind')==='sem'?'sem':'day',l=QS.get('level')==='103'?'103':'101';document.getElementById('kind').value=k;document.getElementById('level').value=l;render(k,+l);})();
+</script>
+</body>
+</html>

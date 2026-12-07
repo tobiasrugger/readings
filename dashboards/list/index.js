@@ -66,6 +66,7 @@ window.DASHBOARD_FILES = [
   'questions',
   'reel-test',
   'reel-v2',
+  'reflect',
   'reports',
   'resume',
   'roadmap',
