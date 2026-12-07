@@ -43,6 +43,8 @@ input[type=password],input[type=text]{font:inherit;padding:9px 11px;border:2px s
 .chead h2{margin:0;color:var(--plum-dk);font-size:24px}
 .focus{display:inline-block;margin:4px 0;background:var(--plum);color:#fff;border-radius:999px;padding:2px 12px;font-weight:900;font-size:14px}
 .msgl{display:block;margin:8px 0 4px;font-weight:800;font-size:14px;color:var(--plum-dk)}.msgl input{display:block;max-width:none;margin-top:4px}
+.miss{margin:6px 0;font-weight:800;color:var(--gold)}.miss .btn{margin-left:6px}
+.col i.pp{font-style:normal;font-weight:900;color:var(--plum)}
 .drift{display:inline-block;margin-left:6px;background:var(--gold-bg);color:var(--gold);border:1.5px solid var(--gold);border-radius:8px;padding:0 6px;font-size:12px;font-weight:900}
 @media(max-width:700px){.cols{grid-template-columns:1fr 1fr}}
 </style>
@@ -155,54 +157,62 @@ function load(){
 function nameList(a){return a.length?a.map(esc).join(', '):'<span class="muted">nobody</span>';}
 function render(byP,plan,ix,planDay,pushes){
   $('status').textContent='Plan for '+nice(planDay)+'. Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.';
-  var ps=Object.keys(byP).sort();
-  /* the last-work items each period of a course had, to flag a period that drifted from the others */
-  var hrefsBy={};ps.forEach(function(p){hrefsBy[p]=plan[p].items.map(function(x){return x.href;});});
-  function periodBox(p){
-    var pl=plan[p], roster=byP[p], np=(PLAN.periods||{})[p]||{};
-    function grid(x){var g={done:[],almost:[],finish:[],none:[]};roster.forEach(function(s){g[status(x._rule,s.u,ix)].push(s.name);});return g;}
-    var mates=((PLAN.courses[COURSE_OF[p]]||{}).periods||[]).filter(function(q){return q!==p&&byP[q];});
-    function only(x){var miss=mates.filter(function(q){return hrefsBy[q].indexOf(x.href)<0;});return miss.length?' <span class="drift">only some periods — not Period '+miss.join(', ')+'</span>':'';}
-    var last=pl.items.map(function(x){var g=grid(x);return'<div class="item"><div class="t">'+esc(x.title||x.href)+only(x)+'</div><div class="d">pushed '+esc(nice(x._d))+' · '+g.done.length+' of '+roster.length+' done</div><div class="cols">'+
-      '<div class="col c-done"><b>✓ Done '+g.done.length+'</b>'+nameList(g.done)+'</div><div class="col c-almost"><b>◑ Almost '+g.almost.length+'</b>'+nameList(g.almost)+'</div>'+
-      '<div class="col c-finish"><b>○ Need to finish '+g.finish.length+'</b>'+nameList(g.finish)+'</div><div class="col c-none"><b>Not started '+g.none.length+'</b>'+nameList(g.none)+'</div></div></div>';}).join('');
-    var older=pl.older.map(function(x){var g=grid(x),left=g.almost.length+g.finish.length+g.none.length;return left?'<div class="d">• '+esc(x.title||x.href)+' ('+esc(nice(x._d))+'): '+left+' not done — '+nameList(g.almost.concat(g.finish,g.none))+'</div>':'';}).join('');
-    var news=(np.items||[]).map(function(it,i){
-      var already=pushes.some(function(x){return(String(x.period)===p)&&x.href===it.href&&day(x.created_at)>=day(new Date().toISOString());});
+  window.__PUSHES=pushes;
+  var ps=Object.keys(byP).sort(), groups=[];
+  Object.keys(PLAN.courses||{}).forEach(function(c){var C=PLAN.courses[c];groups.push({c:c,name:C.name+' · Periods '+(C.periods||[]).join(', '),focus:C.focus,msg:C.message,periods:(C.periods||[]).filter(function(p){return byP[p];})});});
+  ps.filter(function(p){return !COURSE_OF[p];}).forEach(function(p){groups.push({c:'p'+p,name:'Period '+p,periods:[p]});});
+  window.__GROUPS=groups;
+  /* T-550 (Toby): a course is ONE plan. Its periods are shown together: one list of last work (everything any of its
+     periods got on the last push day), names grouped by period, and one Push for all its periods. */
+  $('out').innerHTML=groups.map(function(G){
+    var lastDay=G.periods.map(function(p){return plan[p].last||'';}).sort().pop()||'';
+    var items=[],seen={};
+    G.periods.forEach(function(p){plan[p].items.forEach(function(x){if(seen[x.href])return;seen[x.href]=1;items.push(x);});});
+    function who(x,p){return pushes.some(function(y){return y.href===x.href&&(String(y.period)===p||y.period==='all');});}
+    function names(list){var byp={};list.forEach(function(s){(byp[s.p]=byp[s.p]||[]).push(s.name);});var k=Object.keys(byp);if(!k.length)return'<span class="muted">nobody</span>';return k.map(function(p){return(G.periods.length>1?'<i class="pp">P'+p+'</i> ':'')+byp[p].map(esc).join(', ');}).join('<br>');}
+    var n=0;G.periods.forEach(function(p){n+=byP[p].length;});
+    var last=items.map(function(x){
+      var g={done:[],almost:[],finish:[],none:[]},missing=[];
+      G.periods.forEach(function(p){if(!who(x,p)){missing.push(p);return;}byP[p].forEach(function(s){g[status(x._rule,s.u,ix)].push({p:p,name:s.name});});});
+      var fix=missing.length?'<div class="miss">Not given to Period '+missing.join(', ')+' <button class="btn sm" data-give="'+esc(x.href)+'" data-to="'+missing.join(',')+'" data-title="'+esc(x.title||'')+'">Give it to Period '+missing.join(', ')+' too</button></div>':'';
+      return'<div class="item"><div class="t">'+esc(x.title||x.href)+'</div><div class="d">pushed '+esc(nice(x._d))+' · '+g.done.length+' done</div>'+fix+'<div class="cols">'+
+        '<div class="col c-done"><b>✓ Done '+g.done.length+'</b>'+names(g.done)+'</div><div class="col c-almost"><b>◑ Almost '+g.almost.length+'</b>'+names(g.almost)+'</div>'+
+        '<div class="col c-finish"><b>○ Need to finish '+g.finish.length+'</b>'+names(g.finish)+'</div><div class="col c-none"><b>Not started '+g.none.length+'</b>'+names(g.none)+'</div></div></div>';}).join('');
+    var newItems=G.c.charAt(0)==='p'?(PLAN.periods[G.periods[0]]||{}).items||[]:(PLAN.courses[G.c].items||[]);
+    var today=day(new Date().toISOString());
+    var news=newItems.map(function(it,i){
+      var left=G.periods.filter(function(p){return !pushes.some(function(x){return String(x.period)===p&&x.href===it.href&&day(x.created_at)>=today;});});
       return'<div class="new"><span class="t">🆕 '+esc(it.title)+'<br><a class="d" href="'+esc(it.href)+'" target="_blank">'+esc(it.href)+'</a></span>'+
-        (already?'<span class="pushed">✓ Pushed</span>':'<button class="btn sm" data-p="'+p+'" data-i="'+i+'">Push to Period '+p+'</button>')+'</div>';}).join('');
-    return'<div class="box"><h2>Period '+p+' <span class="muted" style="font-size:15px">· '+roster.length+(roster.length===1?' student':' students')+'</span></h2>'+
-      '<h3>Last work'+(pl.last?' · '+esc(nice(pl.last)):'')+'</h3>'+(last||'<p class="muted">No pushes in the last two weeks.</p>')+
-      (older?'<h3>Still open from earlier</h3>'+older:'')+
-      '<h3>New for '+esc(nice(planDay))+'</h3>'+(news||'<p class="muted">Nothing planned yet for this period.</p>')+
-      '</div>';
-  }
-  var cs=Object.keys(PLAN.courses||{}), html='';
-  cs.forEach(function(c){var C=PLAN.courses[c],mine=(C.periods||[]).filter(function(p){return byP[p];});
-    html+='<div class="course"><div class="chead"><h2>'+esc(C.name)+' · Periods '+esc((C.periods||[]).join(', '))+'</h2>'+(C.focus?'<span class="focus">Focus: '+esc(C.focus)+'</span>':'')+
-      '<label class="msgl">Message at the top of every '+esc(C.name)+' Assignments page<input type="text" id="msg-'+c+'" value="'+esc(C.message||'')+'" placeholder="e.g. Test on Thursday! Today: practice."></label></div>'+
-      mine.map(periodBox).join('')+'</div>';});
-  var rest=ps.filter(function(p){return !COURSE_OF[p];});
-  if(rest.length) html+='<div class="course"><div class="chead"><h2>Other periods</h2></div>'+rest.map(periodBox).join('')+'</div>';
-  $('out').innerHTML=html+'<p class="muted" style="font-size:13px">On each student\'s Assignments page: the message on top, then unfinished older work as "⏳ Finish this first", then the new work.</p>';
+        (left.length?'<button class="btn sm" data-c="'+G.c+'" data-i="'+i+'" data-to="'+left.join(',')+'">Push to Period'+(left.length>1?'s ':' ')+left.join(', ')+'</button>':'<span class="pushed">✓ Pushed</span>')+'</div>';}).join('');
+    return'<div class="course"><div class="chead"><h2>'+esc(G.name)+' <span class="muted" style="font-size:15px">· '+n+(n===1?' student':' students')+'</span></h2>'+(G.focus?'<span class="focus">Focus: '+esc(G.focus)+'</span>':'')+
+      (G.c.charAt(0)!=='p'?'<label class="msgl">Message at the top of every Assignments page in these periods<input type="text" id="msg-'+G.c+'" value="'+esc(G.msg||'')+'" placeholder="e.g. Test on Thursday! Today: practice."></label>':'')+'</div>'+
+      '<div class="box"><h3>Last work'+(lastDay?' · '+esc(nice(lastDay)):'')+'</h3>'+(last||'<p class="muted">No pushes in the last two weeks.</p>')+
+      '<h3>New for '+esc(nice(planDay))+'</h3>'+(news||'<p class="muted">Nothing planned yet.</p>')+'</div></div>';
+  }).join('')+'<p class="muted" style="font-size:13px">On each student\'s Assignments page: the message on top, then unfinished older work as "⏳ Finish this first", then the new work.</p>';
   allSum();
 }
 function pushRows(list){
-  return fetch(SUPA_URL+'/rest/v1/class_assignments',{method:'POST',headers:Object.assign(H(),{Prefer:'return=minimal'}),body:JSON.stringify(list.map(function(x){return{area:'site',period:x.p,href:x.it.href,title:x.it.title,note:msgOf(x.p),expires_at:null};}))})
+  return fetch(SUPA_URL+'/rest/v1/class_assignments',{method:'POST',headers:Object.assign(H(),{Prefer:'return=minimal'}),body:JSON.stringify(list.map(function(x){return{area:'site',period:x.p,href:x.it.href,title:x.it.title,note:x.note===undefined?msgOf(x.p):x.note,expires_at:null};}))})
     .then(function(r){if(!r.ok)throw 0;});
 }
-function waiting(){var out=[];Object.keys(PLAN.periods||{}).forEach(function(p){(PLAN.periods[p].items||[]).forEach(function(it,i){var b=document.querySelector('button[data-p="'+p+'"][data-i="'+i+'"]');if(b)out.push({p:p,i:i,it:it,b:b});});});return out;}
+function itemOf(b){var c=b.getAttribute('data-c'),i=+b.getAttribute('data-i');return c.charAt(0)==='p'?PLAN.periods[c.slice(1)].items[i]:PLAN.courses[c].items[i];}
+function rowsOf(b){var it=itemOf(b);return b.getAttribute('data-to').split(',').map(function(p){return{p:p,it:it};});}
+function waiting(){return [].slice.call(document.querySelectorAll('button[data-c]')).map(function(b){return{b:b,rows:rowsOf(b)};});}
 function allSum(){var w=waiting(),b=$('pushAll');
   if(!w.length){$('allSum').textContent='Everything planned is pushed. Students see it on their Assignments page now.';b.classList.add('hide');return;}
-  $('allSum').innerHTML=w.length+' new item'+(w.length>1?'s':'')+' for '+w.map(function(x){return'Period '+x.p;}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(', ')+'. One click puts them on every student\'s Assignments page. Unfinished older work stays above them as "Finish this first".';
+  var ps={};w.forEach(function(x){x.rows.forEach(function(r){ps[r.p]=1;});});
+  $('allSum').innerHTML='New work for Period'+(Object.keys(ps).length>1?'s ':' ')+Object.keys(ps).sort().join(', ')+'. One click puts it on every student\'s Assignments page.';
   b.disabled=false;b.classList.remove('hide');}
 $('pushAll').onclick=function(){var w=waiting(),b=this;if(!w.length)return;b.disabled=true;b.textContent='Pushing…';
-  pushRows(w).then(function(){w.forEach(function(x){x.b.outerHTML='<span class="pushed">✓ Pushed</span>';});b.textContent='Push everything to every Assignments page';allSum();})
+  var rows=[];w.forEach(function(x){rows=rows.concat(x.rows);});
+  pushRows(rows).then(function(){w.forEach(function(x){x.b.outerHTML='<span class="pushed">✓ Pushed</span>';});b.textContent='Push everything to every Assignments page';allSum();})
     .catch(function(){b.disabled=false;b.textContent='Could not push — try again';});};
 document.addEventListener('click',function(e){
-  var b=e.target.closest('button[data-p]');if(!b)return;
-  var p=b.getAttribute('data-p'),it=PLAN.periods[p].items[+b.getAttribute('data-i')];b.disabled=true;
-  pushRows([{p:p,it:it}]).then(function(){b.outerHTML='<span class="pushed">✓ Pushed</span>';allSum();}).catch(function(){b.disabled=false;b.textContent='Could not push — try again';});
+  var g=e.target.closest('button[data-give]');
+  if(g){g.disabled=true;var it={href:g.getAttribute('data-give'),title:g.getAttribute('data-title')};
+    pushRows(g.getAttribute('data-to').split(',').map(function(p){return{p:p,it:it,note:null};})).then(function(){load();}).catch(function(){g.disabled=false;g.textContent='Could not push — try again';});return;}
+  var b=e.target.closest('button[data-c]');if(!b)return;b.disabled=true;
+  pushRows(rowsOf(b)).then(function(){b.outerHTML='<span class="pushed">✓ Pushed</span>';allSum();}).catch(function(){b.disabled=false;b.textContent='Could not push — try again';});
 });
 function open(){ $('gate').classList.add('hide'); $('main').classList.remove('hide'); load(); }
 $('pwGo').onclick=function(){ if($('pw').value===PW){ try{sessionStorage.setItem('gal_teacher','1');}catch(e){} open(); } else $('pwErr').textContent='Wrong password.'; };
