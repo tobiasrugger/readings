@@ -26,6 +26,7 @@ header a{color:#fff;opacity:.85;font-size:.8rem}
 .controls select,.controls input{padding:6px 8px;border:1px solid var(--edge);border-radius:8px;font:inherit;font-size:.84rem;background:#fff}
 .tally{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
 .tally div{background:#fff;border:1px solid var(--edge);border-radius:10px;padding:7px 11px;font-size:.74rem;min-width:100px}
+.notag{display:block;margin:3px auto 0;width:max-content;font-size:.6rem;font-weight:700;color:#6b7b74;background:#eef1ef;border:1px solid #c9d2cd;border-radius:6px;padding:0 5px}
 .tally b{display:block;font-size:1.15rem;color:var(--pine)}
 .gridwrap{overflow:auto;background:#fff;border:1px solid var(--edge);border-radius:12px;max-height:78vh}
 table{border-collapse:separate;border-spacing:0;font-size:.8rem;min-width:100%}
@@ -475,6 +476,22 @@ function oldBand(p){
   p=Math.round(p);
   for(var i=0;i<OLD_BANDS.length;i++) if(p>=OLD_BANDS[i][0]) return OLD_BANDS[i][1];
   return 0;
+}
+/* ---- T-532 course tags (Toby, Dec 7) -----------------------------
+   Filtering to 101 used to hide every UNTAGGED activity (Story Checks, reels…)
+   while Toby was grading. Now nothing disappears from a course view:
+     101 view = tagged 101 + tagged 'both' + untagged
+     103 view = tagged 103 + tagged 'both' + untagged
+     any other choice = that tag + untagged
+   An untagged column carries a small grey "no course tag" mark. */
+function courseTag(slug,c){
+  var a=activities[slug]||{};
+  return String(a.course||(c&&c.course)||'').trim().toLowerCase();
+}
+function courseOK(tag,course){
+  if(!course || !tag) return true;
+  if(tag===course) return true;
+  return (course==='101'||course==='103') && tag==='both';
 }
 function byCellOf(s,slug){ return view && view.byCell ? view.byCell[s.email+'|'+slug] : null; }
 function bandClass(b){ return b==null?'g0': b>=4.5?'g45': b>=3?'g1': b==2?'g2': b==1?'g3':'g0'; }
@@ -951,7 +968,7 @@ function render(){
 
   var use=cells.filter(function(c){
     var a=activities[c.slug]||{};
-    if(course&&(c.course||a.course||'both')!==course)return false;
+    if(!courseOK(courseTag(c.slug,c),course))return false;   // T-532
     if(unit&&(c.unit||a.unit||'(untagged)')!==unit)return false;
     if(cutoff&&c.last_at&&Date.parse(c.last_at)<cutoff)return false;
     return true;
@@ -968,7 +985,7 @@ function render(){
     if(per==='none' ? x.period!=='all' : (per && x.period!=='all' && x.period!==per)) return;
     if(cutoff && x.at && Date.parse(x.at)<cutoff) return;
     var a=activities[x.slug]||{};
-    if(course&&(a.course||'both')!==course) return;
+    if(!courseOK(courseTag(x.slug,null),course)) return;   // T-532
     if(unit&&(a.unit||'(untagged)')!==unit) return;
     pushed[x.slug]=x.title||pushed[x.slug]||'';
   });
@@ -981,6 +998,7 @@ function render(){
   }
   buildReqMax();
   view={rows:rows,cols:cols,byCell:byCell};
+  function byCellAny(sl){ for(var k in byCell){ if(byCell[k].slug===sl) return byCell[k]; } return null; }
 
   var h='<thead><tr class="synrow"><th class="corner"></th><th class="corner" style="left:auto"></th><th></th>';
   cols.forEach(function(sl){ var w=stampWhen(rows,sl);
@@ -990,7 +1008,8 @@ function render(){
   cols.forEach(function(s){var a=activities[s]||{}, x=isExtras(s);
     h+='<th class="act'+(x?' xcol':'')+'" data-slug="'+esc(s)+'" title="'+esc(x?(s+' — optional work; not part of the average'):(s+' — click to copy for Synergy'))+'">'+
        esc(a.title||pushed[s]||s)+'<small>'+esc(a.unit||'')+'</small>'+(x?'<em>optional \u00b7 not in the average</em>':'')+
-       (s in pushed?'<span class="pushtag" title="Pushed to this period from the Push page">pushed</span>':'')+'</th>';});
+       (s in pushed?'<span class="pushtag" title="Pushed to this period from the Push page">pushed</span>':'')+
+       (courseTag(s,byCellAny(s))?'':'<span class="notag" title="This activity has no course tag (101 / 103 / both), so it shows in every course view">no course tag</span>')+'</th>';});
   h+='</tr></thead><tbody>';
   var done=0,total=0,newN=0;
   rows.forEach(function(s){

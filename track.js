@@ -355,6 +355,11 @@
       sort_order: META.sort_order || 600
     };
     if (typeof window.GAL_MAX === 'number') row.max_score = window.GAL_MAX;
+    /* T-532 (Dec 7): send the course tag ONLY when the page sets a real one.
+       A blank course is never sent: this upsert merges, so leaving the column
+       out keeps the tag Toby set by SQL; sending '' would wipe it. */
+    var crs = String(((window.GAL_META || META).course) || '').trim().toLowerCase();
+    if (crs === '101' || crs === '103' || crs === 'both') row.course = crs;
     return fetch(SUPA_URL + '/rest/v1/activities?on_conflict=slug', {
       method: 'POST',
       headers: H({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
