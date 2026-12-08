@@ -670,4 +670,7 @@
     /* T-432: a sign-in resumed from earlier in this class period */
     if (!q) setTimeout(function () { pfillFromSignIn(null); }, 2500);
   } catch (e) {}
+
+  /* T-561: class-time presence (presence/presence.js, owned by the Teacher Home chat). It skips teacher pages and ?view=teacher by itself. */
+  try { if (!document.querySelector('script[src*="/presence/presence.js"]')) { var ps = document.createElement('script'); ps.src = '/readings/presence/presence.js'; ps.async = true; (document.head || document.documentElement).appendChild(ps); } } catch (e) {}
 })();
