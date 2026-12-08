@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class time — Mr. Toby</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<!-- T-561 (Dec 8 2026): how much of each class period every student had our work on screen.
+     Data: student_presence (one row per student per minute while a Galileo page is the tab on screen; presence/presence.js via track.js).
+     Reads only, except the ✓ Absent ticks (gal_settings key presence_absent). Owner: Teacher Home chat. -->
+<script src="/readings/grade04.js"></script>
+<script src="/readings/home/bells.js"></script>
+<style>
+:root{--ink:#22302b;--muted:#5d6b66;--line:2px solid #22302b;--green:#1F4D3D;--paper:#fbfaf6;--asg:#2f9e63;--oth:#5b8fd6;--off:#d9dcd6;--away:#f0b44c}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,system-ui,sans-serif;color:var(--ink);background:#e9ece6}
+.gate{position:fixed;inset:0;background:#1F4D3D;display:flex;align-items:center;justify-content:center;z-index:50}
+.gbox{background:#fff;border:var(--line);border-radius:16px;padding:24px;width:min(340px,92vw)}
+.gbox input{width:100%;padding:10px;border:var(--line);border-radius:10px;font:inherit;margin:8px 0}
+.btn{font:inherit;font-weight:800;border:var(--line);border-radius:10px;background:#fff;padding:5px 12px;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.btn.go,.btn.on{background:var(--green);color:#fff}
+header{background:var(--green);color:#fff;padding:52px 18px 12px;border-bottom:3px solid #12302a}
+@media(min-width:760px){header{padding:14px 18px 12px 170px}}
+header h1{margin:0 0 8px;font-size:1.45rem;font-weight:900}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl .grp{display:flex;gap:4px;align-items:center;background:rgba(255,255,255,.12);border-radius:12px;padding:4px}
+.ctl button{font:inherit;font-weight:900;border:2px solid #fff;background:transparent;color:#fff;border-radius:9px;padding:3px 10px;cursor:pointer}
+.ctl button.on{background:#fff;color:var(--green)}
+.wk{font-weight:900;padding:0 6px}
+main{padding:16px;max-width:1400px;margin:0 auto}
+.box{background:#fff;border:var(--line);border-radius:14px;box-shadow:0 4px 0 rgba(0,0,0,.18);padding:12px 14px;margin-bottom:14px}
+.mut{color:var(--muted)}.small{font-size:.86rem}
+table.t{width:100%;border-collapse:collapse;font-size:.93rem}
+table.t th{text-align:left;font-size:.76rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);border-bottom:2px solid #22302b;padding:5px 6px}
+table.t td{border-bottom:1.5px solid #dfe3dd;padding:6px;vertical-align:middle}
+td.nm{font-weight:900;white-space:nowrap}
+.cell{cursor:pointer;min-width:110px}
+.sbar{display:flex;height:12px;border:1.5px solid #22302b;border-radius:99px;overflow:hidden;background:var(--off)}
+.sbar i{display:block;height:100%}
+.sbar .a{background:var(--asg)}.sbar .o{background:var(--oth)}.sbar .w{background:var(--away)}
+.num{font-size:.8rem;font-weight:800;margin-top:2px}
+.tag{display:inline-block;font-size:.75rem;font-weight:900;border-radius:8px;padding:1px 6px;border:1.5px solid}
+.tag.ns{border-color:#b3261e;color:#b3261e;background:#fde3df}.tag.ab{border-color:#5d6b66;color:#5d6b66;background:#eee}.tag.nt{border-color:#aaa;color:#888}
+.abs{font:inherit;font-size:.72rem;font-weight:800;border:1.5px solid #5d6b66;background:#fff;border-radius:7px;padding:0 5px;cursor:pointer;margin-left:4px}
+.wkp{font-weight:900;font-size:1.05rem}
+.strip{display:flex;height:22px;border:1.5px solid #22302b;border-radius:6px;overflow:hidden;margin:6px 0}
+.strip i{flex:1;border-right:1px solid rgba(255,255,255,.5)}
+.strip i.a{background:var(--asg)}.strip i.o{background:var(--oth)}.strip i.w{background:var(--away)}.strip i.n{background:var(--off)}.strip i.s{background:#f4f4f1}
+.legend span{display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:.86rem;font-weight:800}
+.legend b{display:inline-block;width:14px;height:14px;border:1.5px solid #22302b;border-radius:4px}
+.rep{border:var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:#fff;page-break-inside:avoid;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.rep h3{margin:0 0 6px;font-size:1.15rem}
+.rep .big{font-size:1.7rem;font-weight:900}
+.rep ul{margin:6px 0 0 18px;padding:0}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.days span{border:1.5px solid #22302b;border-radius:8px;padding:2px 8px;font-size:.85rem;font-weight:800}
+@media print{header,.noprint,#gal04-back{display:none!important}body{background:#fff}main{padding:0}.rep{box-shadow:none;margin:0 0 10px;height:48vh;overflow:hidden}.box{box-shadow:none}}
+</style></head>
+<body>
+<div class="gate" id="gate"><form class="gbox" id="gform"><h2 style="margin:0">⏱ Class time</h2><p class="mut">Mr. Toby's page.</p><input id="pw" type="password" placeholder="Password" autofocus><p id="perr" style="color:#b3261e;font-weight:800"></p><button class="btn go" style="width:100%">Open</button></form></div>
+<header>
+  <h1>⏱ Class time — who had our work on screen</h1>
+  <div class="ctl">
+    <div class="grp" id="pers"></div>
+    <div class="grp"><button type="button" id="prev">◀</button><span class="wk" id="wkLabel"></span><button type="button" id="next">▶</button></div>
+    <div class="grp" id="views"><button type="button" data-v="class" class="on">Class</button><button type="button" data-v="rep">Student reports</button></div>
+  </div>
+</header>
+<main id="main"><div class="box">Loading…</div></main>
+
+<script>
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PASS='galileo2026', R='/readings/', B=window.GAL_BELLS;
+var TEACH=['1','3','4','5','6'], SETTLE=5;      // first 5 minutes of a period = settling in, not counted
+function $(id){return document.getElementById(id);}
+function H(x){var h={apikey:KEY,Authorization:'Bearer '+KEY};for(var k in (x||{}))h[k]=x[k];return h;}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function getAll(path){var out=[],from=0,step=1000;function next(){return fetch(SUPA_URL+'/rest/v1/'+path,{headers:H({Range:from+'-'+(from+step-1),'Range-Unit':'items'})}).then(function(r){if(!r.ok)throw new Error(path.split('?')[0]+' '+r.status);return r.json();}).then(function(rows){out=out.concat(rows||[]);if(rows&&rows.length===step){from+=step;return next();}return out;});}return next();}
+function soft(p){return p.catch(function(){return null;});}
+function lp(e){return String(e||'').trim().toLowerCase().split('@')[0];}
+var ALIAS={};function canon(e){var k=lp(e);return ALIAS[k]||k;}
+/* Los Angeles clock helpers */
+function laParts(ms){var o={};new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(ms)).forEach(function(x){o[x.type]=x.value;});return {ds:o.year+'-'+o.month+'-'+o.day,m:(+o.hour%24)*60+(+o.minute)};}
+function todayDs(){return laParts(Date.now()).ds;}
+function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function mondayOf(ds){var d=new Date(ds+'T12:00:00Z'),w=d.getUTCDay();return addDays(ds,w===0?-6:1-w);}
+function dayName(ds){return new Date(ds+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});}
+function mins(hm){var a=hm.split(':');return +a[0]*60+(+a[1]);}
+function hm(m){var h=Math.floor(m/60),mm=m%60;return ((h+11)%12+1)+':'+(mm<10?'0':'')+mm;}
+/* the instant (ms) when a LA wall-clock minute happens: search the offset (PST/PDT) */
+function laMs(ds,m){for(var off=7;off<=8;off++){var t=Date.parse(ds+'T00:00:00Z')+(m+off*60)*60000;var p=laParts(t);if(p.ds===ds&&p.m===m)return t;}return Date.parse(ds+'T00:00:00Z')+(m+8*60)*60000;}
+
+var STU={},PRES={},PUSH=[],ABS={},FIRST=null,WEEK=mondayOf(todayDs()),PER=null,VIEW='class',OPEN={};
+function slugBase(h){var p=String(h||'').split('?')[0].split('#')[0];return p.replace(/^https?:\/\/[^/]+/,'').replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');}
+function sameWork(a,b){a=String(a||'');b=String(b||'');return !!a&&!!b&&(a===b||a.indexOf(b+'/')===0||b.indexOf(a+'/')===0);}
+function loadBase(){
+  return Promise.all([getAll('students?select=email,first_name,last_name,period,roster_order,kind'),soft(getAll('student_aliases?select=alias_email,email')),
+    soft(getAll('class_assignments?area=eq.site&select=period,href,title,created_at,expires_at')),
+    soft(fetch(SUPA_URL+'/rest/v1/gal_settings?key=eq.presence_absent&select=value',{headers:H()}).then(function(r){return r.json();})),
+    soft(fetch(SUPA_URL+'/rest/v1/student_presence?select=minute&order=minute.asc&limit=1',{headers:H()}).then(function(r){return r.ok?r.json():null;}))])
+  .then(function(r){
+    ALIAS={};(r[1]||[]).forEach(function(a){var x=lp(a.alias_email),y=lp(a.email);if(x&&y&&x!==y)ALIAS[x]=y;});
+    STU={};(r[0]||[]).forEach(function(s){if(!s.period||/^(test|teacher|ta)$/i.test(String(s.kind||'')))return;var k=canon(s.email);if(STU[k])return;STU[k]={u:k,first:s.first_name||k,last:s.last_name||'',period:String(s.period),ro:s.roster_order==null?null:+s.roster_order};});
+    PUSH=(r[2]||[]).map(function(x){return {period:String(x.period),sl:slugBase(x.href),title:x.title,from:Date.parse(x.created_at),to:x.expires_at?Date.parse(x.expires_at):Infinity};});
+    ABS=(r[3]&&r[3][0]&&r[3][0].value)||{};
+    FIRST=r[4]&&r[4][0]?laParts(Date.parse(r[4][0].minute)).ds:null;
+  });
+}
+function loadWeek(){
+  var a=laMs(WEEK,0),b=laMs(addDays(WEEK,5),0);
+  return getAll('student_presence?select=email,minute,page,title,focus&minute=gte.'+encodeURIComponent(new Date(a).toISOString())+'&minute=lt.'+encodeURIComponent(new Date(b).toISOString())+'&order=minute.asc')
+  .then(function(rows){PRES={};rows.forEach(function(r){var u=canon(r.email),t=Date.parse(r.minute);(PRES[u]=PRES[u]||{})[Math.floor(t/60000)]=r;});})
+  .catch(function(e){PRES=null;throw e;});
+}
+function stuIn(p){return Object.keys(STU).map(function(k){return STU[k];}).filter(function(s){return s.period===p;}).sort(function(a,b){if(a.ro!=null&&b.ro!=null)return a.ro-b.ro;return (a.first+a.last).localeCompare(b.first+b.last);});}
+function slotFor(ds,p){var L=B.forDate(ds);for(var i=0;i<L.length;i++)if(L[i].p===p)return L[i];return null;}
+function assignedAt(p,page,t){var pb=slugBase('/readings/'+String(page||'').split('?')[0]);return PUSH.some(function(x){return (x.period===p||x.period==='all')&&t>=x.from&&t<x.to&&sameWork(x.sl,pb);});}
+/* one student, one class meeting → minute codes: a assigned, o other Galileo page, w page open but another window in front, n nothing */
+function meeting(u,p,ds){
+  var sl=slotFor(ds,p);if(!sl)return null;
+  var s=mins(sl.s)+SETTLE,e=mins(sl.e),now=laParts(Date.now()),codes=[],t0=laMs(ds,s);
+  if(ds>now.ds)return {future:true,sl:sl};
+  var end=(ds===now.ds)?Math.min(e,now.m):e;
+  if(end<=s)return {future:true,sl:sl};
+  var mine=(PRES&&PRES[u])||{},cnt={a:0,o:0,w:0,n:0},pages={};
+  for(var m=s;m<end;m++){var t=t0+(m-s)*60000,r=mine[Math.floor(t/60000)],c='n';
+    if(r){c=r.focus===false?'w':(assignedAt(p,r.page,t)?'a':'o');pages[r.title||r.page]=(pages[r.title||r.page]||0)+1;}
+    codes.push(c);cnt[c]++;}
+  var tot=codes.length,longest=0,ls=0,run=0,rs=0;
+  codes.forEach(function(c,i){if(c==='n'){if(!run)rs=i;run++;if(run>longest){longest=run;ls=rs;}}else run=0;});
+  return {sl:sl,codes:codes,cnt:cnt,tot:tot,none:cnt.n===tot,longest:longest,longFrom:s+ls,pages:pages,partial:end<e,start:s};
+}
+function absKey(ds,p,u){return ds+'|'+p+'|'+u;}
+function weekDays(){var d=[];for(var i=0;i<5;i++)d.push(addDays(WEEK,i));return d;}
+function tracked(ds){return FIRST&&ds>=FIRST;}
+function sum(u,p){
+  var t={a:0,o:0,w:0,n:0,tot:0,days:[],absent:0,nosign:0,longest:0,longAt:''};
+  weekDays().forEach(function(ds){
+    if(!tracked(ds))return;var M=meeting(u,p,ds);if(!M||M.future)return;
+    if(ABS[absKey(ds,p,u)]){t.absent++;t.days.push({ds:ds,ab:true});return;}
+    if(M.none)t.nosign++;
+    ['a','o','w','n'].forEach(function(k){t[k]+=M.cnt[k];});t.tot+=M.tot;
+    if(M.longest>t.longest){t.longest=M.longest;t.longAt=dayName(ds).split(',')[0]+' '+hm(M.longFrom)+'–'+hm(M.longFrom+M.longest);}
+    t.days.push({ds:ds,M:M});
+  });
+  return t;
+}
+function pc(x,tot){return tot?Math.round(100*x/tot):0;}
+function bar(c,tot){return '<div class="sbar"><i class="a" style="width:'+pc(c.a,tot)+'%"></i><i class="o" style="width:'+pc(c.o,tot)+'%"></i><i class="w" style="width:'+pc(c.w,tot)+'%"></i></div>';}
+
+function paintPers(){
+  var cur=(function(){var n=laParts(Date.now()),L=B.forDate(n.ds);for(var i=0;i<L.length;i++){if(TEACH.indexOf(L[i].p)>=0&&n.m>=mins(L[i].s)-5&&n.m<mins(L[i].e))return L[i].p;}return null;})();
+  if(!PER)PER=cur||TEACH[0];
+  $('pers').innerHTML=TEACH.map(function(p){return '<button type="button" data-p="'+p+'" class="'+(p===PER?'on':'')+'">P'+p+'</button>';}).join('');
+  $('wkLabel').textContent='Week of '+dayName(WEEK);
+}
+$('pers').onclick=function(e){var b=e.target.closest('button');if(!b)return;PER=b.dataset.p;paintPers();paint();};
+$('views').onclick=function(e){var b=e.target.closest('button');if(!b)return;VIEW=b.dataset.v;[].forEach.call($('views').children,function(x){x.classList.toggle('on',x===b);});paint();};
+$('prev').onclick=function(){WEEK=addDays(WEEK,-7);go();};
+$('next').onclick=function(){WEEK=addDays(WEEK,7);go();};
+
+var LEG='<div class="legend small"><span><b style="background:var(--asg)"></b>on the assigned work</span><span><b style="background:var(--oth)"></b>on another Galileo page</span><span><b style="background:var(--away)"></b>our page open, another window in front</span><span><b style="background:var(--off)"></b>nothing of ours on screen</span></div>';
+function paint(){
+  if(PRES===null){$('main').innerHTML='<div class="box"><b>The class-time table isn\'t set up yet.</b> Run the SQL from the Teacher Home chat in Supabase, then reload.</div>';return;}
+  var kids=stuIn(PER),days=weekDays();
+  if(!FIRST){$('main').innerHTML='<div class="box"><b>No class-time data yet.</b> Tracking starts the first time a signed-in student has a Galileo page on screen. Come back after a class.</div>';return;}
+  var note='<p class="small mut noprint">Tracking started '+dayName(FIRST)+'. Each class period, the first '+SETTLE+' minutes (settling in) are not counted. A student counts as "on screen" only while a Galileo page is the tab they are looking at. Tick ✓ Absent on a "no sign" day and that day leaves the percentages.</p>';
+  if(VIEW==='rep'){paintReports(kids,note);return;}
+  var h='<div class="box">'+LEG+note+'<table class="t"><tr><th>Student</th>'+days.map(function(ds){var sl=slotFor(ds,PER);return '<th>'+dayName(ds).split(',')[0]+(sl?'<br><span style="text-transform:none">'+hm(mins(sl.s))+'–'+hm(mins(sl.e))+'</span>':'<br>no class')+'</th>';}).join('')+'<th>Week</th></tr>';
+  kids.forEach(function(s){
+    h+='<tr><td class="nm">'+esc(s.first)+' '+esc(s.last)+'</td>';
+    days.forEach(function(ds){
+      var M=meeting(s.u,PER,ds),k=absKey(ds,PER,s.u);
+      if(!M){h+='<td class="mut small">—</td>';return;}
+      if(M.future){h+='<td></td>';return;}
+      if(!tracked(ds)){h+='<td><span class="tag nt">not tracked yet</span></td>';return;}
+      if(ABS[k]){h+='<td><span class="tag ab">absent</span><button class="abs" data-k="'+k+'">undo</button></td>';return;}
+      if(M.none){h+='<td><span class="tag ns">no sign all period</span><button class="abs" data-k="'+k+'">✓ Absent</button></td>';return;}
+      var on=M.cnt.a+M.cnt.o;
+      h+='<td class="cell" data-open="'+s.u+'|'+ds+'">'+bar(M.cnt,M.tot)+'<div class="num">'+pc(on,M.tot)+'% on screen · '+pc(M.cnt.a,M.tot)+'% assigned'+(M.partial?' (so far)':'')+'</div></td>';
+    });
+    var W=sum(s.u,PER),on=W.a+W.o;
+    h+='<td>'+(W.tot?'<div class="wkp">'+pc(on,W.tot)+'%</div><div class="small mut">'+pc(W.a,W.tot)+'% assigned</div>':'<span class="mut small">—</span>')+'</td></tr>';
+    days.forEach(function(ds){if(OPEN[s.u+'|'+ds]){var M=meeting(s.u,PER,ds);if(M&&M.codes)h+='<tr><td></td><td colspan="6">'+strip(M)+'</td></tr>';}});
+  });
+  h+='</table></div>';
+  $('main').innerHTML=h;
+}
+function strip(M){
+  var top=Object.keys(M.pages).sort(function(a,b){return M.pages[b]-M.pages[a];}).slice(0,4);
+  return '<div class="small"><b>'+hm(M.start)+'</b> → <b>'+hm(M.start+M.codes.length)+'</b> · one block = one minute'+(M.longest>=3?' · longest stretch with nothing on screen: <b>'+M.longest+' min</b> from '+hm(M.longFrom):'')+'</div>'+
+    '<div class="strip">'+M.codes.map(function(c,i){return '<i class="'+c+'" title="'+hm(M.start+i)+'"></i>';}).join('')+'</div>'+
+    (top.length?'<div class="small mut">Pages: '+top.map(function(t){return esc(t)+' ('+M.pages[t]+' min)';}).join(' · ')+'</div>':'');
+}
+function paintReports(kids,note){
+  var h='<div class="box noprint">'+note+'<button class="btn go" onclick="window.print()">🖨️ Print (2 per page)</button> <span class="small mut">Not part of the progress reports yet. Share them on their own for now.</span></div>';
+  kids.forEach(function(s){
+    var W=sum(s.u,PER),on=W.a+W.o,cls=W.tot;
+    h+='<div class="rep"><h3>'+esc(s.first)+' '+esc(s.last)+' · Period '+esc(PER)+' · week of '+dayName(WEEK)+'</h3>';
+    if(!cls){h+='<p class="mut">No class time to count this week'+(W.absent?' ('+W.absent+' day'+(W.absent>1?'s':'')+' absent)':'')+'.</p></div>';return;}
+    h+='<div class="big">'+pc(on,cls)+'% <span style="font-size:1rem">of class time with our class work on screen</span></div>'+
+      '<ul>'+
+      '<li>Class time counted: <b>'+cls+' minutes</b>'+(W.absent?' (absent days not counted: '+W.absent+')':'')+'.</li>'+
+      '<li>On the assigned work: <b>'+pc(W.a,cls)+'%</b> ('+W.a+' min). On other Galileo pages: <b>'+pc(W.o,cls)+'%</b> ('+W.o+' min).</li>'+
+      '<li>Nothing from our class on screen: <b>'+pc(W.n+W.w,cls)+'%</b> ('+(W.n+W.w)+' min).'+(W.longest>=5?' Longest stretch: <b>'+esc(W.longAt)+'</b> ('+W.longest+' min).':'')+'</li>'+
+      (W.nosign?'<li>'+W.nosign+' class'+(W.nosign>1?'es':'')+' with no sign of you at all (not marked absent).</li>':'')+
+      '</ul><div class="days">'+W.days.map(function(d){return '<span>'+dayName(d.ds).split(',')[0]+': '+(d.ab?'absent':(d.M.none?'no sign':pc(d.M.cnt.a+d.M.cnt.o,d.M.tot)+'%'))+'</span>';}).join('')+'</div>'+
+      '<p class="small" style="margin:8px 0 0">'+(pc(on,cls)>=80?'Great focus this week. Keep it up!':pc(on,cls)>=50?'Good start. Try to keep the class page open the whole period.':'Our class work was not on your screen for much of class. Let\'s talk about what got in the way.')+'</p></div>';
+  });
+  $('main').innerHTML=h;
+}
+$('main').addEventListener('click',function(e){
+  var a=e.target.closest('.abs');
+  if(a){var k=a.dataset.k;a.disabled=true;
+    fetch(SUPA_URL+'/rest/v1/gal_settings?key=eq.presence_absent&select=value',{headers:H()}).then(function(r){return r.json();}).then(function(rows){
+      var v=(rows&&rows[0]&&rows[0].value)||{};if(v[k])delete v[k];else v[k]=1;
+      return fetch(SUPA_URL+'/rest/v1/gal_settings?on_conflict=key',{method:'POST',headers:H({'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify([{key:'presence_absent',value:v,updated_at:new Date().toISOString()}])}).then(function(r){if(!r.ok)throw new Error(r.status);ABS=v;paint();});
+    }).catch(function(err){a.disabled=false;alert('Not saved ('+err.message+')');});
+    return;}
+  var c=e.target.closest('.cell');if(c){OPEN[c.dataset.open]=!OPEN[c.dataset.open];paint();}
+});
+function go(){paintPers();$('main').innerHTML='<div class="box">Loading the week…</div>';loadWeek().then(paint,paint);}
+function start(){$('gate').style.display='none';loadBase().then(go).catch(function(e){$('main').innerHTML='<div class="box">Can\'t reach the server ('+esc(e.message)+').</div>';});setInterval(function(){if(WEEK===mondayOf(todayDs()))loadWeek().then(paint,paint);},120000);}
+var REM=false;try{REM=localStorage.getItem('home_ok')==='1';}catch(e){}
+$('gform').onsubmit=function(e){e.preventDefault();if($('pw').value===PASS){try{localStorage.setItem('home_ok','1');}catch(x){}start();}else $('perr').textContent='Not right — try again.';};
+if(REM)start();
+</script>
+</body></html>
