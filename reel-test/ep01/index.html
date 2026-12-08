@@ -661,8 +661,13 @@ window.__T266=1;
 
 /* ======================= TRANSLATION ======================= */
 var TRC={};
+/* T-565: words the translator gets wrong on their own ("character" came back as 字符, a written character). Checked before translate(). */
+var FIXED_WORDS={character:{'zh-CN':'角色',yue:'角色',es:'personaje',ar:'شخصية',vi:'nhân vật',th:'ตัวละคร',ne:'पात्र',fr:'personnage',ko:'등장인물',tl:'tauhan',ru:'персонаж',hi:'पात्र',ur:'کردار',so:'jilaa',ary:'شخصية'}};
+FIXED_WORDS.characters=FIXED_WORDS.character;
+function fixedWord(w,lg){ var e=FIXED_WORDS[String(w).toLowerCase()]; return e&&e[lg]?e[lg]:''; }
 function translate(text,mode,ctx,cb){
   var lg=ME.lang; if(!lg){cb('');return;}
+  if(mode==='word'){ var fx=fixedWord(text,lg); if(fx){cb(fx);return;} }
   var key=lg+'|'+mode+'|'+text+'|'+(ctx||''); if(TRC[key]!==undefined){cb(TRC[key]);return;}
   var u=PROXY+'?action=translate&mode='+mode+'&idiom='+encodeURIComponent(text)+'&meaning='+encodeURIComponent(ctx||'')+'&lang='+encodeURIComponent(lg);
   var done=false,ctl=window.AbortController?new AbortController():null;
@@ -1250,7 +1255,7 @@ function xSummary(box){
 function factsFor(id){ return FACTS.filter(function(f){return f[1].indexOf(id)>=0;}); }
 function xDescribe(box){
   var x=S.ext.describe||(S.ext.describe={who:null,inBox:[],text:'',tries:0});
-  var h='<p class="dir" translate="no">'+tapWords('Choose one character.')+'</p><div class="who">'+CHARS.map(function(c){return '<button data-c="'+c+'" class="'+(x.who===c?'sel':'')+'"'+(x.checked?' disabled':'')+'>'+charPic(c)+'<span translate="no">'+CAST_NAME[c]+'</span></button>';}).join('')+'</div>';
+  var h='<p class="dir" translate="no">'+tapWords('Choose one character (a person in the story).')+'</p><div class="who">'+CHARS.map(function(c){return '<button data-c="'+c+'" class="'+(x.who===c?'sel':'')+'"'+(x.checked?' disabled':'')+'>'+charPic(c)+'<span translate="no">'+CAST_NAME[c]+'</span></button>';}).join('')+'</div>';
   if(x.who){
     if(!x.bank){ var mine=factsFor(x.who).slice(0); mine.sort(function(){return Math.random()-.5;}); mine=mine.slice(0,4); var other=FACTS.filter(function(f){return f[1].indexOf(x.who)<0;}); other.sort(function(){return Math.random()-.5;}); x.bank=mine.concat(other.slice(0,4)).map(function(f){return f[0];}).sort(function(){return Math.random()-.5;}); }
     var name=CAST_NAME[x.who];
@@ -1268,7 +1273,7 @@ function xDescribe(box){
 }
 function xCompare(box){
   var x=S.ext.compare||(S.ext.compare={pair:null,place:{},text:'',tries:0});
-  var h='<p class="dir" translate="no">'+tapWords('Choose two characters.')+'</p><div class="pairs">'+PAIRS.map(function(p){return '<label><input type="radio" name="pair" value="'+p.id+'"'+(x.pair===p.id?' checked':'')+(x.checked?' disabled':'')+'> <span translate="no">'+CAST_NAME[p.a]+' and '+CAST_NAME[p.b]+'</span></label>';}).join('')+'</div>';
+  var h='<p class="dir" translate="no">'+tapWords('Choose two characters (people in the story).')+'</p><div class="pairs">'+PAIRS.map(function(p){return '<label><input type="radio" name="pair" value="'+p.id+'"'+(x.pair===p.id?' checked':'')+(x.checked?' disabled':'')+'> <span translate="no">'+CAST_NAME[p.a]+' and '+CAST_NAME[p.b]+'</span></label>';}).join('')+'</div>';
   var P=PAIRS.filter(function(p){return p.id===x.pair;})[0];
   if(P){
     if(!x.bank){ x.bank=P.chips.map(function(c){return c[0];}).sort(function(){return Math.random()-.5;}); }
@@ -1334,12 +1339,12 @@ function nxExt(k,box){
     if(PRACTICE&&x.right<5) return {t:'Move the cards that are wrong. Then tap Check.',el:$('ordGo')};
     return {t:FIN,el:null}; }
   if(k==='summary'){ var n=(x.text||'').trim()?(x.text||'').trim().split(/\s+/).length:0; return n<25?{t:'Write your summary in the box.',el:$('sumT')}:{t:FIN,el:null}; }
-  if(k==='describe'){ if(!x.who) return {t:'Choose one character.',el:qs('.who',box)};
+  if(k==='describe'){ if(!x.who) return {t:'Choose one character (a person in the story).',el:qs('.who',box)};
     if(!x.checked) return (x.inBox||[]).length?{t:'Tap Check.',el:$('dGo')}:{t:'Tap the true sentences.',el:qs('.bank',box)};
     if(PRACTICE&&x.auto<4&&$('dGo')) return {t:'Change your choices. Then tap Check.',el:$('dGo')};
     if((x.text||'').trim().length<=10) return {t:'Now write about '+CAST_NAME[x.who]+'.',el:$('dT')};
     return {t:FIN,el:null}; }
-  if(k==='compare'){ if(!x.pair) return {t:'Choose two characters.',el:qs('.pairs',box)};
+  if(k==='compare'){ if(!x.pair) return {t:'Choose two characters (people in the story).',el:qs('.pairs',box)};
     var un=qs('.bank [data-chip]',box);
     if(un) return x.sel!=null?{t:'Now tap a circle.',el:qs('.venn',box)}:{t:'Tap a sentence.',el:un};
     if(!x.checked) return {t:'Tap Check.',el:$('cGo')};
