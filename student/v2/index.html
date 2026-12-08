@@ -572,6 +572,8 @@ body.v2 #speakCard, body.v2 #workCard, body.v2 #factsCard, body.v2 #aboutCard, b
 .v2row{display:flex;gap:12px;align-items:center;justify-content:space-between;background:#fff;border:2px solid var(--plum-dk);border-left:9px solid #e2a42b;border-radius:12px;padding:9px 14px;margin:8px 0}
 .v2row .num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--plum-dk);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
 .v2row .tx{flex:1;min-width:0}
+body.v2 .topstrip .gbox span{display:block;line-height:1.25;margin-top:3px}
+body.v2 .topstrip .gbox{flex:1 1 120px}
 .v2th{flex:none;width:72px;height:54px;border:2px solid var(--plum-dk);border-radius:10px;overflow:hidden;display:block}.v2th svg{display:block;width:100%;height:100%}
 .v2row .pt{font-weight:900;font-size:1.12rem;color:var(--plum-dk)}
 .v2row.kid{margin-left:44px;padding:7px 12px}.v2row.kid .pt{font-size:1rem}
@@ -2036,7 +2038,7 @@ function translatePage(){
 
 /* T-267: activity titles in the green band keep English on top and get a small home-language line under them.
    Word tiles, "I know" chips and students' own words stay English only. */
-var ROW_TITLES='#pushBox .pushrow .pp.dailyok, #pushBox .pushrow .pp.dailyip, #pushDone .pushrow .pp.dailyok, #pushBox .pushrow .pt, #extraBox .pushrow .pt, #pushDone .pushrow .pt, #finBody .fin .what > b, #growth .ncell:not(.words) .nhead > b';
+var ROW_TITLES='#v2 .v2row .pt, #pushBox .pushrow .pp.dailyok, #pushBox .pushrow .pp.dailyip, #pushDone .pushrow .pp.dailyok, #pushBox .pushrow .pt, #extraBox .pushrow .pt, #pushDone .pushrow .pt, #finBody .fin .what > b, #growth .ncell:not(.words) .nhead > b';
 function translateRows(){
   var nodes=document.querySelectorAll(ROW_TITLES);
   Array.prototype.forEach.call(nodes,function(el){
@@ -2899,7 +2901,10 @@ function buildV2(){
   var rows=[].slice.call(document.querySelectorAll('#pushBox .pushrow, #pushDone .pushrow')).filter(function(r){return r.getAttribute('data-day');});
   var items=rows.reverse().map(function(r){   /* oldest push first, so same-day pages keep the order they were pushed */
     var a=r.querySelector('a.btn'), pn=r.querySelector('.pn');
-    return{title:(r.querySelector('.pt')||{}).textContent||'',href:a?a.getAttribute('href'):'#',ext:a&&a.target==='_blank',day:r.getAttribute('data-day'),slug:r.getAttribute('data-slug')||'',st:v2Status(r),note:pn?pn.textContent.trim():''};
+    var ptc=(r.querySelector('.pt')||document.createElement('div')).cloneNode(true);
+    [].forEach.call(ptc.querySelectorAll('.tr,.rowtr,.nexttag'),function(n){n.remove();});
+    var ttl=(ptc.getAttribute('data-en')||ptc.textContent||'').replace(/\u2026/g,'').replace(/\s*·\s*ELD 10[13]\b/ig,'').replace(/\s*\(ELD 10[13][^)]*\)/ig,'').replace(/\s+/g,' ').trim();   /* T-553: no "…" placeholder, no teacher course tags */
+    return{title:ttl,href:a?a.getAttribute('href'):'#',ext:a&&a.target==='_blank',day:r.getAttribute('data-day'),slug:r.getAttribute('data-slug')||'',st:v2Status(r),note:pn?pn.textContent.trim():''};
   });
   /* banner = today's message (the plan page sends it with the push) */
   var ban=(items.filter(function(x){return x.day===today&&x.note;})[0]||{}).note||'';
@@ -2919,8 +2924,8 @@ function buildV2(){
   var days=Object.keys(byDay).sort().reverse();
   function nice(d){var p=d.split('-');return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});}
   box.innerHTML=(ban?'<div class="v2ban">'+esc(ban)+'</div>':'')+
-    '<div class="v2todo"><h2 data-en="To do">&#128204; To do</h2>'+(lis.length?lis.join(''):'<p class="v2old">&#10003; Nothing left. Great work!</p>')+'</div>'+
-    '<div class="v2posts"><h2 data-en="Posts">&#128197; Posts</h2>'+(days.length?days.map(function(d){
+    '<div class="v2todo"><h2>&#128204; Things to do</h2>'+(lis.length?lis.join(''):'<p class="v2old">&#10003; Nothing left. Great work!</p>')+'</div>'+
+    '<div class="v2posts"><h2>&#128197; Posts</h2>'+(days.length?days.map(function(d){
       var n=byDay[d].filter(function(x){return x.note;})[0];
       return'<div class="v2day"><div class="v2date">'+esc(nice(d))+'</div>'+(n?'<div class="v2note">'+esc(n.note)+'</div>':'')+byDay[d].map(function(x){return v2Row(x,today,'',false,d===today);}).join('')+'</div>';
     }).join(''):'<p>No posts yet.</p>')+'</div>'+
