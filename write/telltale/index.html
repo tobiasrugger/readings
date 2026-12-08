@@ -106,7 +106,10 @@ textarea.lg{min-height:170px}textarea.xl{min-height:320px}
 .check{list-style:none;padding:0;margin:8px 0 0}
 .check li{padding:4px 0 4px 28px;position:relative;font-size:.92rem;color:var(--muted)}
 .check li::before{content:"";position:absolute;left:4px;top:9px;width:14px;height:14px;border:2px solid var(--line);border-radius:50%}
-.check li.ok{color:#0f5a32;font-weight:700}.check li.ok::before{border-color:var(--moss);background:var(--moss)}
+.check li.ok{color:#0f5a32;font-weight:700}
+/* T-557 story-word list + thesis link under the essay checks */
+.check .swl{margin:4px 0 2px;font-weight:600;color:var(--muted);line-height:2}.check .sw{font:inherit;font-size:.85rem;border:1.5px solid #8a7f6e;background:#fff;color:#3b3326;border-radius:12px;padding:1px 9px;margin:0 2px;cursor:pointer}.check .sw.on{background:#e2f3e8;border-color:#2f7d4f;color:#0f5a32;font-weight:800}
+.check .swgo{font:inherit;font-size:.85rem;font-weight:800;border:2px solid #1f7a4d;background:#fff;color:#1f7a4d;border-radius:12px;padding:1px 10px;margin-left:4px;cursor:pointer}.check li.ok::before{border-color:var(--moss);background:var(--moss)}
 .meter{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0}
 .meter i{display:block;height:100%;background:var(--moss);transition:width .3s}
 .meter.hot i{background:var(--rust)}
@@ -446,7 +449,7 @@ function choice(id,rung,tag,q,opts,a,why,extraHtml){
  h+='</div><div class="why">'+(why||'')+'</div></div>';return h;}
 function pick(id,k,a){var st=state(id);if(st.done)return;st.ans=st.ans||[];
  var box=$('it_'+id),btns=box.querySelectorAll('.opt');
- if(k===a){st.done=true;st.first=st.ans.length===0;st.pts=st.first?1:0;box.classList.add('done');btns.forEach(function(b){b.disabled=true;});}
+ if(k===a){if(id==='et')setTimeout(essayRescore,0);st.done=true;st.first=st.ans.length===0;st.pts=1;/* T-557 (fair scores): solved on any try = 1 */box.classList.add('done');btns.forEach(function(b){b.disabled=true;});}
  if(st.ans.indexOf(k)<0)st.ans.push(k);
  btns.forEach(function(b){var m=b.getAttribute('onclick').match(/,(\d+),/);var kk=+m[1];if(kk===k)b.classList.add(k===a?'right':'wrong');});
  save();}
@@ -466,7 +469,7 @@ function mtap(id,btn){var box=$('it_'+id),st=state(id);if(btn.classList.contains
  if(k1===k2){btn.classList.add('ok');other.classList.add('ok');st.ans.ok.push(k1);}
  else{btn.classList.add('bad');other.classList.add('bad');st.ans.wrong++;setTimeout(function(){btn.classList.remove('bad');other.classList.remove('bad');},600);}
  var it=ITEMS.filter(function(x){return x.id===id;})[0];
- if(st.ans.ok.length===it.max){st.done=true;st.pts=Math.max(0,it.max-st.ans.wrong);st.first=st.ans.wrong===0;}
+ if(st.ans.ok.length===it.max){st.done=true;st.pts=it.max;st.first=st.ans.wrong===0;}/* T-557: all matched = full, misses kept in ans.wrong */
  $('mm_'+id).textContent=mscore(id);save();}
 /* order: tap chip then slot. sents in correct order; extra = distractor */
 function order(id,rung,tag,title,sents,extra){reg(id,rung,tag,sents.length);var st=state(id);st.ans=st.ans||{slots:[],checked:false};
@@ -487,7 +490,7 @@ function ocheck(id){var st=state(id),it=ITEMS.filter(function(x){return x.id===i
  for(var i=0;i<it.max;i++){if(st.ans.slots[i]!=null){filled++;if(st.ans.slots[i]===i)ok++;}}
  if(filled<it.max){alert('Fill every numbered box first.');return;}
  st.ans.checked=true;if(!st.ans.tries)st.ans.tries=0;st.ans.tries++;
- if(st.ans.tries===1){st.pts=ok;st.first=ok===it.max;}
+ st.pts=Math.max(st.pts||0,ok);if(st.ans.tries===1){st.first=ok===it.max;}/* T-557: best try counts */
  if(ok===it.max||st.ans.tries>=2){st.done=true;}
  rerender(id);save();}
 /* tap tokens needing a capital */
@@ -532,7 +535,22 @@ function words(t){return String(t||'').toLowerCase().replace(/[^a-z'\s]/g,' ').s
 function content(t){var N=DATA.names.map(function(x){return x.toLowerCase();});return words(t).filter(function(w){return w.length>2&&STOP.indexOf(w)<0&&N.indexOf(w)<0;});}
 function sentences(t){return String(t||'').replace(/\s+/g,' ').replace(/\b(Mr|Mrs|Ms|Dr|St|Sgt|Prof|Jr|Sr|vs|etc|No)\./g,'$1\u0001').split(/(?<=[.!?])\s+/).map(function(s){return s.replace(/\u0001/g,'.').trim();}).filter(Boolean);}
 function overlap(mine,orig){var o=content(orig),m=content(mine);if(!m.length)return 0;var hit=0;m.forEach(function(w){if(o.indexOf(w)>-1)hit++;});return hit/m.length;}
-function usesStory(t,n){var ws=words(t),hits=0,pool=DATA.words.map(function(x){return x.w;}).concat(DATA.names.map(function(x){return x.toLowerCase();}));pool.forEach(function(p){if(ws.indexOf(p.toLowerCase())>-1)hits++;});return hits>=n;}
+/* T-557 (Dec 8): story words count in any form (Billy's, Billy’s, preserve/preserved/preserving, wishes) and each word once.
+   The essay line shows the list under it, ticking green as the student uses each one (Luisa, rung 7). */
+function swNorm(t){return ' '+String(t||'').toLowerCase().replace(/[\u2018\u2019\u02bc`]/g,"'").replace(/'s\b/g,'').replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim()+' ';}
+function swForms(w){w=String(w).toLowerCase().trim();var parts=w.split(/\s+/),last=parts.pop(),pre=parts.length?parts.join(' ')+' ':'',bases=[last],f=[];
+ if(/(s|ed|ing)$/.test(last)){var b=last.replace(/(es|ed|ing|s)$/,'');if(b.length>2)bases.push(b,b+'e');}
+ bases.forEach(function(x){f.push(x,x+'s',x+'es',x+'ed',x+'d',x+'ing');if(/e$/.test(x))f.push(x.slice(0,-1)+'ing');if(/y$/.test(x))f.push(x.slice(0,-1)+'ies',x.slice(0,-1)+'ied');});
+ return f.map(function(x){return pre+x;});}
+var SWPOOL=null;
+function swPool(){if(SWPOOL)return SWPOOL;var raw=DATA.names.concat(DATA.words.map(function(x){return x.w;})),out=[];
+ raw.forEach(function(w){var fs=swForms(w),dup=out.some(function(o){return o.f.indexOf(String(w).toLowerCase())>-1||fs.indexOf(o.w.toLowerCase())>-1;});if(!dup)out.push({w:w,f:fs});});return (SWPOOL=out);}
+function storyHits(t){var n=swNorm(t);return swPool().map(function(o){return o.f.some(function(f){return n.indexOf(' '+f+' ')>-1;});});}
+function usesStory(t,n){return storyHits(t).filter(Boolean).length>=n;}
+function storyList(t){var hit=storyHits(t);return '<div class="swl" translate="no">Story words: '+swPool().map(function(o,i){return '<button type="button" class="sw'+(hit[i]?' on':'')+'" onclick="speak(\''+String(o.w).replace(/'/g,"\\'")+'\',this)">'+esc(o.w)+(hit[i]?' \u2713':'')+'</button>';}).join(' ')+'</div>';}
+/* the thesis for the essay check: the Thesis box, else the thesis the student picked in the 'et' question */
+function essayThesis(){var b=(ST.W.es_thesis||'').trim();if(content(b).length>=3)return b;var st=state('et'),E=DATA.essay;if(st.done)return E.thesis.o[E.thesis.a];return b;}
+function goThesis(){var ta=$('ta_es_thesis');if(!ta)return;ta.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(function(){ta.focus();},400);}
 function capsOk(t){var ss=sentences(t);return ss.length>0&&ss.every(function(s){return /^[A-Z"\u201c]/.test(s);});}
 function endOk(t){return /[.!?]["\u201d]?\s*$/.test(String(t||'').trim());}
 function noChain(t){return sentences(t).every(function(s){return (s.match(/\band\b/g)||[]).length<=2;});}
@@ -546,9 +564,10 @@ function wbox(k,rung,tag,label,hint,checks,opts){opts=opts||{};var id='w_'+k;reg
   '<ul class="check" id="ck_'+k+'"></ul></div>';
  setTimeout(function(){wscore(k,checks,opts);},0);WCHECK[k]={checks:checks,opts:opts};return h;}
 var WCHECK={};
-function wchange(k){ST.W[k]=$('ta_'+k).value;var c=WCHECK[k];wscore(k,c.checks,c.opts);save();}
+function wchange(k){ST.W[k]=$('ta_'+k).value;var c=WCHECK[k];wscore(k,c.checks,c.opts);if(k==='es_thesis')essayRescore();save();}
+function essayRescore(){var e=WCHECK.essay;if(e&&$('ck_essay'))wscore('essay',e.checks,e.opts);}
 function wscore(k,checks,opts){var t=ST.W[k]||'',id='w_'+k,st=state(id),n=0,ul=$('ck_'+k);if(!ul)return;
- ul.innerHTML=checks.map(function(c){var ok=false;try{ok=!!c.f(t);}catch(e){}if(ok)n++;return '<li class="'+(ok?'ok':'')+'">'+c.t+'</li>';}).join('');
+ ul.innerHTML=checks.map(function(c){var ok=false;try{ok=!!c.f(t);}catch(e){}if(ok)n++;return '<li class="'+(ok?'ok':'')+'">'+(typeof c.t==='function'?c.t(t):c.t)+'</li>';}).join('');
  if(opts.meter){var ov=overlap(t,opts.orig),mb=$('mb_'+k);mb.querySelector('i').style.width=Math.round(ov*100)+'%';mb.classList.toggle('hot',ov>0.6);$('mt_'+k).textContent=t.trim()?(ov>0.6?'Yes. Change more words.':'No. Good.'):'';}
  st.pts=n;st.done=n===checks.length;st.first=st.done;}
 
@@ -616,8 +635,8 @@ function rEssay(){var E=DATA.essay,h='<div class="card"><div class="orig">'+esc(
   wbox('essay',7,'WRITE.ESSAY','Five-paragraph essay','',[
    {t:'Five paragraphs (leave a blank line between paragraphs)',f:function(t){return t.split(/\n\s*\n/).filter(function(p){return p.trim();}).length>=5;}},
    {t:'At least 180 words',f:function(t){return wc(t)>=180;}},
-   {t:'Your thesis idea appears in the first paragraph',f:function(t){var p=t.split(/\n\s*\n/)[0]||'',th=content(ST.W.es_thesis||'');if(th.length<3)return false;var n=0;th.forEach(function(w){if(content(p).indexOf(w)>-1)n++;});return n>=Math.min(3,th.length);}},
-   {t:'Uses at least 4 story words or names',f:function(t){return usesStory(t,4);}},
+   {t:function(){return content(essayThesis()).length<3?'Your thesis idea appears in the first paragraph. <button type="button" class="swgo" onclick="goThesis()">↑ Write your thesis in the Thesis box above first</button>':'Your thesis idea appears in the first paragraph';},f:function(t){var p=t.split(/\n\s*\n/)[0]||'',th=content(essayThesis());if(th.length<3)return false;var n=0;th.forEach(function(w){if(content(p).indexOf(w)>-1)n++;});return n>=Math.min(3,th.length);}},
+   {t:function(t){return 'Uses 4 different words from the story list below'+storyList(t);},f:function(t){return usesStory(t,4);}},
    {t:'Capitals and periods in every sentence; no and-and-and',f:function(t){return t.trim()&&capsOk(t)&&noChain(t);}}],{cls:'xl'});}
 function buildDraft(){var W=ST.W,g=function(k){return (W['es_'+k]||'').trim();};
  var d=[ [g('hook'),g('bg'),g('thesis')].filter(Boolean).join(' '),[g('c1'),g('e1')].filter(Boolean).join(' '),[g('c2'),g('e2')].filter(Boolean).join(' '),[g('c3'),g('e3')].filter(Boolean).join(' '),[g('restate'),g('sowhat')].filter(Boolean).join(' ')].join('\n\n');
@@ -637,10 +656,12 @@ function rIntro(){var I=DATA.intro,h='';
 /* ===================== PLACEMENT, SCORES, NAV ===================== */
 function status(r){if(ST.exc[r]==='excused')return 'excused';if(ST.exc[r]==='required')return 'required';return (r<ST.start&&NEVER_OPT.indexOf(r)<0)?'optional':'required';}
 function rungItems(r){return ITEMS.filter(function(x){return x.rung===r;});}
-function rungPts(r){var p=0,m=0;rungItems(r).forEach(function(x){m+=x.max;p+=state(x.id).pts||0;});return {p:p,m:m,n10:m?Math.round(10*p/m):0};}
+/* T-557: work saved before the fair-score fix gets its points now (a solved choice = 1, a finished match = full) */
+function fairPts(x){var st=state(x.id);if(st.done&&Array.isArray(st.ans)&&x.max===1)st.pts=1;if(st.ans&&st.ans.ok&&st.ans.ok.length===x.max)st.pts=x.max;return st.pts||0;}
+function rungPts(r){var p=0,m=0;rungItems(r).forEach(function(x){m+=x.max;p+=fairPts(x);});return {p:p,m:m,n10:m?Math.round(10*p/m):0};}
 function rungDone(r){var its=rungItems(r);return its.length>0&&its.every(function(x){return state(x.id).done;});}
 function required(){var a=[];for(var r=1;r<=8;r++)if(status(r)==='required')a.push(r);return a;}
-function publishScore(){var s=0,m=0,sk={};required().forEach(function(r){var x=rungPts(r);s+=x.n10;m+=10;rungItems(r).forEach(function(it){var st=state(it.id);if(!sk[it.tag])sk[it.tag]={n:0,d:0};sk[it.tag].d+=it.max;sk[it.tag].n+=st.pts||0;});});
+function publishScore(){var s=0,m=0,sk={};required().forEach(function(r){var x=rungPts(r);s+=x.n10;m+=10;rungItems(r).forEach(function(it){var st=state(it.id);fairPts(it);if(!sk[it.tag])sk[it.tag]={n:0,d:0};sk[it.tag].d+=it.max;sk[it.tag].n+=st.pts||0;});});
  window.GAL_SCORE=s;window.GAL_MAX=m||80;window.GAL_SKILLS=sk;return {s:s,m:m||80};}
 function unlocked(r){if(r<=1)return true;if(status(r)!=='required')return true;for(var k=r-1;k>=1;k--){if(status(k)==='required')return rungDone(k);}return true;}
 function progress(){
