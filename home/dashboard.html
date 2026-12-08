@@ -7,7 +7,7 @@
      READS ONLY, except two teacher settings in gal_settings: home_bells (bell times). Never writes student tables. -->
 <script src="/readings/grade04.js"></script>
 <script src="/readings/dashboards/list.js"></script>
-<script src="/readings/assign/plan/next.js"></script>
+<script>/* next.js and script.js change every day: never use a cached copy */document.write('<script src="/readings/assign/plan/next.js?v='+Date.now()+'"><\/script><script src="/readings/home/script.js?v='+Date.now()+'"><\/script>');</script>
 <style>
 :root{--ink:#22302b;--muted:#5d6b66;--line:2px solid #22302b;--green:#1F4D3D;--g2:#2d6a4f;--paper:#fbfaf6;--red:#b3261e;--amber:#9a5b00;--blue:#1d4f91}
 *{box-sizing:border-box}
@@ -27,6 +27,8 @@ h1.t{margin:0;font-size:1.5rem;font-weight:900}
 .pers button{font:inherit;font-weight:900;border:2px solid #fff;background:transparent;color:#fff;border-radius:10px;padding:4px 12px;cursor:pointer}
 .pers button.on{background:#fff;color:var(--green)}
 .pers small{font-weight:700;opacity:.85}
+.pers a.scr{font-weight:900;text-decoration:none;border:2px solid #fff;border-radius:10px;padding:4px 12px;background:#2fa66a;color:#fff;margin-left:6px}
+.pers a.scr.old{background:#8a948f;border-color:#dfe3dd}
 .follow{font-size:.85rem;color:#fff;opacity:.9}
 .links{display:flex;flex-wrap:wrap;gap:8px;padding:10px 18px;background:#fff;border-bottom:var(--line)}
 .links a{font-weight:800;text-decoration:none;border:var(--line);border-radius:10px;padding:5px 11px;background:var(--paper);color:var(--ink);box-shadow:0 2px 0 rgba(0,0,0,.15)}
@@ -177,11 +179,14 @@ function fmtHM(hm){var m=mins(hm),h=Math.floor(m/60),mm=m%60;return ((h+11)%12+1
 var SEL=null, AUTO=true;
 try{var sv=JSON.parse(sessionStorage.getItem('home_sel')||'null');if(sv){SEL=sv.p;AUTO=sv.auto;}}catch(e){}
 function curPer(){var b=bellNow();if(AUTO){if(b.p)SEL=b.p;else if(!SEL)SEL=TEACH[0];}return SEL;}
+/* T-558: 📋 Today's script — home/script.js (GAL_SCRIPT) is rewritten each morning by the chat that writes the script */
+function scriptBtn(){var S=window.GAL_SCRIPT;if(!S||!S.url)return '';var today=S.date===todayStr();
+  return '<a class="scr'+(today?'':' old')+'" href="'+esc(S.url)+'" target="_blank" rel="noopener" title="'+esc(S.title||'')+(today?'':' (last script: '+esc(S.date)+')')+'">'+(today?'📋 Today\'s script':'📋 No script yet for today')+'</a>';}
 function paintPers(){
   var b=bellNow(),p=curPer();
   $('now').textContent=b.why+(b.p&&!b.live?'':'')+(BELLS_SAVED?'':' (bell times not set yet — ⚙ at the bottom)');
   $('pers').innerHTML=TEACH.map(function(x){return '<button type="button" data-p="'+x+'" class="'+(x===p?'on':'')+'">P'+x+' <small>ELD '+(COURSE[x]||'?')+'</small></button>';}).join('')+
-    (AUTO?'<span class="follow">↺ following the clock</span>':'<button type="button" id="follow" style="border-style:dashed">↺ Follow the clock</button>');
+    (AUTO?'<span class="follow">↺ following the clock</span>':'<button type="button" id="follow" style="border-style:dashed">↺ Follow the clock</button>')+scriptBtn();
 }
 $('pers').onclick=function(e){var bt=e.target.closest('button');if(!bt)return;if(bt.id==='follow'){AUTO=true;}else{SEL=bt.dataset.p;AUTO=false;}try{sessionStorage.setItem('home_sel',JSON.stringify({p:SEL,auto:AUTO}));}catch(x){}paintPers();paintAll();};
 
