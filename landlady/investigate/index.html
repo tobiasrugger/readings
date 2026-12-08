@@ -348,8 +348,11 @@ function line(text){return tapWords(text)+sayBtn(text)+trBtn(text)+'<span class=
 var shared={},sharedLoaded={},trCache={},queue=[],active=0;
 function loadShared(l){if(!l)return Promise.resolve();if(sharedLoaded[l])return sharedLoaded[l];shared[l]={};
   sharedLoaded[l]=fetch(SUPA_URL+'/rest/v1/song_tr?select=src,equiv,meaning,note&slug=eq.'+TR_SLUG+'&lang=eq.'+encodeURIComponent(l),{headers:H()})
-   .then(function(r){return r.ok?r.json():[];}).then(function(rows){(rows||[]).forEach(function(x){shared[l][x.src]={equiv:x.equiv,meaning:x.meaning,note:x.note};});}).catch(function(){});
+   .then(function(r){return r.ok?r.json():[];}).then(function(rows){(rows||[]).forEach(function(x){if(badScript(l,x))return;shared[l][x.src]={equiv:x.equiv,meaning:x.meaning,note:x.note};});}).catch(function(){});
   return sharedLoaded[l];}
+/* T-563: the translator sometimes drops a Chinese word into another language (Vietnamese 'arsenic' came back as 砷). For any language that is not written in Chinese characters, a reply containing them is thrown away, asked for once more, and never saved. */
+var HAN=/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/,HAN_OK=/Mandarin|Cantonese|Chinese|Japanese|Korean/i;
+function badScript(l,t){if(!t||HAN_OK.test(l))return false;return HAN.test(String(t.equiv||''))||HAN.test(String(t.meaning||''));}
 function pump(){while(active<3&&queue.length){var j=queue.shift();active++;j().then(function(){active--;pump();},function(){active--;pump();});}}
 function tr(text,ctx){
   if(!lang||!text)return Promise.resolve(null);
@@ -360,7 +363,8 @@ function tr(text,ctx){
     return new Promise(function(res){queue.push(function(){
       var words=String(text).trim().split(/\s+/).length;
       var u=PROXY+'?action=translate&mode='+(words<=3?'word':'sentence')+'&idiom='+encodeURIComponent(text)+'&meaning='+encodeURIComponent(ctx||'')+'&lang='+encodeURIComponent(l);
-      return fetch(u).then(function(r){return r.json();}).then(function(j){var t=(j&&j.ok&&j.translation)?j.translation:null;
+      var ask=function(){return fetch(u).then(function(r){return r.json();}).then(function(j){return (j&&j.ok&&j.translation)?j.translation:null;});};
+      return ask().then(function(t){return badScript(l,t)?ask():t;}).then(function(t){if(badScript(l,t))t=null;
         if(t&&t.equiv){shared[l][src]=t;fetch(SUPA_URL+'/rest/v1/song_tr?on_conflict=slug,lang,src',{method:'POST',headers:H('resolution=merge-duplicates,return=minimal'),body:JSON.stringify({slug:TR_SLUG,lang:l,src:src,equiv:t.equiv||'',meaning:t.meaning||'',note:t.note||''})}).catch(function(){});}
         res(t);}).catch(function(){delete trCache[key];res(null);});
     });pump();});
