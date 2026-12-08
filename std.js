@@ -592,7 +592,7 @@
         .then(function (rows) {
           (rows || []).forEach(function (r) {
             var v = r.equiv || r.meaning || '', k = ckey(r.slug, r.src, L);
-            if (!v || isErr(v)) return;
+            if (!v || isErr(v) || hanBad(L, v) || hanBad(L, r.meaning)) return;   /* T-564: skip bad cached rows */
             if (r.lang === L || !tcache[k]) tcache[k] = v;   /* the standard name wins */
           });
           if (rows && rows.length === STEP && from < 40000) return page(from + STEP);
@@ -727,6 +727,14 @@
   window.GAL_LABEL_FIX = labelFix;
   var ERR_RX = /(^\s*error\b|not an? (standard |valid |recognized |real |dictionary )?(english )?word|not a word|输入错误|错误输入|错误：|不是.{0,3}英文|不是一个词|不是单词|no es una palabra|no target language|is not english)/i;
   function isErr(v) { return !!v && ERR_RX.test(String(v)); }
+
+  /* T-564 (Dec 8, from T-563): the translator sometimes puts Chinese characters into another language's answer
+     (砷 "arsenic" at the end of a Vietnamese line on landlady/investigate, then cached in song_tr for every student).
+     A reply for a language NOT written in Chinese characters (anything but Mandarin, Cantonese, Korean, Japanese)
+     whose equiv or meaning holds a Han character is thrown away: ask once more, never save, skip bad cached rows. */
+  var HAN_RX = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
+  var HAN_LANG = /^(zh|yue|cmn|ko|ja)\b|chinese|mandarin|cantonese|korean|japanese/i;
+  function hanBad(lg, v) { return !!v && !HAN_LANG.test(String(lg || '')) && HAN_RX.test(String(v)); }
   /* the language name the cache keeps: Chinese is always "Chinese (Simplified)" (Toby, Nov 18) */
   function canonLg(lg) {
     if (/tradi|hant|繁/i.test(lg || '')) return lg;
@@ -772,7 +780,7 @@
       var slug = q.meaning ? PAGE_SLUG : 'dir';
       function look() {
         var h = tcache[ckey(slug, src, L)] || tcache[ckey('dir', src, L)] || tcache[ckey(PAGE_SLUG, src, L)];
-        return h && !isErr(h) ? h : '';   /* a saved name kept as written ("Zhu") is fine; only errors are skipped */
+        return h && !isErr(h) && !hanBad(L, h) ? h : '';   /* T-564 */   /* a saved name kept as written ("Zhu") is fine; only errors are skipped */
       }
       var hit = look();
       if (hit) return Promise.resolve(fakeRes(hit));
@@ -780,16 +788,23 @@
       return cacheLoad(lg).then(function () {
         var again = look();   /* T-358 */
         if (again) return fakeRes(again);
-        return real.apply(self, args).then(function (res) {
+        function askProxy(tries) {
+          return real.apply(self, args).then(function (res) {
           var clone;
           try { clone = res.clone(); } catch (e) { return res; }
           return clone.json().then(function (d) {
+            var tr = d && d.translation && typeof d.translation === 'object' ? d.translation : {};
+            if (hanBad(L, tr.equiv) || hanBad(L, tr.meaning)) {             /* T-564: Chinese inside another language */
+              return tries < 1 ? askProxy(tries + 1) : fakeRes('');         /* ask once more, then show nothing; never saved */
+            }
             var t = d && d.translation ? (d.translation.equiv || d.translation.meaning || '') : '';
             if (t && badAnswer(src, lg, t)) return fakeRes('');            /* T-490: an error is never shown or saved */
             if (t && !defLike(src, t)) { tcache[ckey(slug, src, L)] = t; cacheSave(slug, src, L, t); }
             return res;
           }, function () { return res; });
-        });
+          });
+        }
+        return askProxy(0);
       });
     };
   }

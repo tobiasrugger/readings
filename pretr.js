@@ -50,6 +50,13 @@
   var NAMES = { es: 'Spanish', yue: 'Cantonese', 'zh-HK': 'Cantonese', 'zh-TW': 'Cantonese', zh: 'Mandarin', 'zh-CN': 'Mandarin', cmn: 'Mandarin', ar: 'Arabic', vi: 'Vietnamese',
     ru: 'Russian', ary: 'Darija', ur: 'Urdu', tl: 'Tagalog', fil: 'Tagalog', fr: 'French', ko: 'Korean', hi: 'Hindi', so: 'Somali', th: 'Thai', ne: 'Nepali',
     'en-simple': 'Simple English' };
+  /* T-564 (Dec 8, from T-563): the translator sometimes puts Chinese characters into another language's answer
+     (砷 "arsenic" at the end of a Vietnamese line on landlady/investigate, then cached in song_tr for every student).
+     A reply for a language NOT written in Chinese characters (anything but Mandarin, Cantonese, Korean, Japanese)
+     whose equiv or meaning holds a Han character is thrown away: ask once more, never save, skip bad cached rows. */
+  var HAN_RX = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
+  var HAN_LANG = /^(zh|yue|cmn|ko|ja)\b|chinese|mandarin|cantonese|korean|japanese/i;
+  function hanBad(lg, v) { return !!v && !HAN_LANG.test(String(lg || '')) && HAN_RX.test(String(v)); }
   var SIMPLE = 'en-simple', SIMPLE_LABEL = 'Simple English', SIMPLE_LLM = 'Simple English';
   function english(v, label) { return NAMES[v] || NAMES[String(v).split('-')[0]] || label || v; }
   /* T-518 (Toby, Nov 30): default ticks = Spanish, Mandarin and Simple English, for ELD 101 and 103. Arabic, Thai,
@@ -146,15 +153,17 @@
         jobs.push(new Promise(function (res) {
           var off = 0;
           (function page() {
-            getJSON(SUPA_URL + '/rest/v1/song_tr?select=src&slug=eq.' + encodeURIComponent(slug) + '&lang=eq.' + encodeURIComponent(lg) + '&limit=1000&offset=' + off)
-              .then(function (rows) { (rows || []).forEach(function (r) { have[slug + '|' + lg + '|' + r.src] = 1; }); if (rows && rows.length === 1000) { off += 1000; page(); } else res(); }, function () { res(); });
+            getJSON(SUPA_URL + '/rest/v1/song_tr?select=src,equiv,meaning&slug=eq.' + encodeURIComponent(slug) + '&lang=eq.' + encodeURIComponent(lg) + '&limit=1000&offset=' + off)
+              .then(function (rows) { (rows || []).forEach(function (r) { if (hanBad(lg, r.equiv) || hanBad(lg, r.meaning)) return; /* T-564: a bad row counts as missing, so it is translated again and overwritten */ have[slug + '|' + lg + '|' + r.src] = 1; }); if (rows && rows.length === 1000) { off += 1000; page(); } else res(); }, function () { res(); });
           })();
         }));
       });
     });
     return Promise.all(jobs).then(function () { return have; });
   }
-  function ask(line, lg) {
+  /* T-564: a reply with Chinese characters in a non-Chinese language is asked once more, then counted as failed (never saved) */
+  function ask(line, lg) { return askOnce(line, lg).then(function (a) { return a.han ? askOnce(line, lg).then(function (b) { return b.han ? { fail: true } : b; }) : a; }); }
+  function askOnce(line, lg) {
     return new Promise(function (res) {
       var mode = line.mode || (String(line.src).trim().split(/\s+/).length <= 3 ? 'word' : 'sentence');
       var u = PROXY + '?action=translate&mode=' + mode + '&idiom=' + encodeURIComponent(line.src) + '&meaning=' + encodeURIComponent(line.meaning || '') + '&lang=' + encodeURIComponent(lg);
@@ -163,7 +172,7 @@
       x.open('GET', u, true); x.timeout = 20000;
       x.onload = function () {
         var body = x.responseText || '', d = null; try { d = JSON.parse(body); } catch (e) {}
-        if (d && d.translation) { var v = typeof d.translation === 'string' ? d.translation : (d.translation.equiv || d.translation.meaning || ''); if (String(v).trim()) return fin({ v: String(v).trim() }); }
+        if (d && d.translation) { var v = typeof d.translation === 'string' ? d.translation : (d.translation.equiv || d.translation.meaning || ''); if (hanBad(lg, v) || (typeof d.translation === 'object' && hanBad(lg, d.translation.meaning))) return fin({ han: true }); if (String(v).trim()) return fin({ v: String(v).trim() }); }
         fin({ fail: true, quota: QUOTA.test(d ? String(d.error || d.message || '') : body.slice(0, 400)) });
       };
       x.onerror = x.ontimeout = function () { fin({ fail: true }); };
@@ -171,6 +180,7 @@
     });
   }
   function put(line, lg, v) {
+    if (hanBad(lg, v)) return Promise.resolve(false);   /* T-564: last guard, never saved */
     return fetch(SUPA_URL + '/rest/v1/song_tr?on_conflict=slug,lang,src', { method: 'POST', headers: H('resolution=merge-duplicates,return=minimal'),
       body: JSON.stringify([{ slug: line.slug, lang: lg, src: line.src, equiv: v, meaning: '', note: '' }]) }).then(function (r) { return r.ok; }, function () { return false; });
   }
@@ -209,8 +219,8 @@
     simpleHaveP = new Promise(function (res) {
       var have = {}, off = 0;
       (function page() {
-        getJSON(SUPA_URL + '/rest/v1/song_tr?select=slug,src&lang=eq.' + SIMPLE + '&slug=in.(simple-wk,simple-s)&order=src.asc&limit=1000&offset=' + off)
-          .then(function (rows) { (rows || []).forEach(function (r) { have[r.slug + '|' + r.src] = 1; }); if (rows && rows.length === 1000) { off += 1000; page(); } else res(have); },
+        getJSON(SUPA_URL + '/rest/v1/song_tr?select=slug,src,equiv&lang=eq.' + SIMPLE + '&slug=in.(simple-wk,simple-s)&order=src.asc&limit=1000&offset=' + off)
+          .then(function (rows) { (rows || []).forEach(function (r) { if (hanBad(SIMPLE, r.equiv)) return; /* T-564 */ have[r.slug + '|' + r.src] = 1; }); if (rows && rows.length === 1000) { off += 1000; page(); } else res(have); },
                 function () { res(have); });
       })();
     });
@@ -235,6 +245,7 @@
         if (t && typeof t === 'object') v = isWord ? (t.meaning || t.equiv || '') : (t.equiv || t.meaning || '');
         else if (typeof t === 'string') v = t;
         v = String(v || '').trim();
+        if (hanBad(SIMPLE, v)) return fin({ fail: true });   /* T-564 */
         if (v) return fin({ v: v });
         fin({ fail: true, quota: QUOTA.test(d ? String(d.error || d.message || '') : body.slice(0, 400)) });
       };
