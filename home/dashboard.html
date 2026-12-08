@@ -166,6 +166,16 @@ var SCHED={Mon:REG,Tue:REG,Fri:REG,
   Wed:[{p:'2',s:'08:40',e:'10:10'},{p:'HR',s:'10:15',e:'10:40'},{p:'4',s:'10:45',e:'12:15'},{p:'6',s:'13:00',e:'14:30'}],
   Thu:[{p:'1',s:'08:40',e:'10:10'},{p:'3',s:'10:15',e:'11:45'},{p:'5',s:'12:35',e:'14:05'},{p:'7',s:'14:10',e:'15:40'}]};
 var BELLS_SAVED=true;
+/* T-560: Final exam days 2026-27 (Toby's "Final Exam Bell Schedule Galileo SY2627"). Mon Dec 14 + Wed May 26 = regular days.
+   Starred end times (1:05) include the extra minutes the district adds on early-release days. */
+var FIN_A=[{p:'1',s:'08:40',e:'10:35',x:'Final'},{p:'3',s:'11:05',e:'13:00',x:'Final'},{p:'7',s:'13:45',e:'15:40',x:'Final'}];
+var FIN_B=[{p:'2',s:'08:40',e:'10:35',x:'Final'},{p:'5',s:'11:05',e:'13:05',x:'Final'}];
+var FIN_C=[{p:'4',s:'08:40',e:'10:35',x:'Final'},{p:'6',s:'11:05',e:'13:05',x:'Final'}];
+var FIN_SHORT=[{p:'1',s:'08:40',e:'09:09'},{p:'2',s:'09:14',e:'09:43'},{p:'3',s:'09:48',e:'10:17'},{p:'4',s:'10:22',e:'10:51'},{p:'5',s:'11:23',e:'11:52'},{p:'6',s:'11:57',e:'12:26'},{p:'7',s:'12:31',e:'13:05'}];
+var DATE_SCHED={'2026-12-15':FIN_A,'2026-12-16':FIN_B,'2026-12-17':FIN_C,'2026-12-18':FIN_SHORT,
+  '2027-05-27':FIN_A,'2027-05-28':FIN_B,'2027-05-31':[],'2027-06-01':FIN_C,'2027-06-02':FIN_SHORT};
+var DATE_LABEL={'2026-12-15':'Finals day 1','2026-12-16':'Finals day 2','2026-12-17':'Finals day 3','2026-12-18':'Finals: short classes',
+  '2027-05-27':'Finals day 1','2027-05-28':'Finals day 2','2027-05-31':'No school (Memorial Day)','2027-06-01':'Finals day 3','2027-06-02':'Last day: short classes'};
 var COURSE={'1':'101','4':'101','6':'101','3':'103','5':'103'};
 (function(){var P=window.PLAN_NEXT;if(P&&P.courses)for(var c in P.courses)(P.courses[c].periods||[]).forEach(function(p){COURSE[String(p)]=c;});})();
 var TEACH=['1','3','4','5','6'];
@@ -174,10 +184,12 @@ function nowMins(){var o={};new Intl.DateTimeFormat('en-US',{timeZone:'America/L
 function bellNow(){
   var n=nowMins();
   if(n.wd==='Sat'||n.wd==='Sun')return {p:null,why:'Weekend'};
-  var mine=(SCHED[n.wd]||REG).filter(function(b){return TEACH.indexOf(b.p)>=0;}),blk=n.wd==='Wed'||n.wd==='Thu';
-  for(var i=0;i<mine.length;i++){var b=mine[i];if(n.m>=mins(b.s)-5&&n.m<mins(b.e))return {p:b.p,why:'Now: Period '+b.p+' · until '+fmtHM(b.e)+(blk?' (block day)':''),live:true};}
-  for(var j=0;j<mine.length;j++){if(n.m<mins(mine[j].s))return {p:mine[j].p,why:'Next: Period '+mine[j].p+' at '+fmtHM(mine[j].s)};}
-  return {p:null,why:'School is out'};
+  var dt=todayStr(),special=DATE_SCHED[dt],tag=DATE_LABEL[dt];
+  if(special&&!special.length)return {p:null,why:tag||'No school'};
+  var mine=(special||SCHED[n.wd]||REG).filter(function(b){return TEACH.indexOf(b.p)>=0;}),blk=!special&&(n.wd==='Wed'||n.wd==='Thu');
+  for(var i=0;i<mine.length;i++){var b=mine[i];if(n.m>=mins(b.s)-5&&n.m<mins(b.e))return {p:b.p,why:(tag?tag+' · ':'')+'Now: Period '+b.p+(b.x?' '+b.x:'')+' · until '+fmtHM(b.e)+(blk?' (block day)':''),live:true};}
+  for(var j=0;j<mine.length;j++){if(n.m<mins(mine[j].s))return {p:mine[j].p,why:(tag?tag+' · ':'')+'Next: Period '+mine[j].p+(mine[j].x?' '+mine[j].x:'')+' at '+fmtHM(mine[j].s)};}
+  return {p:null,why:(tag?tag+' · ':'')+'School is out'};
 }
 function fmtHM(hm){var m=mins(hm),h=Math.floor(m/60),mm=m%60;return ((h+11)%12+1)+':'+(mm<10?'0':'')+mm+(h>=12?' pm':' am');}
 var SEL=null, AUTO=true;
@@ -197,7 +209,10 @@ $('pers').onclick=function(e){var bt=e.target.closest('button');if(!bt)return;if
 function paintBells(){
   var days=['Mon','Tue','Wed','Thu','Fri'],today=nowMins().wd;
   $('bellBody').innerHTML='<p class="small mut">Galileo 2026-27 regular schedule. The page switches to the period you teach 5 minutes before it starts. Your periods are in bold. To change these times, ask in the Teacher Home chat.</p><table class="t" style="max-width:760px"><tr>'+days.map(function(d){return '<th'+(d===today?' style="color:#1f7a4d"':'')+'>'+d+(d==='Wed'||d==='Thu'?' (block)':'')+'</th>';}).join('')+'</tr><tr>'+
-    days.map(function(d){return '<td style="vertical-align:top">'+SCHED[d].map(function(x){var mine=TEACH.indexOf(x.p)>=0;return '<div class="small"'+(mine?' style="font-weight:900"':' style="color:#8a948f"')+'>'+(x.p==='HR'?'Homeroom':'P'+x.p)+' '+fmtHM(x.s).replace(/ [ap]m/,'')+'–'+fmtHM(x.e).replace(/ [ap]m/,'')+'</div>';}).join('')+'</td>';}).join('')+'</tr></table>';
+    days.map(function(d){return '<td style="vertical-align:top">'+SCHED[d].map(function(x){var mine=TEACH.indexOf(x.p)>=0;return '<div class="small"'+(mine?' style="font-weight:900"':' style="color:#8a948f"')+'>'+(x.p==='HR'?'Homeroom':'P'+x.p)+' '+fmtHM(x.s).replace(/ [ap]m/,'')+'–'+fmtHM(x.e).replace(/ [ap]m/,'')+'</div>';}).join('')+'</td>';}).join('')+'</tr></table>'+
+    '<p class="small" style="margin-top:12px"><b>Final exam days</b> (the page switches to these on their dates; your periods in bold)</p><table class="t" style="max-width:760px"><tr><th>Dec 15 · May 27</th><th>Dec 16 · May 28</th><th>Dec 17 · Jun 1</th><th>Dec 18 · Jun 2</th></tr><tr>'+
+    [FIN_A,FIN_B,FIN_C,FIN_SHORT].map(function(L){return '<td style="vertical-align:top">'+L.map(function(x){var mine=TEACH.indexOf(x.p)>=0;return '<div class="small"'+(mine?' style="font-weight:900"':' style="color:#8a948f"')+'>P'+x.p+(x.x?' '+x.x:'')+' '+fmtHM(x.s).replace(/ [ap]m/,'')+'–'+fmtHM(x.e).replace(/ [ap]m/,'')+'</div>';}).join('')+'</td>';}).join('')+
+    '</tr></table><p class="small mut">Mon Dec 14 and Wed May 26 are regular days. No school Mon May 31.</p>';
 }
 
 /* ======================= data ======================= */
