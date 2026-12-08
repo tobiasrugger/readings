@@ -1,0 +1,2908 @@
+<!DOCTYPE html>
+<html lang="en" translate="no"><!-- T-267: English always shows; the page adds the home language itself -->
+<head>
+<script>/* T-285: My Page opened with ?email=<student> (from /teacher/, the Desk, the gradebook, any dashboard) is ALWAYS
+   the teacher looking at that student. Add view=teacher before anything else runs, so track.js never adopts the
+   student as this laptop's sign-in and std.js opens its read-only teacher view (password, yellow bar, Exit). */
+(function(){try{var u=new URL(location.href);if(u.searchParams.get('email')&&u.searchParams.get('view')!=='teacher'){
+u.searchParams.set('view','teacher');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}})();</script>
+<meta name="google" content="notranslate"><!-- T-267 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assignments &middot; Mr. Toby</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Galileo plum, matching the toolkits */
+  --plum:#5a4a8a; --plum-dk:#3d3160; --plum-dp:#2b2244; --plum-lt:#eae7f5; --plum-mid:#8d7fc0;
+  /* deliberately NOT white: the page is tinted so white cards stand out */
+  --paper:#efebf7; --card:#ffffff; --field:#f6f4fb;
+  --ink:#231d35; --muted:#5d5575; --line:#d5cceb; --line-dk:#bdb0dd;
+  --green:#1f7a4d; --green-bg:#e0f2e8;
+  --lime:#4d8c2a; --lime-bg:#e6f4d8;
+  --orange:#c25400; --orange-bg:#fde8d4;
+  --yellow:#a86b00; --yellow-bg:#fdf0d8;
+  --red:#b5304a;   --red-bg:#fbe4e9;
+  --grey:#9a92b5;  --grey-bg:#eeebf5;
+  --r:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:Nunito,system-ui,sans-serif;font-size:17px;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding:16px 16px 60px}
+h1,h2,h3{margin:0 0 10px;font-weight:900;color:var(--plum-dk);letter-spacing:-.01em}
+h2{font-size:1.3rem}
+a{color:var(--plum)}
+.hide{display:none!important}
+
+/* ---- cards: real borders + shadow so nothing floats on white ---- */
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);
+  padding:20px;margin-bottom:16px;box-shadow:0 2px 0 var(--line)}
+.card h2{padding-bottom:10px;border-bottom:3px solid var(--plum-lt);margin-bottom:16px}
+
+/* ---- buttons ---- */
+.btn{background:var(--plum);color:#fff;border:0;border-bottom:3px solid var(--plum-dp);
+  border-radius:11px;padding:12px 20px;font:inherit;font-weight:800;cursor:pointer}
+.btn:hover{background:var(--plum-dk)}
+.btn:active{transform:translateY(2px);border-bottom-width:1px}
+.btn.ghost{background:#fff;color:var(--plum-dk);border:2px solid var(--plum);border-bottom:3px solid var(--plum)}
+.btn.ghost:hover{background:var(--plum-lt)}
+.btn.sm{padding:7px 14px;font-size:.9rem;border-radius:9px}
+.btn.light{background:rgba(255,255,255,.16);color:#fff;border:2px solid rgba(255,255,255,.55);border-bottom-width:2px}
+.btn.light:hover{background:rgba(255,255,255,.28)}
+
+/* ---- fields: tinted so they're visible on a white card ---- */
+input,select{font:inherit;padding:11px 12px;border:2px solid var(--line-dk);border-radius:11px;
+  width:100%;background:var(--field);color:var(--ink)}
+input:focus,select:focus{outline:0;border-color:var(--plum);background:#fff;
+  box-shadow:0 0 0 4px rgba(90,74,138,.16)}
+label{display:block;font-weight:800;font-size:.9rem;color:var(--plum-dk);margin:0 0 5px}
+.field{margin-bottom:14px}
+/* T-258: name search + one clean list */
+#rosterQ{font-size:1.05rem}
+.rlist{max-height:300px;overflow:auto;margin-top:8px;border:2px solid var(--plum-dk);border-radius:12px;
+  background:#fff;box-shadow:0 3px 0 rgba(43,34,68,.18)}
+.rname{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:11px 14px;border:0;border-bottom:1px solid #ddd8ea;background:#fff;color:var(--ink);
+  font:inherit;font-weight:800;font-size:1rem;cursor:pointer}
+.rname:last-child{border-bottom:0}
+.rname:hover,.rname:focus{background:var(--plum-lt);outline:0}
+.rname.on{background:var(--green);color:#fff}
+/* T-335: once a name is picked the Go button says whose page and glows */
+#goBtn.ready{box-shadow:0 0 0 4px rgba(46,125,79,.35),0 4px 0 rgba(0,0,0,.18);animation:goPulse 1.4s ease-in-out 3}
+@keyframes goPulse{50%{box-shadow:0 0 0 9px rgba(46,125,79,.12),0 4px 0 rgba(0,0,0,.18)}}
+@media (prefers-reduced-motion:reduce){#goBtn.ready{animation:none}}
+.rname small{font-weight:700;opacity:.65;white-space:nowrap}
+/* T-260: username box with a fixed @s.sfusd.edu inside it */
+.emailbox{display:flex;align-items:center;border:2px solid var(--line-dk);border-radius:11px;background:var(--field);cursor:text}
+.emailbox:focus-within{border-color:var(--plum);background:#fff;box-shadow:0 0 0 4px rgba(90,74,138,.16)}
+.emailbox input{border:0;background:transparent;box-shadow:none!important;flex:1 1 auto;min-width:0;padding-right:2px;text-align:right}
+.emailbox input:placeholder-shown{text-align:left}
+.emailsuf{flex:0 0 auto;padding:11px 12px 11px 0;font-weight:800;color:var(--plum-dk);white-space:nowrap;user-select:none}
+.rnone{padding:12px 14px;color:var(--plum-dk);font-weight:700}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.grid2{grid-template-columns:1fr}}
+
+/* ---- sign in ---- */
+.signin-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{height:56px;width:auto;border-radius:10px;background:#fff;padding:3px}
+.mono{height:56px;width:56px;border-radius:12px;background:var(--plum);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.5rem;
+  letter-spacing:-.04em;flex:0 0 auto;border-bottom:3px solid var(--plum-dp)}
+.brand-txt b{display:block;font-size:1.05rem;color:var(--plum-dk);line-height:1.15}
+.brand-txt span{font-size:.85rem;color:var(--muted);font-weight:700}
+
+/* ---- hero ---- */
+.hero{display:flex;gap:20px;align-items:center;flex-wrap:wrap;
+  background:linear-gradient(135deg,var(--plum-dk),var(--plum) 60%,var(--plum-mid));
+  color:#fff;border-radius:var(--r);padding:22px;margin-bottom:18px;
+  border-bottom:5px solid var(--plum-dp)}
+.hero h1{color:#fff;margin:0;font-size:1.7rem}
+.hero .logo,.hero .mono{height:44px;width:auto}
+.hero .mono{width:44px;font-size:1.15rem;background:rgba(255,255,255,.2);border-bottom-color:rgba(0,0,0,.2)}
+.avatar{width:106px;height:106px;border-radius:14px;object-fit:cover;flex:0 0 auto;
+  background:var(--plum-dp);border:3px solid rgba(255,255,255,.65)}
+.avatar-ph{width:106px;height:106px;border-radius:14px;background:rgba(255,255,255,.18);
+  display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:900;
+  color:#fff;flex:0 0 auto;border:3px solid rgba(255,255,255,.5)}
+.hero-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hero-meta span{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);
+  padding:4px 11px;border-radius:999px;font-size:.9rem;font-weight:700}
+.hero-meta img{height:15px;vertical-align:-2px;border-radius:2px;margin-right:6px}
+
+/* ---- activities ---- */
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:12px 10px;border-bottom:1.5px solid var(--line);vertical-align:middle}
+th{font-size:.82rem;color:var(--plum-dk);font-weight:800;background:var(--plum-lt)}
+th:first-child{border-radius:9px 0 0 0} th:last-child{border-radius:0 9px 0 0}
+tbody tr:nth-child(even){background:#faf9fd}
+.score{font-weight:900;font-size:1.05rem}
+.tag{display:inline-block;padding:3px 11px;border-radius:999px;font-size:.78rem;font-weight:800}
+.tag.done{background:var(--green-bg);color:var(--green)}
+.tag.todo{background:var(--grey-bg);color:var(--muted)}
+.tag.part{background:#fff1bf;color:#8a6a00}
+#finishCard{border:3px solid #b5451b}
+#finishCard h2{color:#b5451b}
+.fin{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.fin:last-child{border-bottom:none}
+.fin .what{flex:1}
+.fin .what b{display:block;font-size:1.05rem}
+.fin .bar{height:9px;background:#eceeea;border-radius:5px;overflow:hidden;margin-top:6px;max-width:320px}
+.fin .bar i{display:block;height:100%;background:#b5451b}
+.fin .pcts{font-weight:900;min-width:52px;text-align:right}
+.up{color:var(--green);font-weight:800;font-size:.85rem}
+
+/* ---- skills ---- */
+.skills{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px}
+.skill{border-radius:12px;padding:12px 14px;border:1.5px solid var(--line);
+  border-left:8px solid var(--grey);background:var(--grey-bg)}
+.skill.g{border-left-color:var(--green);background:var(--green-bg)}
+.skill.y{border-left-color:var(--yellow);background:var(--yellow-bg)}
+.skill.r{border-left-color:var(--red);background:var(--red-bg)}
+.skill b{display:block;font-size:.98rem;color:var(--ink)}
+.skill span{font-size:.82rem;color:var(--muted);font-weight:700}
+.pct{float:right;font-weight:900;font-size:1.1rem}
+.g .pct{color:var(--green)} .y .pct{color:var(--yellow)}
+.r .pct{color:var(--red)} .skill .pct{color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px;font-size:.85rem;font-weight:700}
+.legend i{display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:5px;vertical-align:-2px}
+
+/* ---- facts ---- */
+.facts{display:flex;flex-wrap:wrap;gap:12px}
+.fact{background:var(--plum-lt);border:1.5px solid var(--line-dk);border-radius:12px;
+  padding:10px 16px;font-weight:800;color:var(--plum-dk)}
+.fact span{display:block;font-size:.74rem;color:var(--muted);font-weight:800;
+  text-transform:uppercase;letter-spacing:.04em}
+.note{color:var(--muted);font-size:.92rem}
+ul{margin:0;padding-left:20px} li{margin-bottom:6px;font-weight:700}
+.flagbig{height:38px;border-radius:5px;vertical-align:-10px;margin-left:10px;
+  border:1.5px solid var(--line-dk)}
+#saveMsg{font-weight:800;margin-left:12px}
+
+/* five-band colours + progress bar + practice links */
+.skill.l{border-left-color:var(--lime);background:var(--lime-bg)}
+.skill.o{border-left-color:var(--orange);background:var(--orange-bg)}
+.l .pct{color:var(--lime)} .o .pct{color:var(--orange)}
+.bar{height:7px;border-radius:99px;background:rgba(0,0,0,.09);margin:7px 0 5px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:currentColor;opacity:.75}
+.skill.g .bar i{background:var(--green)} .skill.l .bar i{background:var(--lime)}
+.skill.y .bar i{background:var(--yellow)} .skill.o .bar i{background:var(--orange)}
+.skill.r .bar i{background:var(--red)}
+.gstar{margin-left:6px;font-size:1rem}
+.tries{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#2E6DB4;color:#fff;font-size:.72rem;font-weight:700;margin-left:3px;vertical-align:1px}
+.skill .tries{color:#fff;font-size:.72rem}
+.skill.next{box-shadow:0 0 0 3px var(--plum) inset}
+
+.glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px}
+.gbox{background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:13px 16px;
+  box-shadow:0 2px 0 var(--line);border-left:7px solid var(--plum)}
+.gbox b{display:block;font-size:2rem;font-weight:900;line-height:1;color:var(--plum-dk)}
+.gbox span{font-size:.78rem;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.gbox.g{border-left-color:var(--green)} .gbox.g b{color:var(--green)}
+.gbox.r{border-left-color:var(--red)}   .gbox.r b{color:var(--red)}
+.gbox.y{border-left-color:var(--yellow)}.gbox.y b{color:var(--yellow)}
+#aboutCard summary{cursor:pointer;font-weight:900;color:var(--plum-dk);list-style:none}
+#aboutCard summary::-webkit-details-marker{display:none}
+
+.topstrip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  background:#fff;border:1.5px solid var(--line);border-left:8px solid var(--plum);
+  border-radius:13px;padding:10px 14px;margin-bottom:16px;box-shadow:0 2px 0 var(--line)}
+.who{display:flex;align-items:center;gap:11px;min-width:0}
+.whotext{min-width:0}
+.topstrip h1{margin:0;font-size:1.2rem;font-weight:900;color:var(--plum-dk);
+  line-height:1.2;overflow-wrap:anywhere}
+.topstrip .whotext{max-width:200px}
+.topstrip .avatar,.topstrip .avatar-ph{width:42px;height:42px;border-radius:10px;
+  border:2px solid var(--line-dk);font-size:1.15rem;background:var(--plum-lt);color:var(--plum-dk)}
+.topstrip .hero-meta{margin-top:2px;gap:5px}
+.topstrip .hero-meta span{background:var(--plum-lt);border:1px solid var(--line-dk);
+  color:var(--plum-dk);padding:1px 8px;font-size:.76rem}
+.topstrip .glance{display:flex;flex:1 1 320px;gap:9px;margin:0;flex-wrap:wrap}
+.topstrip .gbox{flex:1 1 86px;min-width:86px;padding:6px 11px;border-radius:10px;
+  border-width:1px;border-left-width:5px;box-shadow:none}
+.topstrip .gbox b{font-size:1.3rem}
+.topstrip .gbox span{font-size:.66rem;letter-spacing:.02em}
+@media(max-width:620px){.topstrip h1{font-size:1.1rem}.topstrip .glance{width:100%;flex:1 0 100%}}
+
+.langsel{font:inherit;font-size:.85rem;font-weight:800;padding:6px 9px;border:2px solid var(--line-dk);
+  border-radius:9px;background:var(--field);color:var(--plum-dk);max-width:160px}
+.tr{display:block;font-weight:700;color:var(--muted);font-size:.88em;margin-top:2px;line-height:1.35}
+h2 .tr{font-size:.72em;font-weight:800}
+.skill .tr{font-size:.82em}
+.rowtr{font-size:.78em;font-weight:700;color:var(--muted);margin-top:1px}  /* T-267 */
+.pushrow .pt .rowtr{font-size:.6em;margin-top:2px}
+.actlist{margin-top:10px;padding-top:10px;border-top:1.5px dashed var(--line-dk)}
+.actrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:6px 0;font-size:.88rem;font-weight:700}
+.actrow .t{flex:1;min-width:120px}
+.actrow .s{font-weight:900}
+.skill{cursor:pointer}
+.skill .more{font-size:.76rem;color:var(--muted);font-weight:800;margin-top:6px;display:block}
+
+.sheet{position:fixed;inset:0;background:rgba(35,29,53,.55);z-index:999;
+  display:flex;align-items:flex-end;justify-content:center;padding:0}
+.sheet-card{background:#fff;width:100%;max-width:640px;max-height:86vh;
+  border-radius:18px 18px 0 0;display:flex;flex-direction:column;
+  box-shadow:0 -6px 30px rgba(0,0,0,.25)}
+.sheet-head{display:flex;align-items:center;gap:12px;padding:15px 18px;
+  border-bottom:2px solid var(--line);background:var(--plum-lt);border-radius:18px 18px 0 0}
+.sheet-head b{flex:1;font-size:1.08rem;font-weight:900;color:var(--plum-dk)}
+.sheet-body{padding:12px 18px 24px;overflow-y:auto}
+.sheet-sec{font-size:.76rem;font-weight:900;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.05em;margin:12px 0 4px}
+.sheet .actrow{border-bottom:1px solid var(--line);padding:10px 0}
+.sheet .actrow .t{font-size:.95rem}
+@media(min-width:620px){.sheet{align-items:center}.sheet-card{border-radius:18px}
+  .sheet-head{border-radius:18px 18px 0 0}}
+
+#focusRow{margin-bottom:16px}
+#nextCard{border-left:8px solid var(--red)}
+#nextCard h2{color:var(--red)}
+#nextCard li{margin-bottom:12px}
+
+.ico{margin-right:8px;font-size:1.05em;line-height:1}
+h2 .ico{vertical-align:-1px}
+
+/* Practice Next: a full-width band with its own cells */
+.nextband{display:flex;align-items:stretch;gap:0;margin-bottom:18px}
+.nextpoint{display:flex;align-items:center;font-size:3.3rem;color:var(--green);
+  padding-right:6px;animation:nudge 1s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translateX(-10px);opacity:.5}50%{transform:translateX(9px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.nextpoint{animation:none;opacity:.9}}
+.nextinner{flex:1;background:var(--green-bg);border:3px solid var(--green);
+  border-left:9px solid var(--green);border-radius:14px;padding:14px 16px;
+  animation:breathe 1.5s ease-in-out infinite}
+@keyframes breathe{
+  0%,100%{ transform:scale(1);
+           box-shadow:0 0 0 0 rgba(31,122,77,.55); background:var(--green-bg); }
+  50%    { transform:scale(1.022);
+           box-shadow:0 0 0 14px rgba(31,122,77,0); background:#c3ebd3; }
+}
+@media(prefers-reduced-motion:reduce){.nextinner{animation:none}}
+.nextinner h2{color:var(--green);margin:0 0 12px;padding:0;border:0;font-size:1.15rem}
+.nextinner .ncell{background:#fff;border-color:var(--green)}
+.nextinner .ncell.words{background:var(--plum-lt);border-color:var(--plum-mid)}
+.nextinner h2 .ico{font-size:1.25em;filter:none}
+.nextcells{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:11px}
+.ncell{border:1.5px solid var(--line-dk);border-radius:12px;padding:11px 13px;background:var(--field);
+  display:flex;flex-direction:column;gap:7px}
+.ncell .nhead{display:flex;align-items:baseline;gap:8px}
+.ncell .nhead b{flex:1;font-size:.98rem;font-weight:900;line-height:1.25}
+.ncell .sub{font-size:.8rem;color:var(--muted);font-weight:700}
+.ncell .go{align-self:flex-start}
+.ncell.words{background:var(--plum-lt);border-color:var(--plum-mid)}
+.nnone{color:var(--muted);font-weight:700}
+@media(max-width:620px){.nextpoint{display:none}}
+@media print{.gstar,.tries{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.prac{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.prac-link{display:inline-block;background:#fff;border:1.5px solid var(--line-dk);
+  border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:800;
+  color:var(--plum-dk);text-decoration:none}
+.prac-link:hover{background:var(--plum);color:#fff;border-color:var(--plum-dp)}
+.v{display:inline-block;min-width:42px;text-align:center;padding:2px 8px;border-radius:9px;
+  font-weight:900;font-size:.82rem}
+.v.g{background:var(--green-bg);color:var(--green)}
+.v.l{background:var(--lime-bg);color:var(--lime)}
+.v.y{background:var(--yellow-bg);color:var(--yellow)}
+.v.o{background:var(--orange-bg);color:var(--orange)}
+.v.r{background:var(--red-bg);color:var(--red)}
+#growth li,#strengths li{margin-bottom:12px}
+
+.quote{background:var(--field);border:1.5px solid var(--line);border-left:7px solid var(--plum-mid);
+  border-radius:12px;padding:13px 16px;margin-bottom:11px}
+.quote.pin{border-left-color:var(--plum);background:var(--plum-lt)}
+.qlabel{font-size:.74rem;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.qtext{font-size:1.12rem;font-weight:700;margin:4px 0 5px;line-height:1.45}
+.qfrom{font-size:.8rem;color:var(--muted);font-weight:700}
+/* ---- My Words ---- */
+/* T-336: "words I know" opens the list */
+button.wstat.wopen{font:inherit;cursor:pointer;border:2px solid var(--green);background:#fff;text-align:center}
+button.wstat.wopen:hover{background:#eef8f1}
+.kwlist{display:flex;flex-direction:column;gap:6px}
+.kwrow{display:grid;grid-template-columns:44px minmax(90px,1fr) auto minmax(80px,1.4fr);align-items:center;gap:10px;border:2px solid var(--plum-dk);border-radius:10px;padding:6px 10px;background:#fff}
+.kwrow .kwpic,.kwrow img,.kwrow svg{width:40px;height:40px;object-fit:contain;font-size:30px;line-height:40px;text-align:center}
+.kwrow .kww{font-size:1.1rem}
+.kwrow .kwtr{font-weight:800;color:var(--plum-dp)}
+.whead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:3px solid var(--plum-lt);margin-bottom:16px}
+.whead h2{margin:0;padding:0;border:0;flex:1}
+.whead select{width:auto;padding:7px 10px;font-size:.9rem}
+.wstats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.wstat{flex:1;min-width:140px;border-radius:12px;padding:10px 14px;border:1.5px solid var(--line)}
+.wstat b{display:block;font-size:1.9rem;font-weight:900;line-height:1.1}
+.wstat span{font-weight:800;font-size:.88rem}
+.wstat.k{background:var(--green-bg);color:var(--green);border-color:#b7dcc6}
+.wstat.n{background:var(--orange-bg);color:var(--orange);border-color:#f3c9a1}
+.wstat.p{background:var(--plum-lt);color:var(--plum-dk);border-color:var(--line-dk)}
+.sugg{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+.sg{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;
+  background:var(--field);text-decoration:none;color:var(--ink)}
+.sg:hover{border-color:var(--plum);background:#fff}
+.sg .se{font-size:1.6rem;width:36px;text-align:center;flex:0 0 auto}
+.sg .st{flex:1;min-width:0}
+.sg .st b{display:block;color:var(--plum-dk)}
+.sg .st span{font-size:.86rem;color:var(--muted);font-weight:700}
+.sg .go{flex:0 0 auto}
+.sg.top{background:var(--plum-lt);border:2px solid var(--plum)}
+.sg.again{background:var(--green-bg);border-color:var(--green)}
+.subh{font-size:1rem;font-weight:900;color:var(--plum-dk);margin:4px 0 10px}
+details.wq{border:1.5px solid var(--line);border-radius:12px;margin-bottom:12px;background:#fff}
+details.wq>summary{cursor:pointer;padding:12px 14px;font-weight:900;color:var(--plum-dk);display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+details.wq>summary::-webkit-details-marker{display:none}
+details.wq>summary::before{content:'\25B8';color:var(--plum-mid);transition:transform .15s}
+details.wq[open]>summary::before{transform:rotate(90deg)}
+details.wq .qt{flex:1;min-width:160px}
+details.wq .qm{font-size:.85rem;color:var(--muted);font-weight:800}
+.wq-body{padding:0 14px 14px}
+.wtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-bottom:12px}
+.wt{border:1.5px solid var(--line-dk);border-radius:12px;padding:10px;text-align:center;background:#fff;cursor:pointer;
+  display:flex;flex-direction:column;gap:5px;align-items:center}
+.wt:hover{border-color:var(--plum)}
+.wt .mw-pic{min-height:70px;display:grid;place-items:center}
+.wt .mw-emoji{font-size:48px;line-height:1.1}
+.wt .mw-svg svg{width:64px;height:64px}
+.wt .mw-sentpic{font-size:.84rem;font-weight:700;line-height:1.3;color:var(--ink)}
+.mw-blank{display:inline-block;min-width:2.6em;border-bottom:2px solid var(--plum)}
+.wt .ww{font-size:1.15rem;font-weight:900;color:var(--plum-dk)}
+.wt .wtr{min-height:1.3em;font-weight:700;color:var(--muted);font-size:.95rem}
+.wt .wch{font-size:.76rem;color:var(--muted);font-weight:700}
+.wt .wbtn{display:flex;gap:5px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.74rem;font-weight:900}
+.pill.new{background:var(--red-bg);color:var(--red)}
+.pill.practicing{background:var(--orange-bg);color:var(--orange)}
+.pill.got{background:var(--green-bg);color:var(--green)}
+.known{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.known .kl{font-weight:800;font-size:.85rem;color:var(--green);margin-right:4px}
+.kchip{background:var(--green-bg);color:var(--green);border:1px solid #b7dcc6;border-radius:999px;padding:3px 10px;font-weight:800;font-size:.85rem;cursor:pointer}
+.phcard{display:flex;gap:12px;align-items:flex-start;border:2px solid #d99a00;background:#fff6d9;border-radius:12px;padding:12px;margin-bottom:10px}
+.phcard.done{border-color:var(--green);background:var(--green-bg)}
+.phcard .se{font-size:1.6rem}
+.phcard .st{flex:1;min-width:0}
+.phcard .st b{display:block;color:var(--plum-dk)}
+.phcard .st span{font-size:.88rem;font-weight:700;color:var(--muted)}
+.phcard .pheg{font-size:.88rem;margin-top:4px}
+.phcard .phparts{margin-top:6px;display:flex;gap:5px;flex-wrap:wrap}
+@media print{.btn,.noprint{display:none!important}
+  body{background:#fff}.card{break-inside:avoid;box-shadow:none}
+  .hero{background:var(--plum-dk)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* ---- task chips + right/wrong hover (per-task detail.items) ---- */
+.tasks{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tchip{font-size:.78rem;font-weight:800;border-radius:999px;padding:2px 9px;cursor:help;border:1.5px solid transparent;background:var(--grey-bg);color:var(--muted)}
+.tchip.g{background:var(--green-bg);color:var(--green)} .tchip.l{background:var(--lime-bg);color:var(--lime)}
+.tchip.y{background:var(--yellow-bg);color:var(--yellow)} .tchip.o{background:var(--orange-bg);color:var(--orange)}
+.tchip.r{background:var(--red-bg);color:var(--red)}
+.tchip:hover,.tchip:focus{border-color:currentColor;outline:none}
+#tipBox{position:fixed;z-index:999;max-width:360px;background:#fff;color:var(--ink);border:1.5px solid var(--line-dk);border-radius:12px;
+  box-shadow:0 10px 30px rgba(35,29,53,.22);padding:10px 12px;font-size:.85rem;line-height:1.35;pointer-events:none}
+#tipBox.hide{display:none}
+#tipBox h4{margin:0 0 6px;font-size:.9rem;color:var(--plum-dk)}
+#tipBox ul{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto}
+#tipBox li{display:flex;gap:6px;align-items:baseline;padding:3px 0;border-top:1px solid var(--field)}
+#tipBox li:first-child{border-top:0}
+#tipBox .mk{font-weight:900;width:14px;flex:none} #tipBox .ok .mk{color:var(--green)} #tipBox .no .mk{color:var(--red)}
+#tipBox .fix{display:block;font-size:.8rem;color:var(--muted)} #tipBox .fix s{color:var(--red)} #tipBox .fix b{color:var(--green)}
+.sk{font-size:.66rem;font-weight:900;letter-spacing:.03em;border-radius:5px;padding:0 5px;flex:none;color:#fff}
+.sk-be{background:#7a3f8f} .sk-have{background:#0f7c78} .sk-s{background:#2c5bc4} .sk-es{background:#c25400} .sk-x{background:#9a92b5}
+
+/* ---- From Mr. Toby: activities pushed from /readings/assign/ ---- */
+.pushcard{border:2px solid var(--plum-dp)!important;box-shadow:0 4px 0 rgba(43,34,68,.25);display:flow-root}
+.pushcard .pushart{float:right;width:min(32%,170px);margin:0 0 8px 14px}
+.pushrow{display:flex;gap:12px;align-items:center;justify-content:space-between;border:2px solid var(--plum-dk);border-radius:12px;padding:10px 14px;margin:10px 0;background:#fff;clear:none}
+.pushrow .pt{font-weight:900;font-size:1.12rem;color:var(--plum-dk)}
+.pushrow .pn{font-size:.92rem;color:var(--ink);margin-top:2px}
+.pushrow .pp{font-size:.85rem;font-weight:800;color:var(--muted);margin-top:4px}
+.pushrow .pp.done{color:var(--green)}
+/* T-347: Daily Basics is done only at a full day (score = max). Done = yellow "more levels optional"; below = in progress */
+.pushrow .pp.dailyok{display:inline-block;background:#fff3b0;color:#4a3a00;border:2px solid #8a6d00;border-radius:8px;padding:3px 10px}
+.pushrow .pp.dailyip{display:inline-block;background:#fff;color:#3d3554;border:2px solid #6b6385;border-radius:8px;padding:3px 10px}
+.pushrow .pbar{display:inline-block;width:110px;height:10px;border:1.5px solid var(--plum-dk);border-radius:6px;overflow:hidden;vertical-align:middle;margin-left:6px;background:#fff}
+.pushrow .pbar i{display:block;height:100%;background:var(--green)}
+.pushrow .btn{white-space:nowrap;font-size:1.02rem}
+@media(max-width:560px){.pushrow{flex-direction:column;align-items:flex-start}.pushcard .pushart{width:110px}}
+
+/* Finish This sits inside the green band as a white box, not a second attention card */
+#finishCard.finsec{background:#fff;border:2px solid var(--plum-dk);border-radius:14px;padding:10px 14px 4px;margin:0 0 12px}
+#finishCard.finsec h2.finlabel{margin:0 0 4px;padding:0;border:0;font-size:.9rem;color:var(--green);text-transform:uppercase;letter-spacing:.05em}
+
+/* ---- Welcome back (T-100): a student returning from an activity lands on the band, sees it saved, and the next thing pulses ---- */
+.backtoast{display:flex;gap:12px;align-items:center;background:#1f7a4d;color:#fff;border:2px solid #0f4d2f;border-radius:14px;padding:12px 16px;margin:0 0 12px;font-weight:900;font-size:1.08rem;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.backtoast .big{font-size:1.6rem;line-height:1}
+.backtoast small{display:block;font-weight:700;font-size:.9rem;opacity:.92}
+.isnext{animation:isnext 1.4s ease-in-out 0s 6;outline:4px solid #f2b632;outline-offset:3px;border-radius:14px}
+@keyframes isnext{0%,100%{box-shadow:0 0 0 0 rgba(242,182,50,.0)}50%{box-shadow:0 0 0 10px rgba(242,182,50,.45)}}
+#pushBox{display:flex;flex-direction:column}
+.nextinner .pushrow:has(.pp.done){order:2;opacity:.8;box-shadow:none;border-width:2px;padding:9px 14px}
+.nextinner .pushrow:has(.pp.done) .pt{font-size:1.05rem}
+.nextinner .pushrow:has(.pp.done) .btn{background:#fff;color:var(--green);border:2px solid var(--green);font-size:.95rem;padding:7px 14px}
+.planbanner{display:flow-root;overflow:hidden;background:var(--plum);color:#fff;border-radius:12px;padding:10px 16px;margin:0 0 8px;font-weight:900;font-size:1.25rem;line-height:1.3}
+.finline{display:flow-root;overflow:hidden;background:#fff;border:2px solid var(--green);border-radius:12px;padding:8px 14px;margin:0 0 4px;color:var(--green);font-weight:800}
+.finline b{color:var(--ink)}
+.pushrow.ffirst .from{color:#8a3d00}
+.nexttag{display:inline-block;background:#f2b632;color:#3d2a10;border-radius:8px;padding:1px 8px;font-size:.78rem;font-weight:900;margin-left:8px;vertical-align:middle}
+/* My stories box (T-124) */
+#storyCard .storyhead{display:flex;align-items:center;gap:12px}
+#storyCard .storyart{width:84px;height:auto;flex:0 0 auto;border:2px solid var(--plum-dk);border-radius:10px}
+@media(max-width:620px){#storyCard .storyart{width:60px}}
+/* T-135: Classroom tag */
+.clstag{display:inline-block;margin-left:8px;padding:1px 8px;border:1.5px solid #1e8e3e;border-radius:999px;background:#e6f4ea;color:#137333;font-size:.72rem;font-weight:800;letter-spacing:0;text-transform:none;vertical-align:middle}
+/* T-142 v3: per-student extra work */
+#extraWrap{border:2px solid #2a64b8;background:#eaf2fc;border-radius:14px;padding:10px 12px 4px;margin:0 0 12px}
+#extraWrap .extrahead{margin:0 0 8px;font-size:1rem;font-weight:900;color:#2a64b8}
+#extraBox .pushrow{border:2px solid #2a64b8;border-left:9px solid #2a64b8;background:#fff;box-shadow:none;margin:0 0 8px}
+#extraBox .pushrow .from{color:#2a64b8}
+#extraBox .pushrow .pt{font-size:1.3rem}
+#pushDone .pushrow.extrarow{border:2px solid var(--green);border-left:9px solid var(--green)}
+#extraBox .pushrow{flex-wrap:wrap}
+#extraBox .pushrow .spcard.inband{flex:1 1 100%;margin:8px 0 0;background:#fff;box-shadow:none}
+#extraBox .pushrow .spcard.inband h3{display:none}
+#extraBox .pushrow:has(.spcard.inband) > div > .pp{display:none}
+@media(max-width:620px){#extraBox{clear:both}#extraBox .spcard.inband .spstep{min-width:0;flex:1 1 calc(50% - 8px)}}
+/* T-134: class-started rows — blue edge, below the teacher's own */
+#pushBox .pushrow.classrow{border-left-color:#3b78c4}
+#pushBox .pushrow.classrow .from{color:#2a5b97}
+#pushBox .pushrow.classrow .pt{font-size:1.3rem}
+/* T-133: finished pushes live at the bottom of the band */
+#pushDone .pushrow{opacity:.8;box-shadow:none;border:2px solid var(--plum-dk);border-left:9px solid #9aa39e;padding:9px 14px;margin:0 0 8px}
+#pushDone .pushrow .from{color:var(--green)}
+#pushDone .pushrow .pt{font-size:1.05rem}
+#pushDone .pushrow .btn{background:#fff;color:var(--green);border:2px solid var(--green);font-size:.95rem;padding:7px 14px}
+#pushDone .spcard.inband{display:none}
+.thenline.donehead{margin-top:14px}
+.donetoggle{display:inline-flex;align-items:center;gap:6px;margin:14px 0 8px;font:inherit;font-weight:900;font-size:1rem;color:var(--green);background:#fff;border:2px solid var(--green);border-radius:999px;padding:6px 14px;cursor:pointer}
+.donetoggle .dtap{font-weight:700;color:#4f6b5a}
+.fin .nextpart{font-weight:800;color:var(--plum-dp)}
+.nextband.aimed .nextpoint{align-items:flex-start}
+/* T-130: a pushed story's part buttons sit inside its row, full width under the title */
+#pushBox .pushrow{flex-wrap:wrap}
+#pushBox .pushrow .spcard.inband{flex:1 1 100%;margin:8px 0 0;background:#fff;box-shadow:none}
+#pushBox .pushrow .spcard.inband h3{display:none}
+#pushBox .pushrow:has(.spcard.inband) > div > .pp{display:none}
+@media(max-width:620px){#pushBox .spcard.inband .spstep{min-width:0;flex:1 1 calc(50% - 8px)}}
+#pushBox .pushrow:has(.pp.done) .spcard.inband{display:none}
+/* T-127: the teacher's assignment is the first, biggest thing in the band and the arrow points at it */
+#pushBox .pushrow{border-left:9px solid #e2a42b}
+#pushBox .pushrow .from{color:#8a5a00;font-size:.84rem}
+#pushBox .pushrow .pt{font-size:1.5rem}
+#pushBox .pushrow:has(.pp.done){border-left-color:#9aa39e}
+#pushBox .pushrow:has(.pp.done) .from{color:var(--green)}
+#pushBox .pushrow:has(.pp.done) .pt{font-size:1.05rem}
+@media(max-width:620px){#pushBox{clear:both}}
+.nextband.haspush .nextpoint{align-items:flex-start}
+.nextinner.haspush .thenline{font-size:.78rem;margin-top:10px}
+.nextinner.haspush .ncell{transform:scale(.97);transform-origin:left top}
+/* ---- one attention band: Mr. Toby's assignment leads, practice follows ---- */
+.nextinner .pushrow{background:#fff;border:3px solid var(--plum-dk);border-radius:14px;padding:14px 16px;margin:0 0 12px;display:flex;gap:14px;align-items:center;justify-content:space-between;box-shadow:0 4px 0 rgba(43,34,68,.22)}
+.nextinner .pushrow .from{font-size:.78rem;font-weight:900;color:var(--plum);text-transform:uppercase;letter-spacing:.06em}
+.nextinner .pushrow .pt{font-size:1.35rem;font-weight:900;color:var(--plum-dk);line-height:1.2}
+.nextinner .pushrow .btn{background:var(--green);border-bottom-color:#0f4d2f;font-size:1.1rem;padding:13px 22px}
+.nextinner .pushrow .btn:hover{background:#17603c}
+.nextinner.haspush .ncell{opacity:.92}
+.thenline{margin:4px 0 8px;font-weight:900;color:var(--green);font-size:.9rem;text-transform:uppercase;letter-spacing:.05em}
+.nextart.push{width:130px}
+@media(max-width:560px){.nextinner .pushrow{flex-direction:column;align-items:flex-start}.nextart.push{width:84px}}
+/* ===== T-60 orgz (Oct 19): real borders, pictures beside the text, nothing empty on screen ===== */
+.card{border:2px solid var(--plum-dp);box-shadow:0 4px 0 rgba(43,34,68,.22);display:flow-root}
+.card h2{border-bottom:3px solid var(--line-dk)}
+.topstrip{border:2px solid var(--plum-dp);border-left:8px solid var(--plum);box-shadow:0 4px 0 rgba(43,34,68,.22)}
+.gbox{border:2px solid var(--plum-dk)!important}
+.topstrip .gbox{border-left-width:6px!important}
+.gbox.g{border-left-color:var(--green)!important}.gbox.r{border-left-color:var(--red)!important}.gbox.y{border-left-color:var(--yellow)!important}
+.skill{border-top:2px solid var(--plum-dk);border-right:2px solid var(--plum-dk);border-bottom:2px solid var(--plum-dk)}
+.ncell{border:2px solid var(--plum-dk)!important}
+.fact{border:2px solid var(--plum-dk)}
+th{background:var(--plum-dk);color:#fff;font-size:.86rem}
+th,td{border-bottom:2px solid var(--line-dk)}
+.secart{float:right;width:min(30%,170px);margin:0 0 10px 16px;border:2px solid var(--plum-dk);border-radius:12px}
+.nextinner{display:flow-root}
+.nextart{float:right;width:96px;margin:-4px 0 6px 12px}
+.strongrow{border:2px solid var(--green);background:var(--green-bg);border-radius:12px;padding:10px 14px;margin:0 0 14px;overflow:hidden}
+.strongrow b.lead{color:var(--green);margin-right:6px}
+.strongrow ul{display:inline;padding:0;margin:0}
+.strongrow li{display:inline-block;margin:2px 10px 2px 0;list-style:none}
+.skills{clear:both}
+#actCard .secart,#wordsCard .secart{width:min(24%,140px)}
+#actCard table{clear:both}
+.actintro{margin:0 0 12px;color:var(--ink);font-weight:700}
+.secline{font-weight:900;color:var(--plum-dk);font-size:.82rem;text-transform:uppercase;letter-spacing:.05em;background:var(--plum-lt)!important}
+.secline td{padding:7px 10px}
+.sofar{font-weight:900;font-size:1.05rem}
+.sofar .pbar{display:inline-block;width:80px;height:9px;border:1.5px solid var(--plum-dk);border-radius:6px;overflow:hidden;vertical-align:middle;margin-left:6px;background:#fff}
+.sofar .pbar i{display:block;height:100%;background:var(--green)}
+.tag.wip{background:var(--yellow-bg);color:var(--yellow)}
+@media(max-width:620px){
+  .secart{width:96px;margin-left:10px}
+  .pushcard .pushart{width:96px}
+  .pushcard h2,.card h2{font-size:1.15rem}
+  .nextart{width:64px}
+  .topstrip .gbox{flex:1 1 60px;min-width:60px;padding:5px 8px}
+  .topstrip .gbox b{font-size:1.1rem}
+  .topstrip .gbox span{font-size:.58rem}
+  #actCard table,#actCard tbody,#actCard tr,#actCard td{display:block;width:auto!important}
+  #actCard thead{display:none}
+  #actCard tbody tr{border:2px solid var(--plum-dk);border-radius:12px;margin:8px 0;padding:8px 10px;background:#fff!important}
+  #actCard tbody tr.secline{border:0;padding:4px 2px;background:none!important}
+  #actCard td{border:0;padding:3px 0}
+  #actCard td.score:empty{display:none}
+}
+
+/* T-317: Quill rows */
+.quilltag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#eef4ff;border:1.5px solid #1f5fb3;color:#1f5fb3;font-weight:800;font-size:.8rem}
+.pp.quillnote{color:#3d4f7a;font-weight:700}
+/* ---------- T-143: My grade right now ---------- */
+#gradeCard .gart{float:right;width:150px;height:auto;margin:0 0 10px 16px}
+#gradeCard h2{margin-top:0}
+#gradeCard .gline{font-size:1.18rem;line-height:1.5;margin:4px 0 6px}
+#gradeCard .gletters{display:inline-block;font-weight:900;font-size:1.45rem;padding:0 10px;border:2px solid var(--plum-dp);border-radius:10px;background:#fff8d6;color:var(--plum-dp)}
+#gradeCard .gnote{font-size:.92rem;color:#5b5470;margin:0 0 12px}
+#gradeCard .graise{font-weight:800;margin:12px 0 8px;font-size:1.05rem}
+#gradeCard .gbtns{display:flex;flex-wrap:wrap;gap:10px;clear:both}
+#gradeCard .gbtn{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--plum-dp);background:#fff;border:2px solid var(--plum-dp);border-radius:12px;padding:9px 13px;min-width:180px;max-width:100%;box-shadow:0 3px 0 rgba(43,34,68,.22);font-weight:800}
+#gradeCard .gbtn:hover{background:#f4f1ff}
+#gradeCard .gbtn small{font-weight:700;font-size:.82rem;color:#6b6385}
+#gradeCard .gbtn.miss{border-color:#c25e00}
+#gradeCard .gbtn.miss small{color:#a34f00}
+#gradeCard .gbtn.xtra{border-color:#1f5fb3}
+#gradeCard .gbtn.xtra small{color:#1f5fb3}
+#gradeCard .gall{font-weight:800;color:#1f6f43}
+#gradeCard .gteach{font-size:.85rem;color:#5b5470;border-top:2px dashed #cfc8e6;margin-top:12px;padding-top:8px}
+/* T-301: one big semester cell, MP1–MP6 small cells underneath */
+#gradeCard .gbig{display:inline-block;border:3px solid var(--plum-dp);border-radius:14px;background:#fff8d6;padding:8px 18px 10px;margin:4px 0 8px;box-shadow:0 4px 0 rgba(43,34,68,.22);text-align:center;min-width:180px}
+#gradeCard .gbig .glab{display:block;font-size:.85rem;font-weight:800;color:#5b5470;text-transform:none}
+#gradeCard .gbig .gletters{border:0;background:none;padding:0;font-size:2.2rem;line-height:1.15}
+#gradeCard .gmps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:6px 0 10px;max-width:560px;clear:left}
+#gradeCard .gsem{font-size:.78rem;font-weight:800;color:#5b5470;text-align:center;border-bottom:2px solid #cfc8e6;padding-bottom:2px}
+#gradeCard .gmp{border:2px solid var(--plum-dp);border-radius:9px;background:#fff;text-align:center;padding:3px 2px 4px}
+#gradeCard .gmp small{display:block;font-size:.72rem;font-weight:800;color:#6b6385}
+#gradeCard .gmp b{display:block;font-size:1rem;color:var(--plum-dp)}
+#gradeCard .gmp.now{background:#fff8d6;border-width:3px}
+#gradeCard .gmp.now small::after{content:' \2022 now'}
+#gradeCard .gmp.later{border-style:dashed;border-color:#b9b2cf}
+#gradeCard .gmp.later b{color:#b9b2cf}
+@media (max-width:520px){#gradeCard .gart{width:96px;margin-left:10px}#gradeCard .gbtn{min-width:0;flex:1 1 100%}#gradeCard .gmp b{font-size:.88rem}}
+</style>
+</head>
+<body>
+<!-- T-267: quiet translation canary (translate="yes" so a forced Chrome Translate still changes it) -->
+<span id="canary" translate="yes" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden">the quick brown fox jumps over the lazy dog</span>
+<div class="wrap">
+
+<!-- ============ SIGN IN ============ -->
+<div id="signin" class="card">
+  <div class="signin-head">
+    <div class="brand">
+      <div class="mono" data-logo>G</div>
+      <div class="brand-txt"><b>Galileo Academy</b><span>Mr. Toby &middot; ELD</span></div>
+    </div>
+  </div>
+  <h1>Assignments</h1><!-- T-495: was My Page -->
+  <p class="note">Type your name, then tap it. If your name is not there, type your school username.</p>
+  <div class="field">
+    <label for="rosterQ">My name</label>
+    <input id="rosterQ" type="search" placeholder="&#128269; Type your name" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="rosterList" class="rlist" role="listbox" aria-label="Names"></div>
+    <input type="hidden" id="rosterSel" value="">
+  </div>
+  <div class="field">
+    <label for="emailIn">Or type your school username</label>
+    <div class="emailbox" onclick="document.getElementById('emailIn').focus()">
+      <input id="emailIn" placeholder="username" autocapitalize="off" autocomplete="off" spellcheck="false" data-email-suffix="@s.sfusd.edu">
+      <span class="emailsuf" aria-hidden="true">@s.sfusd.edu</span>
+    </div>
+  </div>
+  <button class="btn" id="goBtn" onclick="signIn()">Go to my page</button>
+  <p id="siErr" class="note" style="color:var(--red);font-weight:800"></p>
+  <p class="note" style="margin-top:20px">Teacher? <a href="#" onclick="teacherLogin();return false;">Open teacher view</a></p>
+</div>
+
+<!-- T-285: teacher view never falls back to the student sign-in -->
+<div id="tvLoad" class="card hide" style="border:3px solid #2B2233;box-shadow:0 6px 16px rgba(0,0,0,.18)">
+  <h1 style="margin-top:0">&#128064; Teacher view</h1>
+  <p id="tvLoadMsg" class="note" style="font-size:18px">Opening <b id="tvLoadWho"></b>&hellip;</p>
+  <p id="tvLoadErr" class="note hide" style="color:var(--red);font-weight:800;font-size:18px">&#9888; Can't reach the server, so this student's page did not open. Nothing was saved.</p>
+  <button id="tvRetry" class="btn hide" type="button" onclick="location.reload()">Try again</button>
+</div>
+
+<!-- ============ PAGE ============ -->
+<div id="page" class="hide">
+
+  <div class="topstrip">
+    <div class="who">
+      <div class="whotext">
+        <h1 id="hName">Student</h1>
+        <div class="hero-meta" id="hMeta"></div>
+      </div>
+    </div>
+    <div class="glance" id="glance"></div>
+    <select id="langSel" class="langsel noprint" onchange="setLang(this.value)" title="My language"></select>
+    <button class="btn ghost sm noprint" onclick="signOut()">Not me</button>
+  </div>
+  <div id="galProgress" class="noprint"></div>   <!-- T-539: progress card, drawn by /readings/progress/progress.js only when Mr. Toby turned a report on for this period -->
+
+
+  <div class="nextband" id="nextBand">
+    <div class="nextpoint" aria-hidden="true">&#10148;</div>
+    <div class="nextinner">
+      <span id="nextArtSlot" class="hide"><svg class="nextart push" viewBox="0 0 200 160" role="img" aria-label="A note pinned to a cork board">
+      <rect x="4" y="6" width="192" height="148" rx="10" fill="#8a5a33"/>
+      <rect x="12" y="14" width="176" height="132" rx="6" fill="#c99a62"/>
+      <g fill="#b4844e" opacity=".7"><circle cx="30" cy="30" r="2"/><circle cx="58" cy="122" r="2.4"/><circle cx="160" cy="40" r="1.8"/><circle cx="172" cy="118" r="2.2"/><circle cx="44" cy="76" r="1.6"/><circle cx="150" cy="86" r="1.5"/><circle cx="96" cy="136" r="1.9"/><circle cx="120" cy="24" r="1.7"/></g>
+      <g fill="#ddb27c" opacity=".6"><circle cx="70" cy="40" r="1.6"/><circle cx="138" cy="130" r="2"/><circle cx="24" cy="104" r="1.8"/><circle cx="180" cy="70" r="1.5"/></g>
+      <g transform="rotate(-5 100 82)">
+        <rect x="46" y="36" width="112" height="96" rx="3" fill="#000" opacity=".18" transform="translate(4 5)"/>
+        <rect x="46" y="36" width="112" height="96" rx="3" fill="#fff8d6"/>
+        <rect x="46" y="36" width="112" height="16" rx="3" fill="#f3d97a"/>
+        <text x="102" y="48.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="10" fill="#5a4a8a">TODAY</text>
+        <g stroke="#9fb6d6" stroke-width="1.2"><line x1="54" y1="66" x2="150" y2="66"/><line x1="54" y1="80" x2="150" y2="80"/><line x1="54" y1="94" x2="150" y2="94"/><line x1="54" y1="108" x2="150" y2="108"/><line x1="54" y1="122" x2="150" y2="122"/></g>
+        <line x1="62" y1="58" x2="62" y2="128" stroke="#e59aa6" stroke-width="1.2"/>
+        <path d="M68 63 l5 5 l10 -11" fill="none" stroke="#1f7a4d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M88 64 q14 -3 26 0 t28 0" fill="none" stroke="#3d3160" stroke-width="2" stroke-linecap="round"/>
+        <path d="M68 77 l5 5 l10 -11" fill="none" stroke="#1f7a4d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M88 78 q12 -3 22 0 t20 0" fill="none" stroke="#3d3160" stroke-width="2" stroke-linecap="round"/>
+        <rect x="69" y="86" width="12" height="12" rx="2" fill="none" stroke="#3d3160" stroke-width="2"/>
+        <path d="M88 92 q16 -3 30 0 t24 0" fill="none" stroke="#3d3160" stroke-width="2" stroke-linecap="round"/>
+        <rect x="69" y="100" width="12" height="12" rx="2" fill="none" stroke="#3d3160" stroke-width="2"/>
+        <path d="M88 106 q10 -3 20 0" fill="none" stroke="#3d3160" stroke-width="2" stroke-linecap="round"/>
+        <path d="M120 112 q8 8 18 2 q-2 10 -12 8" fill="#c58b2f" opacity=".9"/>
+      </g>
+      <g transform="translate(64 42)">
+        <ellipse cx="3" cy="6" rx="8" ry="3" fill="#000" opacity=".25"/>
+        <rect x="-1.2" y="0" width="2.4" height="9" fill="#9aa0a6"/>
+        <circle cx="0" cy="-4" r="9" fill="#d23c3c"/><circle cx="0" cy="-4" r="9" fill="none" stroke="#8f1f1f" stroke-width="1.5"/>
+        <circle cx="-3" cy="-7" r="3" fill="#fff" opacity=".55"/>
+      </g>
+      <g transform="translate(170 132)">
+        <path d="M-10 6 q2 -14 10 -16 q8 2 10 16 z" fill="#c58b2f"/>
+        <circle cx="0" cy="-14" r="8" fill="#e0a53c"/>
+        <path d="M-9 -16 q-6 -8 2 -12 M9 -16 q6 -8 -2 -12 M-6 -21 q6 -7 12 0" fill="none" stroke="#9b6a1c" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="-3" cy="-15" r="1.3" fill="#3d2a10"/><circle cx="3" cy="-15" r="1.3" fill="#3d2a10"/>
+        <path d="M-2 -11 q2 2 4 0" fill="none" stroke="#3d2a10" stroke-width="1.2"/>
+      </g>
+    </svg></span><svg class="nextart" id="targetArt" viewBox="0 0 120 100" role="img" aria-label="An arrow hitting a target">
+<circle cx="52" cy="54" r="40" fill="#fff" stroke="#1f7a4d" stroke-width="3"/><circle cx="52" cy="54" r="30" fill="#b5304a"/><circle cx="52" cy="54" r="21" fill="#fff"/><circle cx="52" cy="54" r="12" fill="#b5304a"/><circle cx="52" cy="54" r="4" fill="#fff"/>
+<line x1="56" y1="50" x2="108" y2="12" stroke="#3d3160" stroke-width="4" stroke-linecap="round"/>
+<path d="M100 8 l14 -4 -4 14z M96 14 l8 -12 M102 20 l12 -8" fill="#f2b632" stroke="#a86b00" stroke-width="2" stroke-linejoin="round"/>
+<path d="M52 54 l10 -2 -4 8z" fill="#3d3160"/>
+</svg><h2 id="nextTitle"><span class="ico">&#127919;</span>Practice Next</h2>
+      <!-- From Mr. Toby: pushed from /readings/assign/ (class_assignments, area "site"). It sits INSIDE the pulsing band so the page has one place that says "do this". -->
+      <div id="pushBox"></div>
+      <!-- T-142 v3: work Mr. Toby gave THIS student from the Teacher's Desk (class_assignments period 'extra', email = the student) -->
+      <!-- Finish This (Gradebook chat): started-but-not-done work. Lives INSIDE the band so the page has one "do this" place. -->
+      <div class="finsec hide" id="finishCard">
+        <h2 class="finlabel"><span class="ico">&#9203;</span>Finish this</h2>
+        <p class="note" id="finLead" style="margin:0 0 4px"></p>
+        <div id="finBody"></div>
+      </div>
+      <p class="thenline hide" id="thenLine">Then practice:</p>
+      <div class="nextcells" id="growth"></div>
+      <!-- T-133: finished teacher pushes sink here, below everything still to do -->
+      <div id="pushDoneWrap" class="hide"><button type="button" class="donetoggle" id="doneToggle" aria-expanded="false" onclick="toggleDone()">&#10003; <span id="doneCount">0</span> finished <span class="dtap">(tap to see)</span></button><div id="pushDone" class="hide"></div></div>
+    </div>
+  </div>
+
+  <!-- T-143: my grade right now (from Mr. Toby's pushes since the start of the semester) -->
+  <div class="card hide" id="gradeCard">
+    <svg class="gart" viewBox="0 0 200 170" role="img" aria-label="A report card on a desk with a pencil">
+      <rect x="0" y="138" width="200" height="32" rx="4" fill="#b98a5a"/><rect x="0" y="138" width="200" height="6" fill="#a67646"/>
+      <path d="M8 150h60M90 158h70M130 147h55" stroke="#9c6c3e" stroke-width="2" stroke-linecap="round"/>
+      <g transform="rotate(-4 100 80)">
+        <rect x="38" y="10" width="124" height="146" rx="6" fill="#d9d3c4"/>
+        <rect x="34" y="6" width="124" height="146" rx="6" fill="#fffdf6" stroke="#2b2244" stroke-width="2.5"/>
+        <rect x="34" y="6" width="124" height="26" rx="6" fill="#5a4a8a"/><rect x="34" y="24" width="124" height="8" fill="#5a4a8a"/>
+        <circle cx="50" cy="19" r="7" fill="#f2c94c" stroke="#fff" stroke-width="1.5"/><path d="M46 19l3 3 5-6" stroke="#5a4a8a" stroke-width="2" fill="none"/>
+        <rect x="62" y="14" width="70" height="5" rx="2" fill="#fff" opacity=".9"/><rect x="62" y="22" width="44" height="4" rx="2" fill="#fff" opacity=".6"/>
+        <g font-family="Nunito,Arial,sans-serif" font-weight="900" font-size="13">
+          <rect x="44" y="42" width="74" height="7" rx="3" fill="#e7e2f3"/><rect x="128" y="38" width="20" height="15" rx="4" fill="#e6f4ea" stroke="#1f6f43" stroke-width="1.5"/><text x="133" y="50" fill="#1f6f43">4</text>
+          <rect x="44" y="62" width="64" height="7" rx="3" fill="#e7e2f3"/><rect x="128" y="58" width="20" height="15" rx="4" fill="#fff6d6" stroke="#b07d00" stroke-width="1.5"/><text x="133" y="70" fill="#b07d00">3</text>
+          <rect x="44" y="82" width="70" height="7" rx="3" fill="#e7e2f3"/><rect x="128" y="78" width="20" height="15" rx="4" fill="#fde8e6" stroke="#b3261e" stroke-width="1.5" stroke-dasharray="3 2"/><text x="134" y="90" fill="#b3261e">?</text>
+          <rect x="44" y="102" width="58" height="7" rx="3" fill="#e7e2f3"/><rect x="128" y="98" width="20" height="15" rx="4" fill="#e6f4ea" stroke="#1f6f43" stroke-width="1.5"/><text x="133" y="110" fill="#1f6f43">4</text>
+        </g>
+        <path d="M44 128h104" stroke="#2b2244" stroke-width="1.5"/><path d="M48 142c8-8 14 6 22-2s12 4 20-1" stroke="#5a4a8a" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </g>
+      <g transform="rotate(32 160 118)">
+        <rect x="120" y="112" width="74" height="12" rx="2" fill="#f2c94c" stroke="#2b2244" stroke-width="2"/>
+        <rect x="120" y="112" width="74" height="4" fill="#f7dc7e"/>
+        <rect x="184" y="112" width="12" height="12" fill="#e8a0a8" stroke="#2b2244" stroke-width="2"/><rect x="180" y="112" width="5" height="12" fill="#b8b8b8" stroke="#2b2244" stroke-width="1.5"/>
+        <path d="M120 112l-14 6 14 6z" fill="#f4dcb4" stroke="#2b2244" stroke-width="2" stroke-linejoin="round"/><path d="M109 116.6l-3 1.4 3 1.4z" fill="#2b2244"/>
+      </g>
+    </svg>
+    <h2><span class="ico">&#128202;</span><span id="gTitle">My grade right now</span></h2>
+    <p class="gline gtr" id="gLine"></p>
+    <div class="gbig" id="gBig"><span class="glab gtr" id="gBigLab"></span><span class="gletters" id="gBigL"></span></div>
+    <div class="gmps" id="gMps"></div>
+    <p class="gnote gtr" id="gNote">Mr. Toby also grades work on paper, so your real grade can be a little different.</p>
+    <p class="graise gtr hide" id="gRaise">To raise your grade, do some or all of these:</p>
+    <p class="gall hide gtr" id="gAll"></p>
+    <div class="gbtns" id="gBtns"></div>
+    <p class="gteach hide" id="gTeach"></p>
+  </div>
+
+  <!-- My stories (T-124): per-part progress for the ELD 103 story guides, drawn by /readings/landlady/progress.js (owned by the ELD 103 chat). Hidden until it draws a card. -->
+  <div class="card hide" id="storyCard">
+    <h2 class="storyhead"><svg class="storyart" viewBox="0 0 120 90" role="img" aria-label="An open storybook by candlelight">
+      <rect width="120" height="90" rx="10" fill="#2b2140"/>
+      <circle cx="98" cy="18" r="9" fill="#f6e7b0"/><circle cx="102" cy="15" r="8" fill="#2b2140"/>
+      <g fill="#f6e7b0" opacity=".8"><circle cx="20" cy="14" r="1.2"/><circle cx="44" cy="9" r="1"/><circle cx="70" cy="16" r="1.3"/></g>
+      <path d="M14 72 q22 -9 46 0 q24 -9 46 0 v6 q-22 -8 -46 1 q-24 -9 -46 -1z" fill="#5a3b20"/>
+      <path d="M17 34 q20 -8 43 3 v35 q-21 -9 -43 -2z" fill="#fffaf0" stroke="#2b2016" stroke-width="1.5"/>
+      <path d="M103 34 q-20 -8 -43 3 v35 q21 -9 43 -2z" fill="#fff3d8" stroke="#2b2016" stroke-width="1.5"/>
+      <g stroke="#b9aa8c" stroke-width="1.4" stroke-linecap="round"><path d="M23 45 q15 -4 31 1"/><path d="M23 53 q15 -4 31 1"/><path d="M23 61 q12 -3 24 1"/><path d="M66 46 q15 -5 31 -1"/><path d="M66 54 q15 -5 31 -1"/></g>
+      <path d="M70 60 l6 6 l14 -15" fill="none" stroke="#2e7d4f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="8" y="50" width="7" height="22" rx="1.5" fill="#efe6cf"/><path d="M11.5 42 q-4 5 0 9 q4 -4 0 -9z" fill="#f2b632"/><path d="M11.5 45 q-1.8 3 0 5 q1.8 -2 0 -5z" fill="#fff3c4"/>
+    </svg><span>My stories</span></h2>
+    <p class="note" style="margin:0 0 10px">Tap a part to jump straight to it.</p>
+    <div id="storyProgress"></div>
+  </div>
+
+  <!-- Activities -->
+  <div class="card" id="actCard">
+    <svg class="secart" viewBox="0 0 200 160" role="img" aria-label="A clipboard with checked work and a pencil">
+<rect width="200" height="160" rx="12" fill="#e9e4f6"/>
+<rect x="52" y="24" width="96" height="124" rx="6" fill="#fff" stroke="#3d3160" stroke-width="2" transform="rotate(6 100 86)"/>
+<rect x="46" y="20" width="100" height="128" rx="8" fill="#9c6b3e"/><rect x="46" y="20" width="100" height="128" rx="8" fill="none" stroke="#6b4423" stroke-width="2"/>
+<rect x="54" y="32" width="84" height="108" rx="3" fill="#fffdf6"/>
+<rect x="76" y="12" width="40" height="18" rx="5" fill="#b9bec4" stroke="#6c7278" stroke-width="2"/><circle cx="96" cy="16" r="3" fill="#6c7278"/>
+<g stroke="#c9d6e8" stroke-width="1.2"><line x1="60" y1="52" x2="132" y2="52"/><line x1="60" y1="72" x2="132" y2="72"/><line x1="60" y1="92" x2="132" y2="92"/><line x1="60" y1="112" x2="132" y2="112"/></g>
+<path d="M62 47 l4 4 8-9" fill="none" stroke="#1f7a4d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M80 47 h44" stroke="#3d3160" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M62 67 l4 4 8-9" fill="none" stroke="#1f7a4d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M80 67 h36" stroke="#3d3160" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="62" y="80" width="11" height="11" rx="2" fill="none" stroke="#3d3160" stroke-width="2"/><path d="M80 87 h40" stroke="#3d3160" stroke-width="2.5" stroke-linecap="round"/>
+<rect x="62" y="100" width="11" height="11" rx="2" fill="none" stroke="#3d3160" stroke-width="2"/><path d="M80 107 h28" stroke="#3d3160" stroke-width="2.5" stroke-linecap="round"/>
+<text x="112" y="134" font-family="Nunito,sans-serif" font-weight="900" font-size="15" fill="#b5304a" transform="rotate(-8 112 134)">A+</text>
+<g transform="rotate(38 160 100)"><rect x="152" y="40" width="14" height="80" fill="#f2b632"/><rect x="152" y="40" width="5" height="80" fill="#ffd25a"/>
+<rect x="152" y="34" width="14" height="8" fill="#c9c9c9"/><rect x="152" y="28" width="14" height="7" rx="2" fill="#e88a9a"/>
+<path d="M152 120 l7 16 7-16z" fill="#f1d6a8"/><path d="M157 131 l2 5 2-5z" fill="#333"/></g>
+</svg>
+    <h2>My Activities</h2>
+    <p class="actintro">Everything you have worked on. Tap a button to keep going or to try again.</p>
+    <table>
+      <thead id="actHead"><tr><th>Activity</th><th style="width:96px">First score</th><th style="width:96px">Best score</th><th style="width:152px"></th></tr></thead>
+      <tbody id="readBody"></tbody>
+      <tbody id="actBody"></tbody>
+    </table>
+    <p class="note" id="actEmpty"></p>
+  </div>
+
+<!-- Skills (My Strengths now lives inside this card) -->
+  <div class="card hide" id="skillCard">
+    <svg class="secart" viewBox="0 0 200 160" role="img" aria-label="A student climbing steps toward a star">
+<rect width="200" height="160" rx="12" fill="#e9e4f6"/><circle cx="168" cy="30" r="18" fill="#fff3c4"/>
+<path d="M168 16 l4 9 10 1 -7.5 6.5 2.3 9.8 -8.8-5.2 -8.8 5.2 2.3-9.8 -7.5-6.5 10-1z" fill="#f2b632" stroke="#b07a10" stroke-width="1.5"/>
+<rect x="18" y="128" width="36" height="22" fill="#b5304a"/><rect x="54" y="106" width="36" height="44" fill="#c25400"/>
+<rect x="90" y="84" width="36" height="66" fill="#a86b00"/><rect x="126" y="62" width="36" height="88" fill="#4d8c2a"/>
+<rect x="162" y="62" width="26" height="88" fill="#1f7a4d"/>
+<g fill="#000" opacity=".12"><rect x="18" y="128" width="36" height="4"/><rect x="54" y="106" width="36" height="4"/><rect x="90" y="84" width="36" height="4"/><rect x="126" y="62" width="36" height="4"/></g>
+<g stroke="#fff" stroke-opacity=".35" stroke-width="1"><line x1="22" y1="140" x2="50" y2="140"/><line x1="58" y1="120" x2="86" y2="120"/><line x1="58" y1="136" x2="86" y2="136"/><line x1="94" y1="100" x2="122" y2="100"/><line x1="94" y1="118" x2="122" y2="118"/><line x1="94" y1="136" x2="122" y2="136"/></g>
+<g transform="translate(104 40)"><circle cx="0" cy="0" r="9" fill="#8a5a3c"/><path d="M-9 -2 q9 -12 18 0 q-2 -6 -9 -7 q-7 1 -9 7z" fill="#2b1d14"/>
+<path d="M-8 10 h16 l3 22 h-22z" fill="#5a4a8a"/><path d="M-8 12 l-10 10 M8 12 l12 -8" stroke="#8a5a3c" stroke-width="5" stroke-linecap="round"/>
+<path d="M-6 32 l-6 12 M6 32 l12 6" stroke="#26304a" stroke-width="6" stroke-linecap="round"/><rect x="-10" y="12" width="7" height="13" rx="2" fill="#c58b2f"/></g>
+</svg>
+    <h2>My English Skills</h2>
+    <div class="strongrow hide" id="strongRow"><b class="lead">&#11088; I am strong in:</b><ul id="strengths"></ul></div>
+    <div class="legend">
+      <span><i style="background:var(--green)"></i>Excellent</span>
+      <span><i style="background:var(--lime)"></i>Strong</span>
+      <span><i style="background:var(--yellow)"></i>Getting there</span>
+      <span><i style="background:var(--orange)"></i>Keep working</span>
+      <span><i style="background:var(--red)"></i>Practice more</span>
+      <span><i style="background:var(--grey)"></i>Not tried yet</span>
+    </div>
+    <div class="skills" id="skillBox"></div>
+  </div>
+
+
+  
+<!-- My Words: from the vocabulary checks -->
+  <div class="card" id="wordsCard">
+    <svg class="secart" viewBox="0 0 200 160" role="img" aria-label="An open dictionary with word cards">
+<rect width="200" height="160" rx="12" fill="#e9e4f6"/>
+<path d="M22 126 q38 -16 78 0 q40 -16 78 0 v8 q-38 -14 -78 2 q-40 -16 -78 -2z" fill="#3d3160"/>
+<path d="M26 44 q36 -12 74 4 v80 q-38 -14 -74 -2z" fill="#fffdf6" stroke="#3d3160" stroke-width="2"/>
+<path d="M174 44 q-36 -12 -74 4 v80 q38 -14 74 -2z" fill="#fff8e6" stroke="#3d3160" stroke-width="2"/>
+<g stroke="#b9b2cf" stroke-width="2" stroke-linecap="round"><path d="M36 62 q26 -6 54 2"/><path d="M36 76 q26 -6 54 2"/><path d="M36 90 q26 -6 54 2"/><path d="M36 104 q20 -4 40 1"/></g>
+<text x="40" y="58" font-family="Nunito,sans-serif" font-weight="900" font-size="11" fill="#5a4a8a">porter</text>
+<g transform="rotate(-8 135 70)"><rect x="110" y="56" width="54" height="30" rx="5" fill="#dff2e6" stroke="#1f7a4d" stroke-width="2"/>
+<text x="137" y="76" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="12" fill="#1f7a4d">nest</text></g>
+<g transform="rotate(6 140 104)"><rect x="114" y="92" width="58" height="28" rx="5" fill="#fdf0d8" stroke="#a86b00" stroke-width="2"/>
+<text x="143" y="111" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="11" fill="#a86b00">nido ✓</text></g>
+<g transform="translate(150 18)"><path d="M0 0 h38 a6 6 0 0 1 6 6 v14 a6 6 0 0 1 -6 6 h-24 l-8 8 v-8 h-6 a6 6 0 0 1 -6 -6 v-14 a6 6 0 0 1 6 -6z" fill="#fff" stroke="#3d3160" stroke-width="2"/>
+<text x="19" y="18" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="12" fill="#5a4a8a">A→文</text></g>
+</svg>
+    <div class="whead">
+      <h2>My Words</h2>
+      <label for="wLang" style="margin:0" class="noprint">Translate to</label>
+      <select id="wLang" class="noprint" onchange="wordsLang(this.value)"></select>
+    </div>
+    <div id="wordsBox"><p class="note">Loading your words&hellip;</p></div>
+  </div>
+
+
+  <!-- My Speaking: partner interviews (shows only once there are recordings) -->
+  <div class="card hide" id="speakCard">
+    <div class="whead"><h2>My Speaking</h2></div>
+    <p id="speakLine" style="margin:0 0 14px"></p>
+    <a class="btn sm noprint" href="/readings/speaking/mine/">Hear my recordings</a>
+    <a class="btn sm ghost noprint" href="/readings/speaking/">Speaking interviews</a>
+  </div>
+
+  <!-- My Work -->
+  <div class="card hide" id="workCard">
+    <h2>From My Work</h2>
+    <div id="workBox"></div>
+  </div>
+
+  <!-- Facts -->
+  <div class="card hide" id="factsCard">
+    <h2>My Favorites</h2>
+    <div class="facts" id="factsBox"></div>
+    <p class="note" id="factsEmpty">When you finish activities like <em>My Favorite Song</em>, your answers will show up here.</p>
+  </div>
+
+  <!-- About me -->
+  <details class="card" id="aboutCard">
+    <summary><h2 style="display:inline">About Me</h2><span class="note" style="margin-left:8px">tap to open</span></summary>
+    <div style="margin-top:14px"><svg class="secart" viewBox="0 0 200 160" role="img" aria-label="A photo frame, a flag and a map pin">
+<rect width="200" height="160" rx="12" fill="#e9e4f6"/>
+<path d="M20 120 q30 -20 60 -6 q30 14 60 -4 q22 -14 40 -2 v40 h-160z" fill="#c9e3d3"/>
+<path d="M30 132 q40 -8 70 2 q30 8 70 -4" fill="none" stroke="#9cc5ac" stroke-width="2" stroke-dasharray="4 5"/>
+<rect x="36" y="22" width="76" height="92" rx="6" fill="#c58b2f" stroke="#7a5216" stroke-width="2"/><rect x="44" y="30" width="60" height="76" rx="3" fill="#dbe9f6"/>
+<circle cx="74" cy="60" r="14" fill="#a8744f"/><path d="M60 56 q14 -20 28 0 q-4 -10 -14 -11 q-10 1 -14 11z" fill="#2b1d14"/>
+<path d="M50 106 q2 -26 24 -28 q22 2 24 28z" fill="#5a4a8a"/><circle cx="69" cy="61" r="1.6" fill="#2b1d14"/><circle cx="79" cy="61" r="1.6" fill="#2b1d14"/><path d="M70 67 q4 3 8 0" fill="none" stroke="#2b1d14" stroke-width="1.4"/>
+<line x1="138" y1="30" x2="138" y2="108" stroke="#6c7278" stroke-width="3"/>
+<path d="M139 32 q16 -6 30 0 q14 6 24 0 v26 q-10 6 -24 0 q-14 -6 -30 0z" fill="#4f93c9"/><rect x="139" y="40" width="54" height="10" fill="#fff" opacity=".9"/>
+<g transform="translate(152 118)"><path d="M0 -26 a12 12 0 0 1 12 12 c0 10 -12 22 -12 22 s-12 -12 -12 -22 a12 12 0 0 1 12 -12z" fill="#b5304a" stroke="#7d1d30" stroke-width="2"/><circle cx="0" cy="-14" r="4.5" fill="#fff"/></g>
+</svg>
+    <div class="grid2">
+      <div class="field"><label>First name</label><input id="fFirst"></div>
+      <div class="field"><label>Last name</label><input id="fLast"></div>
+    </div>
+    <div class="field">
+      <label>Country I am from</label>
+      <select id="fCountry" onchange="flagPop()"></select>
+      <div id="flagBox" style="margin-top:10px"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>My birthday</label><input id="fBirth" type="date"></div>
+      <div class="field"><label>Day I came to the USA</label><input id="fArrive" type="date"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Language I speak at home</label><input id="fLang" placeholder="Spanish, Cantonese, Arabic&hellip;"></div>
+      <div class="field"><label>Class period</label><input id="fPeriod" placeholder="3"></div>
+    </div>
+    <button class="btn" onclick="saveProfile()">Save</button><span id="saveMsg"></span>
+  </div>
+  </details>
+
+<p class="noprint" style="text-align:center">
+    <button class="btn ghost sm" onclick="window.print()">Print my page</button>
+  </p>
+</div>
+</div>
+
+<script>
+/* Swap in the real school logo if one is present at /readings/galileo-logo.png
+   (or .svg / .jpg). Until then the plum "G" monogram stands in. */
+(function(){
+  var tries=['/readings/galileo-logo.png','/readings/galileo-logo.svg','/readings/galileo-logo.jpg'];
+  (function next(i){
+    if(i>=tries.length)return;
+    var probe=new Image();
+    probe.onload=function(){
+      document.querySelectorAll('[data-logo]').forEach(function(el){
+        var img=document.createElement('img');
+        img.src=tries[i]; img.alt='Galileo Academy';
+        img.className=el.closest('.hero')?'logo':'logo';
+        if(el.closest('.hero'))img.style.height='44px';
+        el.replaceWith(img);
+      });
+    };
+    probe.onerror=function(){next(i+1);};
+    probe.src=tries[i];
+  })(0);
+})();
+</script>
+<script>document.write('<script src="/readings/vocab/pre/quizzes.js?v='+Math.floor(Date.now()/3600000)+'"><\/script>');</script>
+<script src="/readings/vocab/mywords/words.js"></script>
+<script src="/readings/assign/catalog.js"></script>
+<script src="/readings/landlady/progress.js"></script>
+<script src="/readings/progress/progress.js"></script>
+<script src="/readings/phonics/phonics.js"></script>
+<script>
+const SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+const H={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'};
+const TEACHER_PW='galileo2026';
+
+const COUNTRIES=[["SV","El Salvador"],["GT","Guatemala"],["HN","Honduras"],["MX","Mexico"],["NI","Nicaragua"],["CN","China"],["HK","Hong Kong"],["TW","Taiwan"],["YE","Yemen"],["PH","Philippines"],["VN","Vietnam"],["TH","Thailand"],["MM","Myanmar"],["ID","Indonesia"],["JP","Japan"],["KR","South Korea"],["MN","Mongolia"],["IN","India"],["NP","Nepal"],["PK","Pakistan"],["BD","Bangladesh"],["LK","Sri Lanka"],["AF","Afghanistan"],["IR","Iran"],["IQ","Iraq"],["SY","Syria"],["JO","Jordan"],["LB","Lebanon"],["EG","Egypt"],["MA","Morocco"],["DZ","Algeria"],["SD","Sudan"],["ET","Ethiopia"],["ER","Eritrea"],["SO","Somalia"],["KE","Kenya"],["NG","Nigeria"],["GH","Ghana"],["SN","Senegal"],["CI","Côte d'Ivoire"],["CM","Cameroon"],["CD","DR Congo"],["AO","Angola"],["MZ","Mozambique"],["ZA","South Africa"],["BR","Brazil"],["CO","Colombia"],["VE","Venezuela"],["EC","Ecuador"],["PE","Peru"],["BO","Bolivia"],["CL","Chile"],["AR","Argentina"],["PY","Paraguay"],["UY","Uruguay"],["CR","Costa Rica"],["PA","Panama"],["CU","Cuba"],["DO","Dominican Republic"],["HT","Haiti"],["JM","Jamaica"],["PR","Puerto Rico"],["BZ","Belize"],["RU","Russia"],["UA","Ukraine"],["PL","Poland"],["RO","Romania"],["MD","Moldova"],["TR","Turkey"],["GE","Georgia"],["AM","Armenia"],["AZ","Azerbaijan"],["KZ","Kazakhstan"],["UZ","Uzbekistan"],["TJ","Tajikistan"],["KG","Kyrgyzstan"],["ES","Spain"],["PT","Portugal"],["FR","France"],["IT","Italy"],["DE","Germany"],["GB","United Kingdom"],["IE","Ireland"],["GR","Greece"],["AL","Albania"],["RS","Serbia"],["BA","Bosnia and Herzegovina"],["BG","Bulgaria"],["FJ","Fiji"],["WS","Samoa"],["TO","Tonga"],["AU","Australia"],["NZ","New Zealand"],["CA","Canada"],["US","United States"]];
+
+let ME=null, DATA={}, SELF_SIGNIN=false, NEW_STUDENT=false;
+
+/* ---------- helpers ---------- */
+const clean=e=>(e||'').trim().toLowerCase();
+var SB_NETFAIL=0; /* T-285: a dropped request used to throw out of load() and leave the sign-in box up */
+async function sb(path,opt){let r;try{r=await fetch(SUPA_URL+'/rest/v1/'+path,Object.assign({headers:H},opt||{}));}catch(e){SB_NETFAIL++;console.error(path,e);return null;}if(!r.ok){console.error(path,r.status,await r.text());return null;}const t=await r.text();return t?JSON.parse(t):[];}
+async function upsert(table,row,conflict){
+  return fetch(SUPA_URL+'/rest/v1/'+table+'?on_conflict='+conflict,{method:'POST',
+    headers:Object.assign({},H,{Prefer:'resolution=merge-duplicates,return=minimal'}),
+    body:JSON.stringify(row)});
+}
+function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function flagUrl(code,w){return code?`https://flagcdn.com/w${w||40}/${code.toLowerCase()}.png`:'';}
+function years(d){if(!d)return null;const b=new Date(d+'T00:00:00'),n=new Date();let a=n.getFullYear()-b.getFullYear();const m=n.getMonth()-b.getMonth();if(m<0||(m===0&&n.getDate()<b.getDate()))a--;return a;}
+
+/* ---------- sign in ---------- */
+/* T-258: one line per student. Both email spellings and typo/test rows used to show as separate names.
+   Keep only sfusd.edu rows that have a name; one per username (the printed-roster row wins);
+   the same name in the same period under two usernames = one line (roster row wins). */
+var ROSTER=[];
+/* T-258: teacher and test accounts (from Toby's Nov 3 duplicates check). They still sign in by typing the email. */
+var ROSTER_HIDE=['ruggert','zzztestruggert','testoby','donahuea','nortonk1','asdasjd','jima11','shalhetar']; /* T-262: shalhetar1 is Shehab's real account (Toby, Nov 4); the old shalhetar row was merged into it */
+function rNorm(x){ return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
+function rName(s){
+  var n=((s.first_name||'')+' '+(s.last_name||'')).trim();
+  if(n)return n;
+  n=String(s.name||'').trim();
+  var m=/^([^,]+),\s*(.+)$/.exec(n); return m?(m[2]+' '+m[1]):n;   /* "Li, Jiahao" -> "Jiahao Li" */
+}
+function buildRoster(rows){
+  var by={};
+  (rows||[]).forEach(function(s){
+    var em=String(s.email||'').toLowerCase().trim();
+    if(!/^[^@\s]+@(s\.)?sfusd\.edu$/.test(em))return;
+    var nm=rName(s); if(!nm||/@/.test(nm))return;
+    var lp=em.split('@')[0];
+    if(ROSTER_HIDE.indexOf(lp)>-1||nm.length<2)return;   /* teacher + test accounts never show to students */
+    var w=(s.roster_order!=null?8:0)+(s.first_name?2:0)+(s.period?1:0);
+    if(!by[lp]||w>by[lp].w) by[lp]={email:lp+'@sfusd.edu',name:nm,period:s.period==null?'':String(s.period),w:w};
+  });
+  var keep={};
+  Object.keys(by).forEach(function(lp){ var r=by[lp], k=rNorm(r.name)+'|'+r.period;
+    if(!keep[k]||r.w>keep[k].w) keep[k]=r; });
+  return Object.keys(keep).map(function(k){return keep[k];})
+    .sort(function(a,b){ return rNorm(a.name)<rNorm(b.name)?-1:rNorm(a.name)>rNorm(b.name)?1:0; });
+}
+/* T-335: tapping a name only SELECTS it (so a wrong tap never opens someone else's page). The button then says
+   "Go to my page as Joselyn →" and is brought into view with the language box above it — on a laptop it used
+   to sit below the fold, so a green name looked like a frozen page. Double-click and Enter still sign in. */
+function rosterGo(scroll){
+  var btn=document.getElementById('goBtn'); if(!btn)return;
+  var on=document.querySelector('#rosterList .rname.on span'), sel=document.getElementById('rosterSel').value;
+  var first=on&&sel?String(on.textContent||'').trim().split(/\s+/)[0]:'';
+  btn.textContent=first?'Go to my page as '+first+' \u2192':'Go to my page';
+  btn.classList.toggle('ready',!!first);
+  if(scroll&&first){
+    var r=btn.getBoundingClientRect(), vh=window.innerHeight||document.documentElement.clientHeight;
+    /* button near the bottom of the screen, so the language box just above it shows too */
+    if(r.bottom>vh-8) window.scrollBy({top:r.bottom-vh+24,behavior:'smooth'});
+    else if(r.top<0) window.scrollBy({top:r.top-140,behavior:'smooth'});
+  }
+}
+function renderRoster(q){
+  var box=document.getElementById('rosterList'); if(!box)return;
+  var want=rNorm(q).split(' ').filter(Boolean), cur=document.getElementById('rosterSel').value;
+  var hits=ROSTER.filter(function(r){ var n=rNorm(r.name);
+    return want.every(function(w){ return n.indexOf(w)>-1; }); });
+  if(!hits.length){ box.innerHTML='<div class="rnone">No name like that. Type your school email below.</div>'; return; }
+  box.innerHTML=hits.map(function(r){
+    return '<button type="button" class="rname'+(r.email===cur?' on':'')+'" data-e="'+esc(r.email)+'">'+
+      '<span>'+esc(r.name)+'</span>'+(r.period?'<small>Period '+esc(r.period)+'</small>':'')+'</button>'; }).join('');
+  [].forEach.call(box.querySelectorAll('.rname'),function(b){
+    b.addEventListener('click',function(){
+      document.getElementById('rosterSel').value=b.getAttribute('data-e');
+      [].forEach.call(box.querySelectorAll('.rname'),function(x){x.classList.toggle('on',x===b);});
+      document.getElementById('siErr').textContent='';
+      rosterGo(true);   /* T-335 */
+    });
+    b.addEventListener('dblclick',function(){ signIn(); });
+  });
+}
+(async function boot(){
+  /* T-285: hide the student sign-in before the roster even loads when a student is named in the link */
+  try{ var e0=new URLSearchParams(location.search).get('email'); if(e0) tvShowLoading(clean(e0)); }catch(e){}
+  const sel=document.getElementById('rosterSel');
+  const roster=await sb('students?select=email,first_name,last_name,name,period,roster_order')||[];
+  /* fill the language picker now so the sign-in box can mirror it (student page standard) */
+  try{ buildLangPicker(); }catch(e){}
+  ROSTER=buildRoster(roster); renderRoster('');  /* T-258 */
+  document.getElementById('rosterQ').addEventListener('input',function(){ renderRoster(this.value); });
+  document.getElementById('emailIn').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); signIn(); } });
+  /* T-260: a pasted or typed full email keeps only the part before @; Enter signs in */
+  document.getElementById('emailIn').addEventListener('input',function(){
+    var v=this.value, i=v.indexOf('@'); if(i>-1){ this.value=v.slice(0,i); }
+    if(/\s/.test(this.value)) this.value=this.value.replace(/\s+/g,'');
+    if(this.value){ document.getElementById('rosterSel').value=''; [].forEach.call(document.querySelectorAll('#rosterList .rname.on'),function(x){x.classList.remove('on');}); rosterGo(false); } });
+  document.getElementById('rosterQ').addEventListener('keydown',function(e){
+    if(e.key!=='Enter')return; e.preventDefault();
+    var b=document.querySelectorAll('#rosterList .rname'); if(b.length===1){ b[0].click(); }
+    if(document.getElementById('rosterSel').value) signIn(); });
+  const qs=new URLSearchParams(location.search);
+  const remembered=qs.get('email')||localStorage.getItem('gal_student_email');
+  /* T-246: opened with ?email= (from /teacher/, the Desk, etc.) = the teacher looking at this student.
+     T-285: it is READ ONLY, and the student sign-in box never shows for it. */
+  if(qs.get('email')){ TV_EMAIL=clean(qs.get('email')); READ_ONLY=true; tvShowLoading(TV_EMAIL); }
+  if(remembered) load(clean(remembered));
+})();
+
+function signIn(){
+  const sel=document.getElementById('rosterSel').value;
+  /* T-260: the box holds only the username; @s.sfusd.edu is fixed beside it (saved as @sfusd.edu, as before) */
+  const user=clean(document.getElementById('emailIn').value).split('@')[0].replace(/\s+/g,'');
+  let email=sel?clean(sel):(/^test/i.test(user)?user:(user?user+'@s.sfusd.edu':''));
+  const err=document.getElementById('siErr');
+  if(!email){err.textContent='Please choose your name or type your username.';return;}
+  // "test", "test2", "test rosa" -> a throwaway account on a domain that is
+  // not sfusd.edu, so it can never be confused with a real student
+  var t=email.match(/^test[\s_-]*([a-z0-9]*)$/i);
+  if(t){ email='test'+(t[1]||'')+'@test.local'; }
+  else if(!/^[^@\s]+@(s\.)?sfusd\.edu$/.test(email)){
+    err.textContent='Please use your school email that ends with @sfusd.edu';return;}
+  else email=email.replace('@s.sfusd.edu','@sfusd.edu');
+  err.textContent='';
+  /* T-285: a teacher picking a name (link named a student, teacher password given in this tab, or came from a
+     teacher page) opens that student in teacher view. Never this laptop's sign-in, never a students row. */
+  if(teacherContext()){ openTeacherView(email); return; }
+  localStorage.setItem('gal_student_email',email);
+  SELF_SIGNIN=true;
+  load(email);
+}
+function signOut(){localStorage.removeItem('gal_student_email');location.href=location.pathname;}
+function teacherLogin(){
+  if(prompt('Teacher password:')!==TEACHER_PW)return;
+  try{ sessionStorage.setItem('gal_tv_ok','1'); }catch(x){}   /* same flag std.js sets: no second password */
+  const e=clean(prompt('Student email to open:'));
+  if(e) openTeacherView(e);
+}
+/* ---------- T-285: teacher view helpers ---------- */
+function teacherContext(){
+  try{
+    if(TV_EMAIL||READ_ONLY) return true;
+    if(new URLSearchParams(location.search).get('email')) return true;
+    if(sessionStorage.getItem('gal_tv_ok')==='1') return true;          /* teacher password given in this tab */
+    var r=document.referrer||'';
+    if(/\/readings\/(teacher|desk|gradebook|dashboards|assign|reports)(\/|$)|dashboard/i.test(r.replace(/^https?:\/\/[^\/]+/i,''))) return true;
+  }catch(e){}
+  return false;
+}
+function openTeacherView(email){
+  var u=new URL(location.href);
+  u.search=''; u.hash='';
+  u.searchParams.set('email',email); u.searchParams.set('view','teacher');
+  location.href=u.toString();      /* reload so std.js + track.js start in teacher view (read only, yellow bar, Exit) */
+}
+function tvShowLoading(email){
+  var si=document.getElementById('signin'), tl=document.getElementById('tvLoad');
+  if(si) si.classList.add('hide');
+  if(tl){ tl.classList.remove('hide'); var w=document.getElementById('tvLoadWho'); if(w) w.textContent=email; }
+}
+function tvShowError(){
+  var tl=document.getElementById('tvLoad'); if(!tl)return;
+  tl.classList.remove('hide');
+  document.getElementById('tvLoadMsg').classList.add('hide');
+  document.getElementById('tvLoadErr').classList.remove('hide');
+  document.getElementById('tvRetry').classList.remove('hide');
+}
+let READ_ONLY=false;
+/* ---------- T-246: teacher view links ----------
+   When the teacher is looking at a student's My Page (?email= or the teacher sign-in), every link to an
+   activity carries ?email=<that student>&view=teacher (anchor kept at the end), so the activity opens
+   in teacher view for that student (std.js, T-245). A student's own My Page links are left exactly as they are. */
+var TV_EMAIL='';
+var TV_SKIP=/^\/readings\/(student|teacher|assign|reports|desk|dashboards|gradebook)(\/|$)|dashboard/i;
+function teacherLinks(){
+  if(!TV_EMAIL)return;
+  var pg=document.getElementById('page'); if(!pg)return;
+  [].forEach.call(pg.querySelectorAll('a[href]'),function(a){
+    var h=a.getAttribute('href'); if(!h||h.charAt(0)==='#'||/^(mailto|tel|javascript):/i.test(h))return;
+    var u; try{ u=new URL(h,location.href); }catch(e){ return; }
+    if(u.origin!==location.origin||u.pathname.indexOf('/readings/')!==0||TV_SKIP.test(u.pathname))return;
+    if(u.searchParams.get('view')==='teacher'&&u.searchParams.get('email')===TV_EMAIL)return;
+    u.searchParams.set('email',TV_EMAIL); u.searchParams.set('view','teacher');
+    a.setAttribute('href',u.pathname+u.search+u.hash);
+  });
+}
+(function(){
+  var t=null;
+  function go(){ clearTimeout(t); t=setTimeout(teacherLinks,40); }
+  function start(){ var pg=document.getElementById('page'); if(!pg)return;
+    new MutationObserver(go).observe(pg,{childList:true,subtree:true,attributes:true,attributeFilter:['href']}); go(); }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start); else start();
+})();
+
+/* ---------- load ---------- */
+async function load(email){
+  /* T-285: if the server can't be reached, never fall back to the student sign-in for a teacher,
+     and never show (or save) a half-loaded page */
+  try{ return await loadInner(email); }
+  catch(e){ console.error('load',e); if(document.getElementById('page').classList.contains('hide')) return loadFailed(); }
+}
+function loadFailed(){
+  ME=null;
+  document.getElementById('page').classList.add('hide');
+  if(TV_EMAIL||READ_ONLY){ document.getElementById('signin').classList.add('hide'); tvShowError(); }
+  else { document.getElementById('signin').classList.remove('hide');
+    var er=document.getElementById('siErr'); if(er) er.textContent="Can't reach the server. Check the Wi-Fi and try again."; }
+}
+async function loadInner(email){
+  SB_NETFAIL=0;
+  // follow alias if this email was a typo
+  // s.sfusd.edu and sfusd.edu are the same person
+  const asked=email;
+  email=email.replace('@s.sfusd.edu','@sfusd.edu');
+  const al=await sb('student_aliases?alias_email=eq.'+encodeURIComponent(asked)+'&select=email');
+  if(al&&al.length)email=al[0].email;
+  ME=email;
+  // pages save as either name@s.sfusd.edu or name@sfusd.edu -> read both
+  const lp=email.split('@')[0];
+  const both='in.('+encodeURIComponent(lp+'@s.sfusd.edu')+','+encodeURIComponent(lp+'@sfusd.edu')+')';
+
+  const [stu,facts,acts,atts,skills,res,work,checks,practice,phHits,phWork,aliases]=await Promise.all([
+    sb('students?email='+both+'&select=*'),  /* T-251: the roster row may be under either spelling */
+    sb('student_facts?email=eq.'+encodeURIComponent(email)+'&select=key,value'),
+    sb('activities?select=*&order=sort_order.asc'),
+    sb('activity_attempts?email='+both+'&select=slug,score,max_score,completed_at,detail&order=completed_at.asc'),
+    sb('student_skills?email='+both+'&select=skill,pct,n,label,family'),
+    sb('skill_resources?select=*&order=sort_order.asc'),
+    sb('student_work?email='+both+'&select=*&order=sort_order.asc'),
+    window.MW?MW.loadChecks(email):null,
+    window.MW?MW.loadPractice(email):null,
+    window.PH?PH.loadHits(email):null,
+    window.PH?PH.loadWork(email):null,
+    sb('skill_aliases?select=alias,code')
+  ]);
+  if(SB_NETFAIL){ return loadFailed(); }  /* T-285: a request was dropped — show nothing half-loaded */
+  DATA.checks=checks||[]; DATA.practice=practice||[]; DATA.phHits=phHits||[]; DATA.phWork=phWork||[];
+
+  if(!stu||!stu.length){
+    // viewing by link or teacher view must never invent a student
+    if(SELF_SIGNIN)await upsert('students',{email:email},'email');
+    DATA.student={email:email};
+    NEW_STUDENT=!SELF_SIGNIN;
+  } else {
+    /* T-251: both spellings can have a row — use the one with the most filled in (roster first, then a language) */
+    stu.sort(function(a,b){ function w(r){ return (r.roster_order!=null?4:0)+(r.home_language?2:0)+((r.first_name||r.name)?1:0); } return w(b)-w(a); });
+    DATA.student=stu[0];
+    if(!DATA.student.home_language){ var hl=stu.filter(function(r){return r.home_language;})[0]; if(hl)DATA.student.home_language=hl.home_language; }
+  }
+  DATA.facts=facts||[]; DATA.acts=(acts||[]).map(function(a){var pu=paramUrl(a.slug); if(pu)a.url=pu; a.title=dateTitle(a.title,a.slug); /* T-336 */ return a;}); /* T-255 */ DATA.atts=atts||[]; DATA.skills=mergeSkills(skills||[]); DATA.res=res||[]; DATA.alias={};
+  (aliases||[]).forEach(function(a){DATA.alias[a.alias]=a.code;}); DATA.work=work||[];
+  /* T-175: Launch Plus lessons score FIRST-TRY answers, so a finished lesson can sit at 89% for ever.
+     Finish This uses how many items are DONE for those lessons instead. Read-only. */
+  try{ DATA.lp=(await sb('launch_plus?email='+both+'&select=slug,score,max_score,turned_in,payload'))||[]; }catch(e){ DATA.lp=[]; }
+  /* T-514: Story Checks save turned_in in reel_tests. A turned-in check is finished whatever its score (it is a test),
+     so the band, Finish This and the grade all read it — loaded BEFORE the first paint so nothing switches later. */
+  DATA.turned={};
+  /* T-516: the Landlady test and practice test are finished when submitted (one try / hints), whatever the percent */
+  try{ ((await sb('landlady_responses?email='+both+'&guide_key=in.(landlady_test,landlady_test_practice)&select=guide_key,submitted'))||[]).forEach(function(r){
+    if(r.submitted)DATA.turned[r.guide_key==='landlady_test'?'landlady/test':'landlady/test-practice']=1; }); }catch(e){}
+  try{ ((await sb('reel_tests?email='+both+'&select=test_key,turned_in,scores'))||[]).forEach(function(r){
+    if(!r.test_key)return; var sc=r.scores||{}, secs=Object.keys(sc).filter(function(k){ return sc[k]&&typeof sc[k]==='object'&&'total' in sc[k]; });
+    var allParts=secs.length>0&&secs.every(function(k){ return (sc[k].done||0)>=(sc[k].total||0); });   /* every part ✓, even before Turn in */
+    if(r.turned_in||allParts)DATA.turned['reel-test/'+r.test_key]=1; }); }catch(e){}
+  DATA.status=(await sb('student_skill_status?lp=eq.'+encodeURIComponent(lp.toLowerCase())+'&select=skill,latest_pct,rounds,star_round'))||[];
+
+  document.getElementById('signin').classList.add('hide');
+  document.getElementById('tvLoad').classList.add('hide');   /* T-285 */
+  document.getElementById('page').classList.remove('hide');
+  renderAll();
+  try{ if(window.GAL_PROGRESS) GAL_PROGRESS.mount(document.getElementById('galProgress'), email); }catch(e){}   /* T-539 */
+  loadSpeaking(email);
+  markHome();
+  loadPushed(email).then(function(){ return loadStories(email); }).then(function(){ setTimeout(welcomeBack,600); });
+  loadGrade(email);   /* T-143 */
+  loadReading(email);
+}
+
+
+
+/* ---------- My Activities: reading and writing work ----------
+   Reading guides, Writing Ladders and vocab sets save to their own tables,
+   not activity_attempts, so they never showed here. Titles come from the
+   assign catalog (/readings/assign/catalog.js). */
+var READ_GUIDES=[['landlady_responses','landlady'],['landlady_responses','landlady_easy'],['landlady_responses','landlady_hard'],
+  ['telltale_responses','telltale'],['monkeyspaw_responses','monkeyspaw'],['brothers_responses','brothers-in-arms'],['omelas_responses','omelas'],['omelas_responses','omelas_easy'],['omelas_responses','omelas_hard']];
+/* Brothers in Arms saves score / max_score / turned_in (not answered / total / submitted): read it in its own shape */
+var SCORE_SHAPE={brothers_responses:1};
+function guideCols(t){return SCORE_SHAPE[t]?'guide_key,score,max_score,turned_in,updated_at':'guide_key,answered,total,submitted,updated_at';}
+function guideRows(t,rows){return (rows||[]).map(function(r){return SCORE_SHAPE[t]?{guide_key:r.guide_key,answered:r.score||0,total:r.max_score||0,submitted:!!r.turned_in,updated_at:r.updated_at,pts:1}:r;});}
+function catTitle(path,fallback){
+  var c=window.CATALOG||[];
+  for(var i=0;i<c.length;i++) if(c[i].p===path) return c[i].t.replace(/\s*\((locked)\)/,'');
+  return fallback;
+}
+/* T-435: catalog titles carry the path for the teacher's picker ("Story Reel 1: The New Student (reel-v2/ep01)").
+   Students never see that tail. */
+function cleanTitle(t){ return String(t==null?'':t).replace(/\s*\((?!(practice|test)\))[a-z0-9\-\/]+\)\s*$/i,''); }   /* T-516: keep "(practice)" / "(test)" — two pushes must look different */
+function prettySlug(x){return String(x||'').replace(/[-_]/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase();});}
+async function loadReading(email){
+  var lp=email.split('@')[0], both='in.('+encodeURIComponent(lp+'@s.sfusd.edu')+','+encodeURIComponent(lp+'@sfusd.edu')+')';
+  var tabs={}; READ_GUIDES.forEach(function(g){(tabs[g[0]]=tabs[g[0]]||[]).push(g[1]);});
+  var tnames=Object.keys(tabs);
+  var res=await Promise.all(tnames.map(function(t){
+    return sb(t+'?email='+both+'&guide_key=in.('+tabs[t].join(',')+')&select='+guideCols(t)).then(function(r){return guideRows(t,r);});
+  }).concat([
+    sb('write_work?email='+both+'&select=slug,score,max_score,turned_in,updated_at'),
+    sb('vocab_work?email='+both+'&select=set_slug,scores,turned_in,updated_at')
+  ]));
+  var items={};
+  function keep(k,it){var cur=items[k]; if(!cur||(it.done&&!cur.done)||(it.done===cur.done&&it.pct>cur.pct))items[k]=it;}
+  tnames.forEach(function(t,i){(res[i]||[]).forEach(function(r){
+    if(!r.answered)return;
+    var path='/readings/'+String(r.guide_key).replace(/_/g,'-')+'/';
+    keep(path,{path:path,title:catTitle(path,prettySlug(r.guide_key)),kind:'Reading',pct:r.total?Math.round(100*r.answered/r.total):0,
+      sub:r.pts?('score '+r.answered+' of '+r.total):(r.answered+' of '+r.total+' answered'),done:!!r.submitted,at:r.updated_at});
+  });});
+  (res[tnames.length]||[]).forEach(function(r){
+    if(!r.score)return; var path='/readings/'+r.slug+'/';
+    keep(path,{path:path,title:catTitle(path,'Writing Ladder'),kind:'Writing',pct:r.max_score?Math.round(100*r.score/r.max_score):0,sub:'',done:!!r.turned_in,at:r.updated_at});
+  });
+  (res[tnames.length+1]||[]).forEach(function(r){
+    var sc=r.scores||{}, n=sc.total_words||0; if(!n&&!r.turned_in)return;
+    var pct=n?Math.min(100,Math.round(100*((sc.match||0)+(sc.mc||0)+(sc.cloze||0)+(sc.spell||0))/(4*n))):100;
+    if(!pct&&!r.turned_in)return;
+    var path='/readings/vocab/'+r.set_slug+'/';
+    keep(path,{path:path,title:catTitle(path,prettySlug(r.set_slug)),kind:'Words',pct:pct,sub:'',done:!!r.turned_in,at:r.updated_at});
+  });
+  DATA.read=Object.keys(items).map(function(k){return items[k];}).sort(function(a,b){return (b.at||'')>(a.at||'')?1:-1;});
+  DATA.readDone=DATA.read.filter(function(x){return x.done||x.pct>=100;}).length;
+  var body=document.getElementById('readBody');
+  body.innerHTML=DATA.read.length?'<tr class="secline"><td colspan="4">Reading, words and writing</td></tr>'+DATA.read.map(function(x){
+    var url=x.path+'?email='+encodeURIComponent(email);
+    return '<tr><td><b>'+esc(x.title)+'</b><br><span class="tag '+(x.done?'done':'wip')+'">'+(x.done?'Turned in':'In progress')+'</span> <span class="note">'+esc(x.kind)+(x.sub?' &middot; '+esc(x.sub):'')+'</span></td>'+
+      '<td class="sofar" colspan="2">'+x.pct+'%<span class="pbar"><i style="width:'+x.pct+'%"></i></span></td>'+
+      '<td class="noprint"><a class="btn sm '+(x.done?'ghost':'')+'" href="'+esc(url)+'">'+(x.done?'Open':'Keep going')+'</a></td></tr>';
+  }).join('')+((DATA.atts||[]).length?'<tr class="secline"><td colspan="4">Practice</td></tr>':''):'';
+  renderActs(); renderGlance(); translatePage();
+}
+
+/* ---------- Coming back from an activity (T-100) ----------
+   Contract with std.js (sitewide, owned by the std.js chat):
+     sessionStorage gal_home       = '/readings/student/'  (set here: this tab started on My Page)
+     sessionStorage gal_last_page  = path of the activity the student just left (set by std.js)
+     sessionStorage gal_last_title = its title (std.js)
+     sessionStorage gal_last_done  = '1' if they turned it in / finished (std.js)
+   sessionStorage only holds where the student came from in this tab — never their work. */
+function markHome(){ if(READ_ONLY)return; try{ sessionStorage.setItem('gal_home','/readings/student/'); }catch(e){} }
+/* T-175: activity links can be absolute (https://tobiasrugger.github.io/readings/…) while std.js records a bare path — compare paths only */
+function samePath(a,b){ function n(x){return String(x||'').replace(/^https?:\/\/[^\/]+/i,'').split('?')[0].split('#')[0].replace(/index\.html$/,'').replace(/\/+$/,'');} return n(a)===n(b); }
+function welcomeBack(){
+  if(READ_ONLY)return;
+  var last='',title='',done=false;
+  try{ last=sessionStorage.getItem('gal_last_page')||''; title=sessionStorage.getItem('gal_last_title')||''; done=sessionStorage.getItem('gal_last_done')==='1';
+       sessionStorage.removeItem('gal_last_page'); sessionStorage.removeItem('gal_last_title'); sessionStorage.removeItem('gal_last_done'); }catch(e){}
+  if(!last||samePath(last,'/readings/student/'))return;
+  var inner=document.querySelector('#nextBand .nextinner'); if(!inner)return;
+  if(!done){ [].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow, #pushDone .pushrow')).forEach(function(r){
+      var a=r.querySelector('a.btn'); if(a&&samePath(a.getAttribute('href'),last)&&r.querySelector('.pp.done'))done=true; }); }
+  /* T-516: std.js only records the path, so a practice test and the real test (same page, ?practice=1) look the same here.
+     When two rows share the path, mark neither — the real data already decided them. */
+  var samePathRows=[].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow, #pushDone .pushrow')).filter(function(r){ var a=r.querySelector('a.btn'); return a&&samePath(a.getAttribute('href'),last); });
+  if(done&&samePathRows.length<2){ [].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow')).forEach(function(r){
+      var a=r.querySelector('a.btn'); if(!a||!samePath(a.getAttribute('href'),last))return;
+      if(r.getAttribute('data-slug'))STICKY[r.getAttribute('data-slug')]=1;   /* T-514 */
+      if(r.querySelector('.pp.done'))return;
+      var pp=r.querySelector('.pp'); var h='<div class="pp done">&#10003; Done</div>';
+      if(pp)pp.outerHTML=h; else r.firstElementChild.insertAdjacentHTML('beforeend',h);
+      a.innerHTML='Open &rarr;'; var f=r.querySelector('.from'); if(f)f.innerHTML='&#10003; Done'; }); sinkDone(); }
+  document.getElementById('nextBand').classList.remove('hide');
+  /* the next thing: first pushed row not turned in, then Finish This, then practice */
+  var cand=[].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow')).filter(function(r){
+    var a=r.querySelector('a'); return !r.querySelector('.pp.done') && !(a&&samePath(a.getAttribute('href'),last)&&done);
+  }).concat([].slice.call(document.querySelectorAll('#finBody > *')).filter(function(r){var a=r.querySelector('a');return a&&!(done&&samePath(a.getAttribute('href'),last));}))
+    .concat([].slice.call(document.querySelectorAll('#growth .ncell')));
+  var next=cand[0]||null;
+  var t=document.createElement('div'); t.className='backtoast';
+  t.innerHTML='<span class="big">'+(done?'&#10003;':'&#128190;')+'</span><div>'+(done?'Done! ':'Saved. ')+esc(title||'Your work')+
+    '<small>'+(next?'Your next one is marked below.':'You finished everything on your list. Nice work!')+'</small></div>';
+  inner.insertBefore(t,inner.querySelector('#nextTitle').nextSibling);
+  if(next){ next.classList.add('isnext'); var h=next.querySelector('.pt,b,.ntitle'); if(h&&!h.querySelector('.nexttag'))h.insertAdjacentHTML('beforeend','<span class="nexttag">NEXT</span>'); }
+  try{ translatePage(); }catch(e){}
+  setTimeout(function(){ document.getElementById('nextBand').scrollIntoView({behavior:'smooth',block:'start'}); },150);
+  setTimeout(aimArrow,60);
+}
+/* ---------- My stories (T-124) ----------
+   StoryProgress (landlady/progress.js) reads landlady/telltale/monkeyspaw_responses for both email
+   spellings, read-only, and resolves to the number of cards it drew. Runs in the teacher ?email= view too. */
+function loadStories(email){
+  /* T-130: a story Mr. Toby pushed shows its part buttons INSIDE its "Most important" row, at the top of the band.
+     Every other started story stays in the My stories box below. One read of the story tables does both. */
+  var card=document.getElementById('storyCard'), box=document.getElementById('storyProgress');
+  if(!window.StoryProgress||!box){card.classList.add('hide');return Promise.resolve();}
+  var MAPS=window.StoryProgress.map||{}, rows=[].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow')), want={};
+  function pathOf(h){return String(h||'').split('?')[0].split('#')[0].replace(/index\.html$/,'').replace(/\/?$/,'/');}
+  rows.forEach(function(r){var a=r.querySelector('a');if(!a)return;var p=pathOf(a.getAttribute('href'));
+    Object.keys(MAPS).forEach(function(k){if(pathOf(MAPS[k].url)===p){want[k]=r;}});});
+  var tmp=document.createElement('div');
+  return Promise.resolve(window.StoryProgress.render(tmp,email,{only:Object.keys(want)})).then(function(){
+    var cards=[].slice.call(tmp.querySelectorAll('.spcard'));
+    Object.keys(want).forEach(function(k){
+      var row=want[k], fam=k.split('_')[0];
+      /* the student may be working in the Easier/Harder copy of the same story: use that card if the plain one is empty */
+      var c=tmp.querySelector('.spcard[data-guide="'+k+'"]'), alt=cards.filter(function(x){var g=x.getAttribute('data-guide');return g!==k&&g.split('_')[0]===fam&&!want[g];})[0];
+      if(alt&&(!c||/\b0 of \d+ answered/.test(c.textContent))){c=alt;}
+      if(!c)return;
+      var old=row.parentNode.querySelector('.inband[data-for="'+k+'"]'); if(old)old.remove();
+      c.classList.add('inband'); c.setAttribute('data-for',k);
+      row.appendChild(c);
+    });
+    var rest=[].slice.call(tmp.querySelectorAll('.spcard'));
+    box.innerHTML=''; rest.forEach(function(x){box.appendChild(x);});
+    card.classList.toggle('hide',!rest.length);
+    try{translatePage();}catch(e){}
+    try{aimArrow();}catch(e){}
+  }).catch(function(){card.classList.add('hide');});
+}
+
+/* ---------- Your class is doing this (T-134) ----------
+   Nobody has to assign anything: when enough classmates in the SAME period (by their profile period)
+   have started an activity in the last 14 days, it shows on every other student's page in that period.
+   Computed here when the page loads — nothing is written to anyone's records. */
+var CLASS_DAYS=14, CLASS_MIN=5, CLASS_SHOW=6;
+async function classDoing(email,p,pushed){
+  if(!p)return [];
+  var me=email.split('@')[0].toLowerCase();
+  var studs=await sb('students?select=email,period')||[];
+  var mates={}; studs.forEach(function(s){ var lp=String(s.email||'').toLowerCase().split('@')[0]; if(lp&&lp!==me&&pushPer(s.period)===p)mates[lp]=1; });
+  var lps=Object.keys(mates); if(lps.length<2)return [];
+  var need=Math.max(2,Math.min(CLASS_MIN,Math.ceil(lps.length/3)));
+  var since=new Date(Date.now()-CLASS_DAYS*864e5).toISOString();
+  var inList='in.('+lps.map(function(l){return encodeURIComponent(l+'@sfusd.edu')+','+encodeURIComponent(l+'@s.sfusd.edu');}).join(',')+')';
+  var tabs=[['activity_attempts','slug','completed_at'],['landlady_responses','guide_key','updated_at'],['telltale_responses','guide_key','updated_at'],
+            ['monkeyspaw_responses','guide_key','updated_at'],['omelas_responses','guide_key','updated_at'],['brothers_responses','guide_key','updated_at'],
+            ['vocab_work','set_slug','updated_at'],['write_work','slug','updated_at']];
+  var res=await Promise.all(tabs.map(function(t){ return sb(t[0]+'?email='+inList+'&'+t[2]+'=gte.'+encodeURIComponent(since)+'&select=email,'+t[1]+','+t[2]); }));
+  var by={};
+  tabs.forEach(function(t,i){ (res[i]||[]).forEach(function(r){
+    var k=r[t[1]]; if(!k)return; var path;
+    if(t[1]==='guide_key') path=GUIDE_URL[k]||('/readings/'+String(k).replace(/_/g,'-')+'/'); /* T-255 */
+    else if(t[1]==='set_slug') path='/readings/vocab/'+k+'/';
+    else path=slugLink(k).url;
+    if(!path||/\/(student|teacher|assign|reports|dashboards?|atlas)\//.test(path)||/dashboard/.test(path))return;
+    /* T-262: word checks (vocab/pre…) are data for Mr. Toby, never "Your class is doing this" — students opened one, signed in again and only saw "finished" */
+    if(isDataCheck(k)||/\/vocab\/pre(test)?(\/|$)/.test(path))return;
+    /* T-435: Daily Basics is a daily push, never a class-doing row (T-275 logs it as basics/DATE) */
+    if(/^(readings\/)?basics(\/|$)/.test(String(k))||/^\/readings\/basics(\/|$)/.test(path))return;
+    var lp=String(r.email||'').toLowerCase().split('@')[0];
+    var b=by[path]||(by[path]={who:{},last:'',k:(t[1]==='slug'?k:'')}); b.who[lp]=1; if((r[t[2]]||'')>b.last)b.last=r[t[2]];
+  }); });
+  var pushedPaths=(pushed||[]).map(function(x){return String(x.href||'').split('?')[0];});
+  return Object.keys(by).filter(function(path){
+      return Object.keys(by[path].who).length>=need && !pushedPaths.some(function(h){return samePath(h,path);})
+        && !otherCourse(path,'',courseOfPeriod(p));  /* T-269 */
+    }).sort(function(a,b){ return by[a].last<by[b].last?1:-1; }).slice(0,CLASS_SHOW)
+    .map(function(path){ var n=Object.keys(by[path].who).length;
+      /* T-435: no catalog title = no row (never show a raw slug or a date as a title) */
+      var t=by[path].k&&paramUrl(by[path].k)?slugLink(by[path].k).title:catTitle(path,'');
+      if(!t||/^\d{4}[\s\-]\d{2}[\s\-]\d{2}$/.test(t))return null;
+      return {href:path, title:cleanTitle(t), cls:true, created_at:'1970-01-01T00:00:00Z',
+              note:n+' classmates started this', n:n}; }).filter(Boolean);
+}
+/* ---------- From Mr. Toby ----------
+   Activities pushed to a period from /readings/assign/ live in class_assignments
+   with area "site". A student's period comes from their profile; if that is empty,
+   from the newest period they typed on a reading page. Known reading guides also
+   show how far the student got. */
+/* pages that are a fresh job every day: done only if finished TODAY */
+var DAILY_SLUGS=['basics','reflect'];   /* T-542: reflect/ logs reflect/YYYY-MM-DD like Basics (reflect/semester is NOT a daily row) */
+function dailyOk(prefix,as){ return as.indexOf(prefix)===0 && as!=='reflect/semester'; }
+var PUSH_PROGRESS={
+  '/readings/landlady':{table:'landlady_responses',keys:['landlady','landlady_easy','landlady_hard']},
+  '/readings/telltale':{table:'telltale_responses',keys:['telltale']},
+  '/readings/omelas':{table:'omelas_responses',keys:['omelas','omelas_easy','omelas_hard']},
+  '/readings/monkeyspaw':{table:'monkeyspaw_responses',keys:['monkeyspaw']},
+  '/readings/brothers-in-arms':{table:'brothers_responses',keys:['brothers-in-arms']}
+};
+function pushPer(v){var m=String(v==null?'':v).match(/[1-7]/);return m?m[0]:'';}
+/* ---------- T-269: keep the other course's pages off a student's page ----------
+   Student's course from the period (1, 4, 6 = ELD 101; 3, 5 = ELD 103; no period = show everything).
+   Page's course: a catalog title ending "— ELD 101" / "· ELD 103" first, else the path/group guess
+   (same as guessCourse() on the Shelves page); anything else counts for both courses.
+   Used by Finish This, "Your class is doing this", the skill tiles' Try this, and pushes to "all".
+   Pushes to the student's own period and "Extra work for you" are Mr. Toby's choice and always stay. */
+var COURSE_OF_PERIOD={'1':'101','4':'101','6':'101','3':'103','5':'103'};
+function courseOfPeriod(p){ return COURSE_OF_PERIOD[pushPer(p)]||''; }
+function stuCourse(){ return courseOfPeriod(DATA.student&&DATA.student.period); }
+function guessCourse(p,g){
+  if(/launch-plus|\/reel|teachme|easy-true|phonics|survival|basics|pronouns|alphabet|eld101/.test(p)) return '101';
+  if(/landlady|telltale|monkeyspaw|omelas|\/write\/|voices|advice|eld103|\/questions\//.test(p)) return '103';
+  if(/Very Easy|Launch Plus|Story Reel/.test(g||'')) return '101';
+  if(/ELD 103|Writing Ladder|Short stories/.test(g||'')) return '103';
+  return 'both';
+}
+function pageCourse(url,title){
+  var path=String(url||'').replace(/^https?:\/\/[^\/]+/i,'').split('#')[0].split('?')[0];
+  if(path&&path.charAt(0)!=='/')path='/readings/'+path.replace(/^\/+/,'');
+  var c=window.CATALOG||[], ent=null, alt=path.replace(/\/?$/,'/');
+  for(var i=0;i<c.length;i++){ var cp=String(c[i].p).split('?')[0]; if(cp===path||cp===alt){ent=c[i];break;} }
+  var t=(ent&&ent.t)||title||'', m=String(t).match(/[\u2014\u2013\-\u00b7|]\s*ELD\s*(101|103)\s*$/i);
+  if(m)return m[1];
+  return guessCourse(path,ent&&ent.g);
+}
+function otherCourse(url,title,sc){
+  sc=sc==null?stuCourse():sc; if(!sc)return false;
+  var pc=pageCourse(url,title); return pc!=='both'&&pc!==sc;
+}
+async function myPeriod(email){
+  var p=pushPer(DATA.student&&DATA.student.period); if(p)return p;
+  var lp=email.split('@')[0], both='in.('+encodeURIComponent(lp+'@s.sfusd.edu')+','+encodeURIComponent(lp+'@sfusd.edu')+')';
+  var tabs=['landlady_responses','vocab_work','launch_plus','write_work','telltale_responses'];
+  var got=await Promise.all(tabs.map(function(t){return sb(t+'?email='+both+'&select=period,updated_at&order=updated_at.desc&limit=1');}));
+  var best=null;
+  got.forEach(function(r){(r||[]).forEach(function(x){if(pushPer(x.period)&&(!best||x.updated_at>best.updated_at))best=x;});});
+  return best?pushPer(best.period):'';
+}
+
+/* ---------- T-143: My grade right now ----------
+   Counts what Mr. Toby pushed to this student's period (and to "all" periods, same course) since GRADE_SINCE,
+   expired pushes too. Each push = its best mark out of 4 (gradebook bands: 90/75/60/started); nothing done = 0.
+   Done with no number = 4. Launch Plus lessons count items done (T-175). Word checks never count (T-176).
+   T-435: work given to one student from the Desk (period 'extra') counts like a period push.
+   The letter is a range of two (nearest neighbour), because paper grades are not on the site. */
+/* T-301: semesters and marking periods. Each semester starts fresh (the big cell); each MP gets its own small cell.
+   END dates are the last school day of each MP — CHECK against Synergy/TeacherVue; MP dates here were estimated
+   from last year's pattern (P1 Sep 26, P2 Oct 31, P3 Dec 19 in 2025-26). Change only this table. */
+var MPS=[
+  {mp:1, sem:'Fall',   from:'2026-08-17', to:'2026-09-25'},
+  {mp:2, sem:'Fall',   from:'2026-09-28', to:'2026-10-30'},
+  {mp:3, sem:'Fall',   from:'2026-11-02', to:'2026-12-18'},
+  {mp:4, sem:'Spring', from:'2027-01-04', to:'2027-02-19'},
+  {mp:5, sem:'Spring', from:'2027-02-22', to:'2027-04-16'},
+  {mp:6, sem:'Spring', from:'2027-04-19', to:'2027-06-02'}
+];
+function mpOf(iso){ var d=String(iso||'').slice(0,10); for(var i=0;i<MPS.length;i++){ if(d>=MPS[i].from&&d<=MPS[i].to) return MPS[i]; } return null; }
+function todayISO(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function curMP(){ var t=todayISO(), m=mpOf(t); if(m)return m;
+  /* between MPs (a holiday): the next one that has not started yet belongs to… the last one that ended */
+  var last=null; MPS.forEach(function(x){ if(x.to<t)last=x; }); return last||MPS[0]; }
+var GRADE_SINCE=MPS[0].from;   /* first day of the school year: every MP cell is filled from here */
+var GRADE_MIN=3;                /* fewer pushes than this = too early, the card stays hidden */
+/* T-314: the gradebook's scale (T-302, Synergy's): 0 = 0–14%, 1 = 15–35, 2 = 36–55, 3 = 56–75, 4 = 76–94, 4.5 = 95–100,
+   percent rounded first. THE table lives in grade04.js (GAL04.BANDS); My Page doesn't load grade04.js (it adds teacher
+   buttons and icons), so this is a copy — used only if GAL04 isn't on the page. Keep the two the same. */
+var G4_BANDS=[[95,4.5],[76,4],[56,3],[36,2],[15,1],[0,0]];
+function g4(p){ if(p==null)return null; p=Math.round(+p); var B=(window.GAL04&&GAL04.BANDS)||G4_BANDS;
+  for(var i=0;i<B.length;i++) if(p>=B[i][0]) return B[i][1]; return 0; }
+/* T-514: a pushed Story Check (/readings/reel-test/ep03/, ?mode=test) logs its attempts as reel-test/ep03-practice or
+   reel-test/ep03-test (GAL_SLUG_KEEP). The bare folder slug never matched, so the row said "Start" on every visit,
+   and only the "✓ Done!" toast after a Turn in made it Done until the next load (Qiqian, Nov 30). */
+function pushSlug(slug,href){ var h=String(href||''), m=/^reel-test\/(ep\d+)$/.exec(slug);
+  if(m) return slug+'-'+(/[?&]mode=test\b/.test(h)?'test':'practice');
+  if(/[?&]practice(=|&|#|$)/.test(h)) return slug+'-practice';   /* T-516: landlady/test/?practice=1 logs landlady/test-practice */
+  return slug; }
+/* T-514: once anything says a row is finished, it stays finished for this visit (never back to "to do") */
+var STICKY={};
+/* Toby, Nov 30: a push can be the practice version while the student turned in the test (or the reverse) —
+   a Story Check matches by EPISODE, so finishing either version counts. */
+/* T-520 (Toby, Nov 30; same rule as the Desk, T-519): practice and test are TWO separate assignments, each counted
+   on its own. A practice push is finished only by the practice; a test push only by the test. The one extra: old Story
+   Check rows saved under the plain reel-test/epNN slug count as practice. (Replaces T-516's "practice OR test".) */
+function slugBase(slug){ return String(slug||'').replace(/-(practice|test)$/,''); }
+function slugAlts(slug){ slug=String(slug||''); var m=/^(reel-test\/ep\d+)-practice$/.exec(slug);
+  return m?[slug,m[1]]:[slug]; }
+/* T-516: a Desk push to /readings/reel-test/ep02-practice/ is a folder that doesn't exist — send it to the real page */
+function fixHref(h){ return String(h||'').replace(/\/readings\/reel-test\/(ep\d+)-(practice|test)\/?(index\.html)?(\?[^#]*)?/,function(_,ep,md){ return '/readings/reel-test/'+ep+'/'+(md==='test'?'?mode=test':''); }); }
+/* T-514: one key per activity — a Story Check is one episode, practice and test alike (one push = one row) */
+function pushKey(href){ var g=gSlug(href); return g.slug?g.slug+'|'+g.prefix+'|'+(g.set||''):String(href||''); }   /* practice and test stay two activities */
+/* T-516: does a logged attempt slug belong to this push? Content keys (?a=, ?p=, ?set=…) pick the item; mode keys don't. */
+function attOk(m,as){
+  as=String(as||'');
+  if(m.set){ var ns=DATA.newsSets&&DATA.newsSets[m.set];
+    if(ns&&ns.slugs.length) return ns.slugs.some(function(x){ return as==='news/'+x; });
+    return as.indexOf(m.prefix)===0; }   /* set list not loaded: any article since the push, as before */
+  return slugAlts(m.slug).indexOf(as)>-1||(!!m.prefix&&dailyOk(m.prefix,as));   /* T-542: dailyOk also skips reflect/semester */
+}
+/* T-516: news ?set=<slug> pushes — which articles are in the set, and its name (from news_articles, read-only) */
+function loadNewsSets(rows){
+  var want={}; (rows||[]).forEach(function(r){ var g=gSlug(r&&r.href); if(g.set&&!(DATA.newsSets&&DATA.newsSets[g.set]))want[g.set]=1; });
+  var ks=Object.keys(want); DATA.newsSets=DATA.newsSets||{}; if(!ks.length)return Promise.resolve();
+  return Promise.all(ks.map(function(k){
+    return sb('news_articles?select=slug,title,doc&published=is.true&doc=ilike.'+encodeURIComponent('*SET: '+k+'*')).then(function(rs){
+      var o={slugs:[],title:''};
+      (rs||[]).forEach(function(r){ var d=String(r.doc||''), mm=/^\s*SET:\s*(.+?)\s*$/m.exec(d); if(!mm||mm[1]!==k)return;
+        o.slugs.push(r.slug); var t=/^\s*SET_TITLE:\s*(.+?)\s*$/m.exec(d); if(t&&!o.title)o.title=t[1]; });
+      DATA.newsSets[k]=o;
+    }).catch(function(){});
+  }));
+}
+/* T-516: a push title is never a raw path. Catalog name for the exact link, then the news set's name,
+   then the catalog name for the folder, then a readable name made from the path. */
+function looksRaw(t){ t=String(t||'').trim(); return !t||(/^[\w.\-\/?=&%#]+$/.test(t)&&/[\/?=]/.test(t)); }
+function rowTitle(r){
+  if(!looksRaw(r.title)) return r.title;
+  var h=String(r.href||'').replace(/^https?:\/\/[^\/]+/i,''), q=h.split('#')[0], path=q.split('?')[0];
+  if(path.indexOf('/readings/')!==0) path='/readings/'+path.replace(/^\/+/,'');
+  if(!/\/$/.test(path)&&!/\.html?$/.test(path)) path+='/';
+  var qs=q.indexOf('?')>-1?q.slice(q.indexOf('?')):'';
+  var t=catTitle(path+qs,''); if(t) return t;
+  var g=gSlug(r.href);
+  if(g.set){ var ns=DATA.newsSets&&DATA.newsSets[g.set], ft=catTitle(path,'This Week\u2019s Reading');
+    return ft+': '+((ns&&ns.title)||prettySlug(g.set)); }
+  t=catTitle(path,''); if(t) return t+(/practice/.test(qs)?' (practice)':'');
+  var sl=slugLink(g.slug||''); if(sl.title&&!looksRaw(sl.title)) return sl.title;
+  return prettySlug(String(g.slug||path).split('/').filter(Boolean).pop()||'Activity');
+}
+function isTurned(slug){ return slugAlts(slug).some(function(x){ return !!((DATA.turned&&DATA.turned[x])||STICKY[x]); }); }
+function gSlug(href){
+  var h=fixHref(String(href||'')).replace(/^https?:\/\/[^\/]+/i,''), path=h.split('#')[0].split('?')[0];
+  var slug=pushSlug(path.replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,''),h);
+  var prefix='', set='', ONE={news:'a',fluency:'p',teachme:'set',group:'deck'};
+  if(ONE.hasOwnProperty(slug)){
+    var qp=null; try{ qp=new URLSearchParams(h.split('#')[0].split('?')[1]||''); }catch(e){}
+    var item=(qp&&qp.get(ONE[slug]))||'';
+    if(item) slug=slug+'/'+item; else { prefix=slug+'/'; if(slug==='news'&&qp&&qp.get('set'))set=qp.get('set'); }   /* T-516: news ?set= */
+  } else if(DAILY_SLUGS.indexOf(slug)>-1) prefix=slug+'/';   /* basics/DATE (T-275) */
+  return {slug:slug,prefix:prefix,set:set};
+}
+function gBest(r){
+  var m=gSlug(r.href); if(!m.slug)return {pct:null,done:false};
+  var lpc=lpDone(m.slug); if(lpc!=null) return {pct:lpc,done:lpc>0};
+  var since=m.prefix&&r.created_at?new Date(r.created_at):null, best=null, done=false;
+  (DATA.atts||[]).forEach(function(a){
+    var as=String(a.slug||''); if(!attOk(m,as))return;   /* T-516 */
+    if(since&&a.completed_at&&new Date(a.completed_at)<since)return;
+    done=true;
+    if(a.max_score>0&&a.score!=null){ var p=Math.round(100*a.score/a.max_score); if(best==null||p>best)best=p; }
+  });
+  if(isTurned(m.slug)){ done=true; if(best==null)best=90; }   /* T-514: a turned-in Story Check is done */
+  if(done&&best==null)best=90;   /* T-314: done but no number = a 4, as before (not a 4.5) */
+  return {pct:best,done:done};
+}
+function gLetter(v){ return v>=3.5?'A':v>=2.5?'B':v>=1.5?'C':v>=0.5?'D':'F'; }
+function gRange(v){
+  var L='ABCDF', cut=[3.5,2.5,1.5,0.5], me=gLetter(v), i=L.indexOf(me);
+  var up=i>0?cut[i-1]:null, down=i<4?cut[i]:null, other;
+  if(up==null) other=L[i+1];
+  else if(down==null) other=L[i-1];
+  else other=(up-v)<=(v-down)?L[i-1]:L[i+1];   /* a tie leans up */
+  var pair=[me,other].sort(); return pair[0]+' or '+pair[1];
+}
+/* T-325: the letters are HIDDEN from students unless Mr. Toby turns them on (gal_settings 'mypage_grade' =
+   {all, periods:['3'], emails:[LOCAL PARTS]}, set at /readings/student/dashboard.html). Reason (Toby, Nov 6):
+   a B or C after one or two extras reads as "good enough". Teacher view always sees them. If the setting
+   can't be read, the letters stay hidden. T-344: while hidden, students see no box at all. */
+async function gradeShown(email,period){
+  try{
+    var r=await sb('gal_settings?key=eq.mypage_grade&select=value'); var v=(r&&r[0]&&r[0].value)||{};
+    if(v.all) return true;
+    if((v.periods||[]).map(String).indexOf(String(period||''))>-1) return true;
+    return (v.emails||[]).map(function(x){return String(x).toLowerCase().split('@')[0];}).indexOf(String(email).toLowerCase().split('@')[0])>-1;
+  }catch(e){ return false; }
+}
+async function loadGrade(email){
+  var card=document.getElementById('gradeCard'); if(!card)return;
+  try{
+    var p=await myPeriod(email), lpx=email.split('@')[0];
+    /* T-344 (Toby, Nov 6): letters hidden = NO card for the student at all (no title, count, buttons or all-done line);
+       the green "Do this next" band above already lists the work. Teacher view still sees the full card.
+       gradeShown() returns false if gal_settings can't be read, so a failed read also hides it. */
+    var STUDENT_SEES=await gradeShown(email,p), SHOW=STUDENT_SEES||!!(TV_EMAIL||READ_ONLY);
+    if(!SHOW){ card.classList.add('hide'); return; }
+    var per=['all'].concat(p?[p]:[]);
+    var rows=await sb('class_assignments?area=eq.site&period=in.('+per.map(function(x){return '"'+x+'"';}).join(',')+')'+
+      '&created_at=gte.'+GRADE_SINCE+'&order=created_at.asc&select=*');
+    var ex=await sb('class_assignments?area=eq.site&period=eq.extra&email=in.('+encodeURIComponent(lpx+'@s.sfusd.edu')+','+encodeURIComponent(lpx+'@sfusd.edu')+')'+
+      '&created_at=gte.'+GRADE_SINCE+'&order=created_at.asc&select=*');
+    if(rows===null){ card.classList.add('hide'); return; }   /* server hiccup: show nothing rather than a wrong grade */
+    rows.concat(ex||[]).forEach(function(r){ r.href=fixHref(r.href); });   /* T-516 */
+    await loadNewsSets(rows.concat(ex||[]));
+    var scP=courseOfPeriod(p), seen={}, items=[];
+    rows.forEach(function(r){
+      if(!r.href||isQuill(r.href))return;   /* T-317: Quill never counts */
+      if(String(r.period)==='all'&&otherCourse(r.href,r.title,scP))return;
+      var k=gSlug(r.href); var key=pushKey(r.href); if(!k.slug||seen[key])return;
+      if(isDataCheck(k.slug,{url:r.href,title:r.title}))return;
+      seen[key]=1; var b=gBest(r); items.push({r:r,pct:b.pct,done:b.done,m:b.pct==null?0:g4(b.pct)});
+    });
+    /* T-435: work Mr. Toby gave this student alone counts exactly like a period push */
+    (ex||[]).forEach(function(r){
+      if(!r.href||isQuill(r.href))return; var k=gSlug(r.href), key=pushKey(r.href); if(!k.slug||seen[key])return; seen[key]=1;
+      if(isDataCheck(k.slug,{url:r.href,title:r.title}))return;
+      var b=gBest(r); items.push({r:r,pct:b.pct,done:b.done,m:b.pct==null?0:g4(b.pct)});
+    });
+    items.sort(function(a,b){ return String(a.r.created_at).localeCompare(String(b.r.created_at)); });
+    if(!items.length){ card.classList.add('hide'); return; }
+    /* T-301: each push belongs to the marking period it was pushed in; the big cell = this semester only */
+    items.forEach(function(it){ it.mp=mpOf(it.r.created_at); });
+    var now=curMP(), semItems=items.filter(function(it){ return it.mp&&it.mp.sem===now.sem; });
+    var avgOf=function(l){ if(!l.length)return null; var t=0; l.forEach(function(it){t+=it.m;}); return t/l.length; };
+    var avg=avgOf(semItems);
+    if(avg==null||semItems.length<GRADE_MIN){
+      /* a new semester with almost nothing pushed yet: say so instead of a grade */
+      document.getElementById('gLine').textContent=now.sem+' semester has just started. Your grade will show here soon.';
+      document.getElementById('gBig').classList.add('hide');
+    } else {
+      document.getElementById('gLine').textContent='Right now your grade in this class is about';
+      document.getElementById('gBigLab').textContent=now.sem+' semester';
+      document.getElementById('gBigL').textContent=gRange(avg);
+      document.getElementById('gBig').classList.remove('hide');
+    }
+    var tday=todayISO(), mph='<div class="gsem" style="grid-column:span 3">Fall</div><div class="gsem" style="grid-column:span 3">Spring</div>';
+    MPS.forEach(function(m){
+      var l=items.filter(function(it){return it.mp===m;}), a=avgOf(l);
+      var later=m.from>tday, isNow=(m===now&&!later);
+      mph+='<div class="gmp'+(isNow?' now':'')+(later?' later':'')+'" title="'+esc(m.from+' to '+m.to+(l.length?' \u00b7 '+l.length+' activities':''))+'"><small>MP'+m.mp+'</small><b>'+(a==null?'\u2014':gRange(a).replace(' or ','/'))+'</b></div>';
+    });
+    document.getElementById('gMps').innerHTML=mph;
+    /* buttons: this semester's work only (earlier semesters are closed) */
+    items=semItems;
+    var todo=items.filter(function(it){ return it.m<3; }).sort(function(a,b){ return a.m-b.m||String(b.r.created_at).localeCompare(String(a.r.created_at)); });
+    var btn=function(it,kind){
+      var r=it.r, title=cleanTitle(r.source==='classroom'?catTitle(String(r.href).split('?')[0],r.title||r.href).replace(/\s+[\u2014\u00b7|].*$/,''):rowTitle(r));
+      var url=r.href+(r.href.indexOf('?')>-1?'&':'?')+'email='+encodeURIComponent(TV_EMAIL||email)+(TV_EMAIL?'&view=teacher':'');
+      var sub=(!it.done?'Not done yet &mdash; Start &rarr;':'Your mark: '+it.m+' &mdash; Try again &rarr;');
+      return '<a class="gbtn '+(kind==='xtra'?'xtra':!it.done?'miss':'low')+'" href="'+esc(url)+'"><span class="gt">'+esc(title)+'</span><small>'+sub+'</small></a>';
+    };
+    var html=todo.slice(0,6).map(function(it){return btn(it,'');}).join('');
+    document.getElementById('gBtns').innerHTML=html;
+    document.getElementById('gRaise').classList.toggle('hide',!html);
+    var all=document.getElementById('gAll');
+    if(!todo.length&&items.length){ all.textContent='You did everything Mr. Toby gave you. Great work! Ask Mr. Toby for extra work to raise it more.'; all.classList.remove('hide'); }
+    else all.classList.add('hide');
+    /* T-325: letters hidden -> no letter in the DOM at all; title + count instead */
+    document.getElementById('gTitle').textContent=SHOW?'My grade right now':'My work to do';
+    if(!SHOW){
+      document.getElementById('gBig').innerHTML=''; document.getElementById('gBig').classList.add('hide');
+      document.getElementById('gMps').innerHTML='';
+      document.getElementById('gNote').classList.add('hide');
+      var left=todo.length;
+      document.getElementById('gLine').textContent=left?(left===1?'1 still to do.':left+' still to do.'):'';
+      document.getElementById('gRaise').textContent='Do these next:';
+    } else {
+      document.getElementById('gNote').classList.remove('hide');
+      document.getElementById('gRaise').textContent='To raise your grade, do some or all of these:';
+    }
+    var t=document.getElementById('gTeach');
+    if(TV_EMAIL||READ_ONLY){
+      var done=items.filter(function(it){return it.done;}).length;
+      t.innerHTML='Teacher view &mdash; this student '+(STUDENT_SEES?'<b>sees</b> this box with the letters':'sees <b>nothing</b> here &mdash; this whole box is hidden from them')+'. <a href="/readings/student/dashboard.html">Change who sees them</a>. ';
+      t.appendChild(document.createTextNode(now.sem+' semester average '+(avg==null?'\u2014':avg.toFixed(2))+' (scale 0\u20134.5, same as the gradebook) over '+items.length+' pushed activities ('+done+' done, '+(items.length-done)+' not done); now = MP'+now.mp+'. Work given to this student alone from the Desk counts like a period push. Letters: A 3.5+, B 2.5+, C 1.5+, D 0.5+. MP dates live in MPS in student/index.html.'));
+      t.classList.remove('hide');
+    } else t.classList.add('hide');
+    card.classList.remove('hide');
+    translatePage();
+  }catch(e){ console.error('grade',e); card.classList.add('hide'); }
+}
+async function loadPushed(email){
+  var box=document.getElementById('pushBox');
+  DATA.dailyBand=false;   /* T-347 */
+  DATA.bandSlugs={};      /* T-435: in-progress rows the band already shows */
+  try{
+    var p=await myPeriod(email);
+    var per=['all'].concat(p?[p]:[]);
+    var now=new Date().toISOString();
+    var rows=await sb('class_assignments?area=eq.site&period=in.('+per.map(function(x){return '"'+x+'"';}).join(',')+')'+
+      '&or=(expires_at.is.null,expires_at.gt.'+encodeURIComponent(now)+')&order=created_at.desc&select=*');
+    rows=(rows||[]).map(function(r){ r.href=fixHref(r.href); return r; });   /* T-516 */
+    /* T-269: a push to "all" periods skips the other course's pages; a push to this student's own period always stays */
+    var scP=courseOfPeriod(p); rows=rows.filter(function(r){ return !(String(r.period)==='all'&&otherCourse(r.href,r.title,scP)); });
+    var seen={}; rows=rows.filter(function(r){var k=pushKey(r.href); if(seen[k])return false;seen[k]=1;return true;});   /* T-514: by activity, not raw href */
+    /* T-435 (Toby, Nov 16): work Mr. Toby gives ONE student from the Teacher's Desk (period 'extra') is usually work
+       they missed (a newcomer, a tech problem) — it is NOT extra. It looks and sorts exactly like a period push.
+       The same page pushed to the period too shows once. */
+    var lpx=email.split('@')[0], ex=[];
+    try{ ex=await sb('class_assignments?area=eq.site&period=eq.extra&email=in.('+encodeURIComponent(lpx+'@s.sfusd.edu')+','+encodeURIComponent(lpx+'@sfusd.edu')+')'+
+      '&or=(expires_at.is.null,expires_at.gt.'+encodeURIComponent(now)+')&order=created_at.desc&select=*')||[]; }catch(e){ ex=[]; }
+    ex=ex.filter(function(r){ if(!r.href)return false; r.href=fixHref(r.href); var k=pushKey(r.href); if(seen[k])return false; seen[k]=1; return true; });
+    rows=rows.concat(ex).sort(function(a,b){ return String(b.created_at||'').localeCompare(String(a.created_at||'')); });
+    /* T-135: posts copied from Google Classroom come first, soonest due date first; undated pushes keep their order */
+    rows=rows.map(function(r,i){r._i=i;return r;}).sort(function(a,b){
+      var da=a.due_at?Date.parse(a.due_at):Infinity, db=b.due_at?Date.parse(b.due_at):Infinity;
+      return da!==db?da-db:a._i-b._i; });
+    DATA.pushN=rows.length;
+    /* T-134: what the rest of the class is doing comes in under the teacher's own pushes */
+    try{ await loadNewsSets(rows); }catch(e){}   /* T-516: before the first paint, so a ?set= row never switches */
+    var cls=[]; try{ cls=await classDoing(email,p,rows); }catch(e){ cls=[]; }
+    rows=rows.concat(cls);
+    if(!rows.length){box.innerHTML='';DATA.pushN=0;bandMode(false);return;}
+    var lp=email.split('@')[0], both='in.('+encodeURIComponent(lp+'@s.sfusd.edu')+','+encodeURIComponent(lp+'@sfusd.edu')+')';
+    var prog=await Promise.all(rows.map(function(r){
+      var key=Object.keys(PUSH_PROGRESS).filter(function(k){return r.href.replace(/\/+$/,'')===k;})[0];
+      if(!key)return null;
+      var g=PUSH_PROGRESS[key];
+      return sb(g.table+'?email='+both+'&guide_key=in.('+g.keys.join(',')+')&select='+guideCols(g.table)).then(function(r){return r&&guideRows(g.table,r);});
+    }));
+    function attemptSince(r){
+      /* T-290/T-516: one shared reading of the push link (gSlug) and one matcher (attOk) for the band, the grade card
+         and Finish This. A push of one item (?a=sleep) matches only that slug; a bare folder counts ANY item since the push. */
+      var g=gSlug(r.href), slug=g.slug, prefix=g.prefix;
+      if(!slug)return null;
+      /* T-431 (Toby, Nov 16): "since the push" applies ONLY to repeatable pages — today's Daily Basics and a push of a
+         bare one-folder (news/, fluency/, teachme/, group/). Every other page (stories, reel episodes, Story Checks,
+         Launch Plus) counts a finished attempt from ANY date, like gBest(): re-pushing Reel 1 for newcomers must not
+         turn finished work back into "Start". */
+      var daily=DAILY_SLUGS.indexOf(slug)>-1, since=(prefix&&r.created_at)?new Date(r.created_at):new Date(0);
+      if(daily){var t=new Date();t.setHours(0,0,0,0);if(t>since)since=t; prefix=slug+'/';}   /* T-347: today's row is logged as basics/DATE (T-275) */
+      var best=null;
+      (DATA.atts||[]).forEach(function(a){
+        var as=String(a.slug||''); if(!(daily?dailyOk(prefix,as):attOk(g,as)))return; var when=a.completed_at?new Date(a.completed_at):null;
+        if(!when||when<since)return;
+        var pc=a.max_score>0?(a.score||0)/a.max_score:-1, bp=best?(best.max>0?best.score/best.max:-1):-2;
+        if(!best||pc>bp||(pc===bp&&(a.score||0)>best.score))best={score:a.score||0,max:a.max_score||0,daily:daily,slug:as};   /* T-435: best = best PERCENT */
+      });
+      if(best&&!daily){ var lpc=lpDone(best.slug); if(lpc!=null)best.lp=lpc; }
+      return best;
+    }
+    box.innerHTML=rows.map(function(r,i){
+      var pr=prog[i], line='', started=false;
+      if(pr){
+        var b=null; pr.forEach(function(x){var pc=x.total?Math.round(100*(x.answered||0)/x.total):0; if(!b||x.submitted||pc>b.pc)b={pc:pc,a:x.answered||0,t:x.total||0,done:!!x.submitted,pts:x.pts};});
+        if(b&&b.a){started=true;
+          line=b.done?'<div class="pp done">&#10003; Turned in &middot; '+(b.pts?'score '+b.a+' of '+b.t:b.a+' of '+b.t+' answered')+'</div>'
+            :'<div class="pp">'+(b.pts?'score '+b.a+' of '+b.t:b.a+' of '+b.t+' answered')+'<span class="pbar"><i style="width:'+b.pc+'%"></i></span></div>';}
+        else line='<div class="pp">Not started yet</div>';
+      } else {
+        /* T-131: any other pushed page (Daily Basics, practice pages…) counts as done when the student has a
+           finished attempt for it since it was pushed. Daily Basics is a daily job: only today's attempt counts. */
+        var at=attemptSince(r), rs=gSlug(r.href).slug;
+        if(rs&&isTurned(rs)&&!(at&&at.daily)){
+          /* T-514: turned in (or already shown Done this visit) = Done, whatever the score */
+          STICKY[rs]=1; line='<div class="pp done">&#10003; Done'+(at&&at.max?' &middot; score '+at.score+' of '+at.max:'')+'</div>';
+        }
+        /* T-347 (Toby, Nov 6): track.js logs a Daily Basics attempt seconds after the FIRST answer, so "any attempt
+           today" folded the row while the student was still working. A daily row is done only when today's best
+           attempt reaches its max (Daily Basics gives 20/20 when a level is finished, misses included). */
+        if(at&&at.daily){
+          DATA.dailyBand=true;
+          if(at.max>0&&at.score>=at.max) line='<div class="pp done dailyok">&#10003; Done today'+(/^basics/.test(at.slug||'')?' &middot; more levels optional':'')+'</div>';
+          else { started=true; line='<div class="pp dailyip">In progress today'+(at.max?' &middot; score '+at.score+' of '+at.max:'')+'</div>'; }
+        }
+        else if(line){}
+        else if(at){
+          /* T-435: ✓ Done only at FINISH_AT (the same 90% Finish This uses), so the band and Finish This never disagree.
+             Under that the row stays here with its percent, "Keep going" and a bar; Finish This then skips it (DATA.bandSlugs).
+             A done attempt with no max stays Done. Launch Plus counts items done (lpDone, T-175). */
+          var pc=at.lp!=null?at.lp:(at.max>0?Math.round(100*at.score/at.max):null);
+          if(pc!=null&&pc<FINISH_AT){ started=true; (DATA.bandSlugs=DATA.bandSlugs||{})[at.slug]=1;
+            line='<div class="pp">'+pc+'% &middot; keep going<span class="pbar"><i style="width:'+pc+'%"></i></span></div>'; }
+          else { if(rs)STICKY[rs]=1; line='<div class="pp done">&#10003; Done'+(at.max?' &middot; score '+at.score+' of '+at.max:'')+'</div>'; }
+        }
+      }
+      var quill=isQuill(r.href);  /* T-317 */
+      if(quill) line='<div class="pp quillnote">Opens Quill in a new tab. Sign in to Quill the way you always do.</div>';
+      var url=quill?r.href:r.href+(r.href.indexOf('?')>-1?'&':'?')+'email='+encodeURIComponent(TV_EMAIL||email)+(TV_EMAIL?'&view=teacher':'');  /* T-285 */
+      return '<div class="pushrow'+(r.cls?' classrow':'')+(r.extra?' extrarow':'')+'" data-slug="'+esc(gSlug(r.href).slug)+'" data-day="'+esc(r.cls?'':pacDay(r.created_at))+'"><div><div class="from">'+(/pp done/.test(line)?'&#10003; Done':r.cls?'&#128101; Your class is doing this':'&#11088; Most important')+(quill?' <span class="quilltag">&#9999;&#65039; Quill</span>':'')+(r.source==='classroom'?' <span class="clstag">from Classroom'+(r.due_at?' &middot; due '+esc(new Date(r.due_at).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})):'')+'</span>':'')+'</div><div class="pt">'+esc(cleanTitle(quill?(r.title||'Quill practice'):r.source==='classroom'?catTitle(String(r.href).split('?')[0],r.title||r.href).replace(/\s+[\u2014\u00b7|].*$/,''):rowTitle(r)))+'</div>'+
+        (r.note?'<div class="pn">'+esc(r.note)+'</div>':'')+line+'</div>'+
+        (quill?'<a class="btn noprint" href="'+esc(url)+'" target="_blank" rel="noopener">Open Quill &#8599;</a></div>':'')+
+        (quill?'':'<a class="btn noprint" href="'+esc(url)+'">'+(line.indexOf('Turned in')>-1||line.indexOf('pp done')>-1?'Open &rarr;':started?'Keep going &rarr;':'Start &rarr;')+'</a></div>');
+    }).join('');
+    finishFirst(box);   /* T-550 */
+    sinkDone(); bandMode(true);
+    if(DATA.dailyBand||Object.keys(DATA.bandSlugs||{}).length){ try{ renderFinish(); translatePage(); }catch(e){} }   /* T-347/T-435: the band owns these rows */
+  }catch(e){box.innerHTML='';bandMode(false);}
+}
+/* ---------- T-550 (Toby, Dec 7): yesterday's work comes before today's ----------
+   A pushed row that isn't done and was pushed before today moves to the top with "⏳ Finish this first".
+   Today's unfinished rows say "⭐ New today". Rows finished in the last 3 days are named in one green line,
+   "✓ You finished: …", above everything. Done comes from the same saved-work rules as the rest of the band. */
+function pacDay(iso){ if(!iso)return ''; try{ return new Date(iso).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}); }catch(e){ return String(iso).slice(0,10); } }
+function finishFirst(box){
+  if(!box)return;
+  var today=pacDay(new Date().toISOString()), recent=new Date(Date.now()-3*864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+  var rowsEl=[].slice.call(box.querySelectorAll('.pushrow')), old=[], fin=[];
+  rowsEl.forEach(function(r){
+    var d=r.getAttribute('data-day')||'', done=!!r.querySelector('.pp.done'), from=r.querySelector('.from'), t=(r.querySelector('.pt')||{}).textContent||'';
+    if(!d)return;   /* "Your class is doing this" rows keep their own label */
+    if(done){ if(d>=recent)fin.push(t); return; }
+    if(from&&!r.querySelector('.quilltag')){
+      if(d<today){ from.innerHTML='&#9203; Finish this first'; from.setAttribute('data-en','Finish this first'); old.push(r); r.classList.add('ffirst'); }
+      else { from.innerHTML='&#11088; New today'; from.setAttribute('data-en','New today'); }
+    }
+  });
+  for(var i=old.length-1;i>=0;i--) box.insertBefore(old[i],box.firstChild);
+  var prev=document.getElementById('finLine'); if(prev)prev.remove();
+  /* T-550: the message Mr. Toby pushed with today's work is a banner on top (newest today's note wins) */
+  var pb=document.getElementById('planBanner'); if(pb)pb.remove();
+  var todayNote=null; rowsEl.forEach(function(r){ if(!todayNote&&(r.getAttribute('data-day')||'')===today){ var n=r.querySelector('.pn'); if(n&&n.textContent.trim())todayNote=n; } });
+  if(todayNote){
+    var msg=todayNote.textContent.trim();
+    rowsEl.forEach(function(r){ var n=r.querySelector('.pn'); if(n&&n.textContent.trim()===msg)n.remove(); });
+    var bn=document.createElement('div'); bn.id='planBanner'; bn.className='planbanner';
+    bn.innerHTML='&#128227; <span>'+esc(msg)+'</span>';
+    box.parentNode.insertBefore(bn,box);
+  }
+  if(fin.length){
+    var p=document.createElement('div'); p.id='finLine'; p.className='finline';
+    p.innerHTML='&#10003; You finished: <b>'+fin.map(esc).join('</b>, <b>')+'</b>';
+    box.parentNode.insertBefore(p,box);
+  }
+}
+/* T-317: a Classroom post can link to Quill. Quill rows open Quill in a new tab, never get ?email=, never turn ✓
+   (My Page can't see Quill scores) and never count in "My grade right now". They leave by their expiry date. */
+function isQuill(href){ return /^https?:\/\/([^\/]*\.)?quill\.org([\/?#]|$)/i.test(String(href||'')); }
+/* T-325: finished pushes fold into one line, "✓ 7 finished (tap to see)" — finished work only, so it may collapse */
+function toggleDone(){
+  var d=document.getElementById('pushDone'), b=document.getElementById('doneToggle'); if(!d||!b)return;
+  var open=d.classList.toggle('hide')===false; b.setAttribute('aria-expanded',open?'true':'false');
+  b.querySelector('.dtap').textContent=open?'(tap to hide)':'(tap to see)';
+}
+function sinkDone(){
+  var wrap=document.getElementById('pushDoneWrap'), dest=document.getElementById('pushDone'); if(!dest)return;
+  [].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow')).forEach(function(r){ if(r.querySelector('.pp.done'))dest.appendChild(r); });
+  wrap.classList.toggle('hide',!dest.children.length);
+  var dc=document.getElementById('doneCount'); if(dc)dc.textContent=dest.children.length;   /* T-325 */
+}
+/* the band says "Do this next" when Mr. Toby pushed something, "Practice Next" otherwise */
+function bandMode(push){
+  var band=document.getElementById('nextBand'), inner=band.querySelector('.nextinner'), h=document.getElementById('nextTitle');
+  inner.classList.toggle('haspush',push);
+  band.classList.toggle('haspush',push);
+  document.getElementById('nextArtSlot').classList.toggle('hide',!push);
+  document.getElementById('targetArt').classList.toggle('hide',push);
+  var hasCells=!!document.querySelector('#growth .ncell');
+  document.getElementById('thenLine').classList.toggle('hide',!((push||!document.getElementById('finishCard').classList.contains('hide'))&&hasCells));
+  if(push){ var nn=document.querySelector('#growth .nnone'); if(nn)nn.remove(); }
+  h.innerHTML='<span class="ico">'+(push?'&#128204;':'&#127919;')+'</span>'+(push?'Do this next':'Practice Next');
+  h.removeAttribute('data-en');
+  if(push)band.classList.remove('hide');
+  else if(!hasCells&&!(DATA.skills||[]).length&&!(!document.getElementById('finishCard').classList.contains('hide')))band.classList.add('hide');
+  try{translatePage();}catch(e){}
+  setTimeout(aimArrow,50);
+}
+/* point the green arrow at the first unfinished assignment (or the middle of the band when there is none) */
+function aimArrow(){
+  var band=document.getElementById('nextBand'), pt=band&&band.querySelector('.nextpoint'); if(!pt)return;
+  /* T-133: aim at what the student should do next — the NEXT-marked item, else the first unfinished push — never a finished row */
+  var tgt=band.querySelector('.isnext');
+  if(!tgt){ var rows=[].slice.call(document.querySelectorAll('#pushBox .pushrow, #extraBox .pushrow')).filter(function(r){return !r.querySelector('.pp.done');});
+    if(rows[0])tgt=rows[0].querySelector('.spstep.next')||rows[0]; }
+  if(tgt&&tgt.classList.contains('pushrow')&&tgt.querySelector('.spstep.next'))tgt=tgt.querySelector('.spstep.next');
+  band.classList.toggle('aimed',!!tgt);
+  if(!tgt){pt.style.paddingTop='';return;}
+  var y=tgt.getBoundingClientRect().top-band.getBoundingClientRect().top+tgt.offsetHeight/2;
+  var gh=parseFloat(getComputedStyle(pt).fontSize)*1.15;
+  pt.style.paddingTop=Math.max(0,Math.round(y-gh/2))+'px';
+}
+window.addEventListener('resize',function(){clearTimeout(window._aimT);window._aimT=setTimeout(aimArrow,120);});
+/* ---------- My Speaking summary (speaking_attempts; either email domain) ---------- */
+function loadSpeaking(email){
+  var lp=email.split('@')[0], a=encodeURIComponent(lp+'@s.sfusd.edu'), b=encodeURIComponent(lp+'@sfusd.edu');
+  sb('speaking_attempts?or=(email.eq.'+a+',email.eq.'+b+')&select=partner_email,match_score,accepted,practice,exchange_id,line_no').then(function(rows){
+    var card=document.getElementById('speakCard');
+    rows=rows||[];
+    var kept=rows.filter(function(r){return r.accepted&&!r.practice;});
+    if(!kept.length){card.classList.add('hide');return;}
+    var mates={}, best={};
+    kept.forEach(function(r){ if(r.partner_email)mates[r.partner_email.split('@')[0]]=1; });
+    rows.forEach(function(r){ var k=r.exchange_id+'|'+r.line_no; var v=r.match_score==null?0:r.match_score; if(!(k in best)||v>best[k])best[k]=v; });
+    var toPractice=Object.keys(best).filter(function(k){return best[k]<0.8;}).length;
+    var n=Object.keys(mates).length;
+    document.getElementById('speakLine').innerHTML='<b>'+kept.length+'</b> sentence'+(kept.length===1?'':'s')+
+      ' &middot; talked with <b>'+n+'</b> classmate'+(n===1?'':'s')+
+      (toPractice?' &middot; <b>'+toPractice+'</b> to practice':' &middot; all clear');
+    card.classList.remove('hide');
+  });
+}
+
+/* ---------- render ---------- */
+function renderGlance(){
+  var box=document.getElementById('glance'); if(!box)return;
+  var sk=DATA.skills||[];
+  var strong=sk.filter(function(x){return x.pct>=80;}).length;
+  var weak=sk.filter(function(x){return x.pct<70;}).length;
+  var done={}; (DATA.atts||[]).forEach(function(a){done[a.slug]=1;});
+  var nDone=Object.keys(done).length+(DATA.readDone||0);
+  var pcts=sk.map(function(x){return x.pct;}).filter(function(v){return v!=null;});
+  var avg=pcts.length?Math.round(pcts.reduce(function(a,b){return a+b;},0)/pcts.length):null;
+  function b1(cls,v,l){return '<div class="gbox '+cls+'"><b>'+v+'</b><span>'+l+'</span></div>';}
+  var html='';
+  html+=b1(avg==null?'':(avg>=80?'g':avg>=70?'y':'r'), avg==null?'\u2014':avg+'%','my english');
+  html+=b1('g',strong,'strong skills');
+  html+=b1(weak?'r':'',weak,'to practice');
+  html+=b1('',nDone,'activities done');
+  box.innerHTML=html;
+}
+
+
+/* ---------- translation: English on top, their language underneath ---------- */
+var LANGS=[['none','Choose your language'],['Spanish','Espa\u00f1ol'],['Cantonese','\u5ee3\u6771\u8a71'],
+ ['Mandarin','\u4e2d\u6587 (\u666e\u901a\u8bdd)'],['Arabic','\u0627\u0644\u0639\u0631\u0628\u064a\u0629'],
+ ['Darija','\u0627\u0644\u062f\u0627\u0631\u062c\u0629'],['Vietnamese','Ti\u1ebfng Vi\u1ec7t'],
+ ['Russian','\u0420\u0443\u0441\u0441\u043a\u0438\u0439'],['Urdu','\u0627\u0631\u062f\u0648'],
+ ['Tagalog','Tagalog'],['French','Fran\u00e7ais'],['Korean','\ud55c\uad6d\uc5b4'],
+ ['Hindi','\u0939\u093f\u0928\u094d\u0926\u0940'],['Somali','Soomaali'],
+ ['Nepali','\u0928\u0947\u092a\u093e\u0932\u0940'],['Thai','\u0e44\u0e17\u0e22']];
+
+var LANG_FIX={es:'Spanish','zh-TW':'Cantonese','zh-CN':'Mandarin',zh:'Mandarin',ar:'Arabic',
+ ary:'Darija',vi:'Vietnamese',ru:'Russian',ur:'Urdu',tl:'Tagalog',fr:'French',ko:'Korean',
+ hi:'Hindi',so:'Somali',ne:'Nepali',th:'Thai',yue:'Cantonese',en:'none',''
+ :'none'};
+function normLang(v){
+  v=String(v||'').trim();
+  if(!v)return 'none';
+  if(LANG_FIX[v])return LANG_FIX[v];
+  var lv=v.toLowerCase();
+  if(LANG_FIX[lv])return LANG_FIX[lv];
+  for(var i=0;i<LANGS.length;i++) if(LANGS[i][0].toLowerCase()===lv)return LANGS[i][0];
+  /* T-251: roster spellings like "Chinese", "Chinese (Cantonese)", "Spanish - Guatemala", "Filipino" */
+  if(/cantonese|yue|廣東|广东/.test(lv))return 'Cantonese';
+  if(/mandarin|chinese|中文|普通/.test(lv))return 'Mandarin';
+  if(/darija|moroccan/.test(lv))return 'Darija';
+  if(/filipino|tagalog/.test(lv))return 'Tagalog';
+  if(/espa/.test(lv))return 'Spanish';
+  for(var j=0;j<LANGS.length;j++) if(lv.indexOf(LANGS[j][0].toLowerCase())>=0)return LANGS[j][0];
+  return 'none';
+}
+var PROXY='https://script.google.com/macros/s/AKfycbwbFr3oopIITlxKDhI5wGhEZdomWc3tmB5ZSK6NpBVisPAz-CMA4uKiruXDkCEU3T0Q/exec';
+var RTL=/Arabic|Darija|Urdu/;
+var MYLANG='none', TCACHE={};
+try{ MYLANG=normLang(localStorage.getItem('vocab_lang')||localStorage.getItem('gal_lang')); }catch(e){}
+try{ if(MYLANG&&MYLANG!=='none')localStorage.setItem('vocab_lang',MYLANG); }catch(e){}
+try{
+  if(localStorage.getItem('t9n_v')!=='2'){
+    Object.keys(localStorage).forEach(function(k){ if(k.indexOf('t9n:')===0)localStorage.removeItem(k); });
+    localStorage.setItem('t9n_v','2');
+  }
+}catch(e){}
+
+function cacheGet(lang,text){
+  var k='t9n:'+lang+'|'+text;
+  if(TCACHE[k]!==undefined)return TCACHE[k];
+  try{var v=localStorage.getItem(k); if(v!==null){TCACHE[k]=v;return v;}}catch(e){}
+  return undefined;
+}
+function cacheSet(lang,text,val){
+  var k='t9n:'+lang+'|'+text; TCACHE[k]=val;
+  try{localStorage.setItem(k,val);}catch(e){}
+}
+function trOne(text,lang){
+  var hit=cacheGet(lang,text);
+  if(hit!==undefined)return Promise.resolve(hit);
+  // meaning MUST stay empty: the proxy translates whatever is sent there,
+  // so a hint string comes back as the "translation"
+  var url=PROXY+'?action=translate&mode='+(String(text||'').trim().split(/\s+/).length<=3?'word':'sentence')+'&idiom='+encodeURIComponent(text)+
+    '&meaning=&lang='+encodeURIComponent(lang);
+  return fetch(url).then(function(r){return r.json();}).then(function(d){
+    if(!d||d.ok===false)return null;
+    var tr=d.translation!=null?d.translation:d;
+    var t='';
+    if(typeof tr==='string')t=tr;
+    else if(tr&&typeof tr==='object')
+      t=tr.equiv||tr.meaning||tr.text||tr.translation||tr.result||'';
+    if(typeof t!=='string')t='';
+    t=t.trim();
+    if(!t||t.toLowerCase()===text.toLowerCase())return null;
+    cacheSet(lang,text,t);
+    return t;
+  }).catch(function(){return null;});
+}
+
+function buildLangPicker(){
+  var sel=document.getElementById('langSel'); if(!sel)return;
+  sel.innerHTML=LANGS.map(function(l){
+    return '<option value="'+l[0]+'"'+(l[0]===MYLANG?' selected':'')+'>'+l[1]+'</option>';}).join('');
+  sel.value=MYLANG;
+}
+function setLang(v){
+  MYLANG=normLang(v);
+  if(!TV_EMAIL){ try{localStorage.setItem('vocab_lang',v);localStorage.setItem('gal_lang',v);}catch(e){} }
+  translatePage();
+}
+
+/* every heading and skill name gets a line underneath in their language */
+function translatePage(){
+  try{ translateRows(); }catch(e){}  /* T-267 */
+  var nodes=document.querySelectorAll('#page h2, .skill b, .gbox > span, .tag, #page .qname, #gradeCard p.gtr:not(.hide)');  /* T-143 / T-301: big-cell label stays English */
+  Array.prototype.forEach.call(nodes,function(el){
+    var out=el.querySelector(':scope > .tr');
+    if(!el.hasAttribute('data-en')){
+      var clone=el.cloneNode(true);
+      var kill=clone.querySelector('.tr'); if(kill)kill.remove();
+      var ico=clone.querySelector('.ico'); if(ico)ico.remove();
+      el.setAttribute('data-en',(clone.textContent||'').trim());
+    }
+    var en=el.getAttribute('data-en')||'';
+    if(!en)return;
+    if(!MYLANG||MYLANG==='none'){ if(out)out.remove(); return; }
+    if(!out){ out=document.createElement('span'); out.className='tr'; el.appendChild(out); }
+    out.setAttribute('dir',RTL.test(MYLANG)?'rtl':'ltr');
+    var cached=cacheGet(MYLANG,en);
+    if(cached!==undefined){ out.textContent=cached||''; return; }
+    out.textContent='\u2026';
+    trOne(en,MYLANG).then(function(t){
+      if(t){ out.textContent=t; }
+      else { cacheSet(MYLANG,en,''); out.remove(); }
+    });
+  });
+}
+
+/* T-267: activity titles in the green band keep English on top and get a small home-language line under them.
+   Word tiles, "I know" chips and students' own words stay English only. */
+var ROW_TITLES='#pushBox .pushrow .pp.dailyok, #pushBox .pushrow .pp.dailyip, #pushDone .pushrow .pp.dailyok, #pushBox .pushrow .pt, #extraBox .pushrow .pt, #pushDone .pushrow .pt, #finBody .fin .what > b, #growth .ncell:not(.words) .nhead > b';
+function translateRows(){
+  var nodes=document.querySelectorAll(ROW_TITLES);
+  Array.prototype.forEach.call(nodes,function(el){
+    var out=el.querySelector(':scope > .tr');
+    if(!el.hasAttribute('data-en')){
+      var clone=el.cloneNode(true);
+      Array.prototype.forEach.call(clone.querySelectorAll('.tr,.ico,.nexttag,.clstag'),function(k){k.remove();});
+      el.setAttribute('data-en',(clone.textContent||'').trim());
+    }
+    var en=el.getAttribute('data-en')||'';
+    if(!en)return;
+    if(!MYLANG||MYLANG==='none'){ if(out)out.remove(); return; }
+    if(!out){ out=document.createElement('span'); out.className='tr rowtr'; var tag=el.querySelector(':scope > .nexttag'); if(tag)el.insertBefore(out,tag); else el.appendChild(out); }
+    var dir=RTL.test(MYLANG)?'rtl':'ltr'; if(out.getAttribute('dir')!==dir)out.setAttribute('dir',dir);
+    var want=MYLANG+'|'+en; if(out.getAttribute('data-for')===want&&out.textContent&&out.textContent!=='\u2026')return;
+    out.setAttribute('data-for',want);
+    var cached=cacheGet(MYLANG,en);
+    if(cached!==undefined){ if(cached){ if(out.textContent!==cached)out.textContent=cached; } else out.remove(); return; }
+    if(out.textContent!=='\u2026')out.textContent='\u2026';
+    var lang=MYLANG;
+    trOne(en,lang).then(function(t){
+      if(lang!==MYLANG||out.getAttribute('data-for')!==lang+'|'+en)return;
+      if(t){ out.textContent=t; } else { cacheSet(lang,en,''); out.remove(); }
+    });
+  });
+}
+(function(){
+  var t=null;
+  function go(){ clearTimeout(t); t=setTimeout(function(){ try{ translateRows(); }catch(e){} },60); }
+  function start(){ var b=document.getElementById('nextBand'); if(!b)return;
+    new MutationObserver(function(muts){
+      /* ignore our own .tr writes, react to new rows */
+      for(var i=0;i<muts.length;i++){ var tg=muts[i].target; if(!(tg.classList&&tg.classList.contains('tr'))&&!(tg.parentNode&&tg.parentNode.classList&&tg.parentNode.classList.contains('tr'))){ go(); return; } }
+    }).observe(b,{childList:true,subtree:true}); go(); }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start); else start();
+})();
+
+/* T-267: quiet canary — records (once per signature) when a student forces Chrome Translate on My Page. Never in teacher view. */
+var CANARY_TXT='the quick brown fox jumps over the lazy dog', CANARY_SENT='';
+function detectTranslation(){
+  var c=document.getElementById('canary');
+  var got=c?(c.textContent||'').trim().toLowerCase():'';
+  var cls=document.documentElement.className||'';
+  var drift=(c&&got!==CANARY_TXT)?got:'';
+  if(!drift&&!/translated-(ltr|rtl)/.test(cls))return null;
+  return {observed:drift, html_lang:document.documentElement.lang||'', html_class:cls};
+}
+function checkTranslation(){
+  if(TV_EMAIL||READ_ONLY||!ME)return;
+  var d=detectTranslation(); if(!d)return;
+  var sig=d.observed+'|'+d.html_lang+'|'+d.html_class;
+  if(sig===CANARY_SENT)return;
+  CANARY_SENT=sig;
+  upsert('page_translation',[{email:ME,set_slug:'student',translated:true,observed:d.observed,
+    html_lang:d.html_lang,html_class:d.html_class,updated_at:new Date().toISOString()}],'email,set_slug').catch(function(){});
+}
+window.checkTranslation=checkTranslation;
+setTimeout(checkTranslation,4000);
+setInterval(checkTranslation,20000);
+
+function renderAll(){
+  /* no "English only": a student with a home language on file sees it by default */
+  /* the sign-in box's picker (std.js) saves a code like "ar" after this script loaded: read it again first */
+  /* T-249: the teacher looking at a student sees THAT student's language, never the last one used in this browser */
+  if(TV_EMAIL){ MYLANG=normLang(DATA.student&&DATA.student.home_language)||'none'; }
+  else if(MYLANG==='none'){ try{ MYLANG=normLang(localStorage.getItem('vocab_lang')||localStorage.getItem('gal_lang')); }catch(e){} }
+  if(!TV_EMAIL&&MYLANG==='none'&&DATA.student&&DATA.student.home_language){
+    var hl=normLang(DATA.student.home_language);
+    if(hl!=='none'){ MYLANG=hl; if(!READ_ONLY){ try{localStorage.setItem('vocab_lang',hl);localStorage.setItem('gal_lang',hl);}catch(e){} } }
+  }
+  buildLangPicker();
+  (DATA.skills||[]).forEach(function(r){ if(r.label)SKILL_LABEL[r.skill]=r.label; r.label=niceSkill(r.skill); });   /* T-336 */
+  renderGlance();
+  // a student with work is not a stranger, even without a profile row
+  if(NEW_STUDENT&&!(DATA.atts||[]).length&&!(DATA.skills||[]).length){
+    const h=document.getElementById('hMeta');
+    setTimeout(function(){
+      h.insertAdjacentHTML('beforeend',
+        '<span style="background:#fff;color:var(--plum-dk)">no account yet &mdash; nothing saved</span>');
+    },0);
+  }
+  renderHero();renderWords();fillForm();renderFacts();renderWork();renderFinish();renderActs();renderSkills();
+  translatePage();}
+
+/* ---------- My Words ----------
+   Pulls the newest try of every vocabulary check. Right answer = I know it.
+   Wrong or "I don't know" = to learn. Practice on My Words moves a word
+   from Not yet -> Practicing -> Learned. Logic lives in vocab/mywords/words.js */
+var WLANG='';
+function renderWords(){
+  var box=document.getElementById('wordsBox');
+  if(!window.MW){box.innerHTML='<p class="note">Words could not load. Refresh the page.</p>';return;}
+  if(TV_EMAIL){ WLANG=MW.langFromHome(DATA.student.home_language)||''; }  /* T-249 */
+  if(!WLANG){
+    /* the page stores language NAMES in vocab_lang (Spanish); My Words uses codes (es) */
+    var L=MW.getLang(DATA.student.home_language);
+    if(L&&!MW.LANGS.some(function(l){return l[0]===L;}))L=MW.langFromHome(L)||MW.langFromHome(DATA.student.home_language);
+    WLANG=L||'';
+  }
+  document.getElementById('wLang').innerHTML=MW.langOptions(WLANG);
+  var st=MW.buildState(DATA.checks,DATA.practice);
+  var q=MW.esc;
+  var ph=phonicsHtml();
+  if(!st.quizzes.length){
+    box.innerHTML=ph+'<p>Take a vocabulary check. Then this card shows the words you know and the words to learn.</p>'+
+      '<a class="btn" href="'+MW.CHECK_URL+'">Take a vocabulary check</a>';
+    return;
+  }
+  var t=st.totals, h='';
+  h+='<div class="wstats">'+
+    '<button type="button" class="wstat k wopen" onclick="openKnown()" title="See the words"><b>'+t.known+'</b><span>words I know &#9662;</span></button>'+
+    '<div class="wstat n"><b>'+t.learn+'</b><span>words to learn</span></div>'+
+    '<div class="wstat p"><b>'+t.got+'</b><span>learned with practice</span></div></div>';
+
+  h+=ph;
+  var sg=MW.suggest(st);
+  if(sg.length){
+    var firstMine=true;
+    h+='<div class="subh">Practice for you</div><div class="sugg noprint">'+sg.map(function(x){
+      var cls='sg'; if(x.kind==='again')cls+=' again'; else if(x.kind==='mine'&&firstMine){cls+=' top';firstMine=false;}
+      var btn=x.kind==='again'?'Check again':(cls.indexOf('top')>-1?'Start':'Go');
+      return '<a class="'+cls+'" href="'+q(x.url)+'"><span class="se">'+(x.emoji||'')+'</span>'+
+        '<span class="st"><b>'+q(x.title)+'</b><span translate="no">'+q(x.sub)+'</span></span>'+
+        '<span class="btn sm go'+(cls.indexOf('top')>-1||x.kind==='again'?'':' ghost')+'">'+btn+'</span></a>';
+    }).join('')+'</div>';
+  }
+
+  h+='<div class="subh">My checks</div>';
+  h+=st.quizzes.map(function(g,gi){
+    var total=g.known.length+g.learn.length;
+    var tiles=g.learn.map(function(en){
+      var lbl=en.status==='got'?'Learned':en.status==='practicing'?'Practicing':'Not yet';
+      var chose=en.idk?'You said: I don\'t know':(en.chose?'You chose: '+en.chose:'');
+      return '<div class="wt" onclick="MW.speak(this.getAttribute(\'data-w\'))" data-w="'+q(en.w)+'" translate="no">'+
+        MW.pic(en)+'<div class="ww">'+q(en.w)+'</div>'+
+        '<div class="wtr" data-wtr="'+q(en.w)+'"></div>'+
+        '<div class="wbtn noprint"><button class="btn sm" data-say="'+q(en.w)+'">Hear it</button>'+
+        '<button class="btn ghost sm" data-say="'+q(en.w)+'" data-slow="1">Slow</button></div>'+
+        '<span class="pill '+en.status+'">'+lbl+'</span>'+
+        (chose&&en.status==='new'?'<span class="wch">'+q(chose)+'</span>':'')+'</div>';
+    }).join('');
+    var known=g.known.length?'<div class="known" translate="no"><span class="kl">I know:</span>'+
+      g.known.map(function(en){return '<span class="kchip" onclick="MW.speak(this.textContent)">'+q(en.w)+'</span>';}).join('')+'</div>':'';
+    var link=g.left.length?'<a class="btn sm noprint" href="'+MW.PRACTICE_URL+'?q='+encodeURIComponent(g.id)+'" onclick="event.stopPropagation()">Practice these</a>':
+      (g.learn.length?'<a class="btn sm noprint" href="'+MW.CHECK_URL+'?q='+encodeURIComponent(g.id)+'&again=1" onclick="event.stopPropagation()">Check again</a>':'');
+    return '<details class="wq"'+(gi<3?' open':'')+'><summary><span class="qt">'+(g.emoji?g.emoji+' ':'')+q(g.title)+'</span>'+
+      '<span class="qm">'+g.known.length+' of '+total+' known'+(g.attempt>1?' &middot; try '+g.attempt:'')+'</span>'+link+'</summary>'+
+      '<div class="wq-body">'+(tiles?'<div class="wtiles">'+tiles+'</div>':'<p class="note" style="margin-top:0">You knew every word!</p>')+known+'</div></details>';
+  }).join('');
+  box.innerHTML=h;
+  wordsTranslate();
+}
+/* Sounds to practice: phonics rules this student mixed up in spelling.
+   A rule appears after PH.ASSIGN_AFTER mix-ups, or once they start the lesson. */
+function phonicsHtml(){
+  if(!window.PH)return '';
+  var list=PH.assigned(DATA.phHits,DATA.phWork);
+  if(!list.length)return '';
+  var q=MW.esc;
+  return '<div class="subh">Sounds to practice</div>'+list.map(function(o){
+    var R=PH.RULES[o.rule];
+    var eg=o.hits.slice(0,4).map(function(h){return '<b>'+q(h.word)+'</b> <span style="color:var(--orange)">('+q(h.typed)+'&hellip;)</span>';}).join(', ');
+    var parts=R.parts.map(function(p){var d=(o.scores[p]||0)>=80;
+      return '<span class="pill '+(d?'got':'new')+'">'+(d?'&#10003; ':'')+q(R.partNames[p])+'</span>';}).join(' ');
+    return '<div class="phcard'+(o.complete?' done':'')+'"><span class="se">'+R.emoji+'</span><div class="st"><b>'+q(R.title)+'</b>'+
+      '<span>'+q(R.short)+(o.known&&R.total?' &middot; &#10084;&#65039; '+o.known+' of '+R.total+' learned':'')+'</span>'+
+      (eg?'<div class="pheg" translate="no">You wrote: '+eg+'</div>':'')+
+      '<div class="phparts">'+parts+'</div></div>'+
+      '<a class="btn sm noprint" href="'+R.url+'">'+(o.complete?'Practice again':(o.started?'Keep going':'Start'))+'</a></div>';
+  }).join('');
+}
+/* T-336: tap "words I know" -> the list of those words, each with 🔊 and its translation (one row per word) */
+var KNOWN_ST=null;
+function openKnown(){
+  closeSheet(); var st=KNOWN_ST||MW.buildState(DATA.checks,DATA.practice), seen={}, list=[];
+  (st.quizzes||[]).forEach(function(g){ (g.known||[]).forEach(function(en){ var k=MW.norm(en.w); if(seen[k])return; seen[k]=1; list.push(en); }); });
+  list.sort(function(a,b){ return MW.norm(a.w)<MW.norm(b.w)?-1:1; });
+  var q=MW.esc;
+  var h='<div class="sheet-card" onclick="event.stopPropagation()"><div class="sheet-head"><b>Words I know ('+list.length+')</b>'+
+    '<button class="btn ghost sm" onclick="closeSheet()">Close</button></div><div class="sheet-body"><div class="kwlist" translate="no">'+
+    list.map(function(en){ return '<div class="kwrow">'+((en.e||en.icon)?MW.pic(en,'kwpic'):'<span class="kwpic"></span>')+'<b class="kww">'+q(en.w)+'</b>'+
+      '<button class="btn sm" data-say="'+q(en.w)+'" aria-label="Hear it">&#128266;</button>'+
+      '<span class="kwtr" data-wtr="'+q(en.w)+'"></span></div>'; }).join('')+
+    (list.length?'':'<p class="note">No words yet. Take a vocabulary check.</p>')+'</div></div></div>';
+  var b=document.createElement('div'); b.id='sheet'; b.className='sheet'; b.innerHTML=h;
+  b.addEventListener('click',closeSheet); document.body.appendChild(b); document.body.style.overflow='hidden';
+  wordsTranslate();
+}
+function wordsLang(L){WLANG=L;if(!TV_EMAIL)MW.setLang(L);wordsTranslate();}
+function wordsTranslate(){
+  var els=document.querySelectorAll('[data-wtr]'),words=[];
+  Array.prototype.forEach.call(els,function(el){el.textContent=WLANG?'\u2026':'';el.removeAttribute('dir');
+    var w=el.getAttribute('data-wtr');if(words.indexOf(w)<0)words.push(w);});
+  if(!WLANG)return;
+  MW.translateMany(words,WLANG,function(w,t){
+    Array.prototype.forEach.call(document.querySelectorAll('[data-wtr]'),function(el){
+      if(el.getAttribute('data-wtr')!==w)return;
+      el.textContent=t||'';if(MW.RTL[WLANG])el.setAttribute('dir','rtl');});
+  });
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-say]');if(!b||!window.MW)return;
+  e.stopPropagation();MW.speak(b.getAttribute('data-say'),!!b.getAttribute('data-slow'));
+},true);
+
+function renderWork(){
+  var rows=(DATA.work||[]).filter(function(w){return w.text&&String(w.text).trim();});
+  document.getElementById('workCard').classList.toggle('hide',!rows.length);
+  if(!rows.length)return;
+  rows.sort(function(a,b){return (b.pinned?1:0)-(a.pinned?1:0);});
+  var byAct={};
+  DATA.acts.forEach(function(a){byAct[a.slug]=a.title||a.slug;});
+  document.getElementById('workBox').innerHTML=rows.map(function(w){
+    var from=byAct[w.slug]||w.slug;
+    return '<div class="quote'+(w.pinned?' pin':'')+'">'+
+      '<div class="qlabel">'+esc(w.label||'From my work')+'</div>'+
+      '<div class="qtext" translate="no">'+esc(w.text)+'</div>'+
+      '<div class="qfrom">'+esc(from)+'</div></div>';
+  }).join('');
+}
+
+function renderHero(){
+  const s=DATA.student;
+  const name=((s.first_name||'')+' '+(s.last_name||'')).trim()||s.email.split('@')[0];
+  document.getElementById('hName').textContent=name;
+  const img=document.getElementById('avatar'),ph=document.getElementById('avatarPh');
+  if(!img||!ph){/* header has no avatar */}else
+  if(s.photo_url){img.src=s.photo_url;img.classList.remove('hide');ph.classList.add('hide');
+    img.onerror=()=>{img.classList.add('hide');ph.classList.remove('hide');};}
+  else{img.classList.add('hide');ph.classList.remove('hide');ph.textContent=(name[0]||'?').toUpperCase();}
+  const bits=[];
+  if(s.country_code)bits.push(`<span><img src="${flagUrl(s.country_code)}" alt="">${esc(s.country_name)}</span>`);
+  const age=years(s.birthdate); if(age!=null)bits.push(`<span>${age} years old</span>`);
+  const y=years(s.arrival_date);
+  if(y!=null)bits.push(`<span>${y===0?'New in the USA this year':y+' year'+(y===1?'':'s')+' in the USA'}</span>`);
+  if(s.home_language)bits.push(`<span>Speaks ${esc(s.home_language)}</span>`);
+  document.getElementById('hMeta').innerHTML=bits.join('');
+}
+
+function fillForm(){
+  const s=DATA.student, g=id=>document.getElementById(id);
+  const sel=g('fCountry');
+  if(!sel.options.length){
+    sel.innerHTML='<option value="">— choose —</option>'+
+      COUNTRIES.slice().sort((a,b)=>a[1].localeCompare(b[1]))
+        .map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('');
+  }
+  g('fFirst').value=s.first_name||''; g('fLast').value=s.last_name||'';
+  g('fBirth').value=s.birthdate||''; g('fArrive').value=s.arrival_date||'';
+  g('fLang').value=s.home_language||''; g('fPeriod').value=s.period||'';
+  sel.value=s.country_code||'';
+  flagPop(true);
+}
+function flagPop(quiet){
+  const code=document.getElementById('fCountry').value,box=document.getElementById('flagBox');
+  if(!code){box.innerHTML='';return;}
+  const name=(COUNTRIES.find(c=>c[0]===code)||[,''])[1];
+  box.innerHTML=`<img src="${flagUrl(code,160)}" class="flagbig" alt=""> <b>${esc(name)}</b>`;
+  if(!quiet){const el=box.querySelector('img');el.animate(
+    [{transform:'scale(.4)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:320,easing:'cubic-bezier(.2,1.3,.4,1)'});}
+}
+
+async function saveProfile(){
+  if(READ_ONLY&&!confirm('You are viewing this page as a teacher. Save changes to this student?'))return;
+  const g=id=>document.getElementById(id).value.trim()||null;
+  const code=g('fCountry');
+  const row={email:ME,first_name:g('fFirst'),last_name:g('fLast'),
+    birthdate:g('fBirth'),arrival_date:g('fArrive'),home_language:g('fLang'),
+    period:g('fPeriod'),country_code:code,
+    country_name:code?(COUNTRIES.find(c=>c[0]===code)||[,null])[1]:null,
+    updated_at:new Date().toISOString()};
+  const r=await upsert('students',row,'email');
+  const m=document.getElementById('saveMsg');
+  m.textContent=r.ok?'Saved!':'Not saved — try again.';
+  m.style.color=r.ok?'var(--green)':'var(--red)';
+  setTimeout(()=>m.textContent='',2500);
+  DATA.student=Object.assign(DATA.student,row); renderHero();
+}
+
+const FACT_LABELS={favorite_song:'Favorite song',favorite_food:'Favorite food',
+  favorite_movie:'Favorite movie',hobby:'Hobby',goal:'My goal',dream_job:'Dream job',
+  favorite_place:'Favorite place',favorite_sport:'Favorite sport'};
+function renderFacts(){
+  const box=document.getElementById('factsBox');
+  const rows=DATA.facts.filter(f=>f.value!=null&&f.value!=='');
+  box.innerHTML=rows.map(f=>{
+    const v=typeof f.value==='object'?(f.value.title||f.value.text||JSON.stringify(f.value)):f.value;
+    const label=FACT_LABELS[f.key]||f.key.replace(/_/g,' ');
+    return `<div class="fact"><span>${esc(label)}</span>${esc(v)}</div>`;}).join('');
+  document.getElementById('factsEmpty').classList.toggle('hide',rows.length>0);
+}
+
+function mergeSkills(rows){
+  // same skill under both email domains -> one bar, weighted by activities
+  var by={};
+  rows.forEach(function(r){
+    var b=by[r.skill]; var n=r.n||1;
+    if(!b){ by[r.skill]={skill:r.skill,pct:r.pct,n:r.n,label:r.label,family:r.family,_w:n,_s:r.pct*n}; return; }
+    if(!b.label&&r.label)b.label=r.label;
+    b._w+=n; b._s+=r.pct*n; b.n=(b.n||0)+(r.n||0); b.pct=Math.round(b._s/b._w);
+  });
+  return Object.keys(by).map(function(k){ var b=by[k]; delete b._w; delete b._s; return b; });
+}
+var SKILL_TAG={'to-be':['BE','sk-be'],'to-have':['HAVE','sk-have'],'verb-s-ending':['-S','sk-s'],'verb-es-ending':['-ES','sk-es']};
+var TIPS=[];
+function taskChips(list){
+  // latest attempt of each task that saved item-level detail
+  var last={}, order=[];
+  list.forEach(function(a){
+    var d=a.detail||{}; if(!d.task||!d.items)return;
+    if(!last[d.task])order.push(d.task);
+    last[d.task]=a;
+  });
+  if(!order.length)return '';
+  return '<div class="tasks">'+order.map(function(t){
+    var a=last[t], d=a.detail, p=a.max_score?Math.round(100*a.score/a.max_score):null;
+    TIPS.push(a);
+    return '<span class="tchip '+band(p)+'" tabindex="0" data-tipi="'+(TIPS.length-1)+'">'+
+      esc(d.task_title||t)+' '+a.score+'/'+a.max_score+'</span>';
+  }).join('')+'</div>';
+}
+function tipHtml(a){
+  var d=a.detail||{}, items=d.items||[];
+  var when=a.completed_at?new Date(a.completed_at).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+  var wrong=items.filter(function(x){return !x.ok;}), right=items.filter(function(x){return x.ok;});
+  var li=function(x){
+    var t=SKILL_TAG[x.k]||[x.k?String(x.k).replace(/-/g,' '):'','sk-x'];
+    return '<li class="'+(x.ok?'ok':'no')+'"><span class="mk">'+(x.ok?'\u2713':'\u2717')+'</span>'+
+      (t[0]?'<span class="sk '+t[1]+'">'+esc(t[0])+'</span>':'')+
+      '<span>'+esc(x.ok?String(x.s).replace('___',x.c):x.s)+(x.ok?'':'<span class="fix"><s>'+esc(x.g)+'</s> \u2192 <b>'+esc(x.c)+'</b></span>')+'</span></li>';
+  };
+  return '<h4>'+esc(d.task_title||d.task||'')+' \u00b7 '+a.score+'/'+a.max_score+(when?' \u00b7 '+when:'')+'</h4>'+
+    '<ul>'+wrong.map(li).join('')+right.map(li).join('')+'</ul>'+
+    (items.length<a.max_score?'<div class="note" style="margin-top:4px">Showing '+items.length+' answers.</div>':'');
+}
+function showTip(el){
+  var box=document.getElementById('tipBox');
+  if(!box){box=document.createElement('div');box.id='tipBox';box.className='hide';document.body.appendChild(box);}
+  var a=TIPS[+el.getAttribute('data-tipi')]; if(!a)return;
+  box.innerHTML=tipHtml(a); box.classList.remove('hide');
+  var r=el.getBoundingClientRect(), bw=box.offsetWidth, bh=box.offsetHeight;
+  var x=Math.min(Math.max(8,r.left), window.innerWidth-bw-8);
+  var y=r.bottom+6; if(y+bh>window.innerHeight-8)y=Math.max(8,r.top-bh-6);
+  box.style.left=x+'px'; box.style.top=y+'px';
+}
+function hideTip(){var b=document.getElementById('tipBox'); if(b)b.classList.add('hide');}
+document.addEventListener('mouseover',function(e){var c=e.target.closest&&e.target.closest('.tchip'); if(c)showTip(c); else hideTip();});
+document.addEventListener('focusin',function(e){if(e.target.classList&&e.target.classList.contains('tchip'))showTip(e.target);});
+document.addEventListener('focusout',hideTip);
+document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.tchip'); if(c){showTip(c);} else hideTip();});
+window.addEventListener('scroll',hideTip,true);
+
+function renderActs(){
+  TIPS=[];
+  var body=document.getElementById('actBody');
+  var by={};
+  DATA.atts.forEach(function(a){(by[a.slug]=by[a.slug]||[]).push(a);});
+  var mine=DATA.acts.filter(function(a){return by[a.slug];});
+  var rest=DATA.acts.filter(function(a){return !by[a.slug];});
+  /* T-433 (Toby chose A, Nov 16): "See N more you can try" listed the WHOLE activities table (ELD 103 stories,
+     Lab pages, old dated rows) to every student. Students now see only their finished list; the full list is
+     teacher view only. */
+  var TEACH=!!(TV_EMAIL||READ_ONLY); if(!TEACH){ SHOW_ALL=false; rest=[]; }
+  var list=SHOW_ALL?mine.concat(rest):mine;
+
+  var hasRead=!!(DATA.read&&DATA.read.length);
+  document.getElementById('actHead').classList.toggle('hide',!list.length&&!hasRead);
+  if(!list.length){
+    body.innerHTML='';
+    document.getElementById('actEmpty').innerHTML=
+      (hasRead?'':'Nothing finished yet. When you turn in an activity it will show up here.')+
+      (rest.length?' <a href="#" onclick="toggleAll();return false;">See what you can do</a>':'');
+    return;
+  }
+  document.getElementById('actEmpty').innerHTML=
+    SHOW_ALL
+      ? '<a href="#" onclick="toggleAll();return false;">Show only my work</a>'
+      : (rest.length? mine.length+' finished &middot; <a href="#" onclick="toggleAll();return false;">See '+
+         rest.length+' more you can try</a>' : mine.length+' finished');
+
+  body.innerHTML=list.map(function(act){
+    var l=by[act.slug]||[];
+    var pct=function(a){return a.max_score?Math.round(100*a.score/a.max_score):null;};
+    var first=l.length?pct(l[0]):null;
+    var best=l.length?Math.max.apply(null,l.map(pct)):null;
+    var gain=(first!=null&&best!=null&&best>first)?' <span class="up">+'+(best-first)+'</span>':'';
+    var url=act.url||'';
+    var btn=url?'<a class="btn sm '+(l.length?'ghost':'')+'" href="'+esc(url)+
+      (url.indexOf('?')>-1?'&':'?')+'email='+encodeURIComponent(ME)+'">'+
+      (l.length?'Do it again':'Start')+'</a>':'';
+    return '<tr><td><b>'+esc(dateTitle(act.title||act.slug,act.slug))+'</b><br>'+
+      '<span class="tag '+(l.length?'done':'todo')+'">'+(l.length?'Finished':'Not started')+'</span>'+
+      (act.unit?' <span class="note">'+esc(act.unit)+'</span>':'')+taskChips(l)+'</td>'+
+      '<td class="score">'+(first!=null?first+'%':'&mdash;')+'</td>'+
+      '<td class="score">'+(best!=null?best+'%'+gain:'&mdash;')+'</td>'+
+      '<td class="noprint">'+btn+'</td></tr>';
+  }).join('');
+}
+var SHOW_ALL=false;
+function toggleAll(){SHOW_ALL=!SHOW_ALL;renderActs();}
+
+/* ---------- Finish This ----------
+   Anything the student has started but not completed: their best attempt is
+   under 90% of the page. Ordered by how close they are, so the quickest win
+   is on top. Not a scolding list: it says what is left, not what is wrong. */
+var FINISH_AT=90;
+/* An attempt's slug is its path under /readings/ (track.js). Pages missing from the activities table
+   (Brothers in Arms, the new stories) still get a title and a working link: assign catalog first, then the folder. */
+/* T-255: some pages keep one gradebook slug per article/set/mode, but live in ONE folder and pick the
+   article from the URL (news/food -> /readings/news/?a=food). Building /readings/<slug>/ for those gave a 404. */
+function paramUrl(slug){
+  slug=String(slug||'').replace(/^https?:\/\/[^\/]+/,'').replace(/^\/+|\/+$/g,'').replace(/^readings\//,'');
+  var m, e=encodeURIComponent;
+  if((m=/^news\/([^\/?#]+)$/.exec(slug)))return '/readings/news/?a='+e(m[1]);
+  if((m=/^fluency\/([^\/?#]+)$/.exec(slug)))return '/readings/fluency/?p='+e(m[1]);
+  if((m=/^teachme\/([^\/?#]+)$/.exec(slug)))return '/readings/teachme/?set='+e(m[1]);
+  if((m=/^group\/([^\/?#]+)$/.exec(slug)))return '/readings/group/?deck='+e(m[1]);
+  if((m=/^reel-test\/(ep\d+)-(practice|test)$/.exec(slug)))return '/readings/reel-test/'+m[1]+'/'+(m[2]==='test'?'?mode=test':'');
+  if(slug==='landlady/test-practice')return '/readings/landlady/test/?practice=1';
+  if(slug==='eld103-unit1')return '/readings/eld103/unit1/';
+  return '';
+}
+/* T-255: a story guide_key -> its page (landlady_test is landlady/test/, not landlady-test/) */
+var GUIDE_URL={landlady_test:'/readings/landlady/test/',landlady_test_practice:'/readings/landlady/test/?practice=1',
+  landlady_table:'/readings/landlady/table/',landlady_investigate:'/readings/landlady/investigate/',
+  landlady_words_solo:'/readings/wordgame/landlady/solo/',arrival_unit:'/readings/arrival/',
+  monsters_v1:'/readings/monsters/',holidays_v1:'/readings/holidays/'};
+function slugLink(slug){
+  slug=String(slug||'').replace(/^\/+|\/+$/g,'');
+  var pu=paramUrl(slug); if(pu){ var pa=((typeof DATA!=='undefined'&&DATA.acts)||[]).filter(function(x){return x.slug===slug;})[0];
+    return {url:pu,title:(pa&&pa.title)||catTitle(pu,'')||prettySlug(slug.split('/').pop())}; } /* T-255; T-516 catalog name for ?practice=1 etc. */
+  var c=window.CATALOG||[], tries=['/readings/'+slug+'/','/readings/'+slug+'.html'];
+  for(var i=0;i<tries.length;i++)for(var j=0;j<c.length;j++)if(c[j].p===tries[i])return {url:c[j].p,title:c[j].t.replace(/\s*\((locked)\)/,'')};
+  return {url:slug&&slug!=='home'?'/readings/'+slug+'/':'',title:prettySlug(slug.split('/').pop())};
+}
+/* T-176: pre/post word checks measure what a student knows; a low score is information, not unfinished work */
+function isDataCheck(slug,act){
+  /* T-267: word pre/post checks are DATA for Mr. Toby — never in Finish This (T-176), whatever slug they were saved under */
+  if(/^vocab\/pre(test|check|[\/?#-]|$)/i.test(String(slug||'')))return true;
+  if(!act)return false;
+  if(/\/vocab\/pre(test)?([\/?#]|$)/i.test(String(act.url||'')))return true;
+  return /\b(pre|post)[\s-]?(check|test|assessment)\b/i.test((act.unit||'')+' '+(act.title||''));
+}
+/* T-175: % of a Launch Plus lesson's items the student has finished (any try), or null when it isn't one */
+function lpDone(slug){
+  if(!/^launch-plus\//.test(slug))return null;
+  var best=null;
+  (DATA.lp||[]).forEach(function(r){
+    if(r.slug!==slug||!(r.max_score>0))return;
+    var A=(r.payload&&r.payload.A)||{}, n=0; Object.keys(A).forEach(function(k){ if(A[k]&&A[k].done)n++; });
+    var p=Math.min(100,Math.round(100*n/r.max_score)); if(best==null||p>best)best=p;
+  });
+  return best;
+}
+function renderFinish(){
+  var card=document.getElementById('finishCard'), body=document.getElementById('finBody');
+  if(!card)return;
+  var by={}; DATA.atts.forEach(function(a){(by[a.slug]=by[a.slug]||[]).push(a);});
+  var titleOf={}; (DATA.acts||[]).forEach(function(a){titleOf[a.slug]=a;});
+  var rows=[];
+  Object.keys(by).forEach(function(slug){
+    var l=by[slug], best=null;
+    l.forEach(function(a){ if(a.max_score>0 && a.score!=null){ var p=Math.round(100*a.score/a.max_score); if(best==null||p>best)best=p; } });
+    if(best==null||best>=FINISH_AT)return;
+    /* T-175: a Launch Plus lesson counts by items DONE, not first-try score (a miss can't be won back) */
+    /* T-176: word checks (vocab/pre…, the post-checks too) are DATA for Mr. Toby, not work to redo — never in Finish This */
+    if(isDataCheck(slug,titleOf[slug]))return;
+    /* T-347: today's Daily Basics sits in the band when Mr. Toby pushed it; never list it twice */
+    if(DATA.dailyBand&&(slug===DAILY_SLUGS[0]||slug===DAILY_SLUGS[0]+'/'+todayISO()))return;
+    if(DATA.bandSlugs&&DATA.bandSlugs[slug])return;   /* T-435: shown once, in the band */
+    if(isTurned(slug))return;   /* T-514: a turned-in Story Check is finished, not "finish this" */
+    var lpc=lpDone(slug);
+    if(lpc!=null){ if(lpc>=100)return; best=lpc; }
+    /* T-175: turned in again and the score didn't move -> nothing left to earn here; stop asking */
+    else if(l.length>1){ var sc=l.filter(function(a){return a.max_score>0&&a.score!=null;}).map(function(a){return a.score/a.max_score;});
+      if(sc.length>1 && sc[sc.length-1]<=Math.max.apply(null,sc.slice(0,-1)))return; }
+    var act=titleOf[slug]||{};
+    var sl=slugLink(slug);
+    if(otherCourse(act.url||sl.url,act.title||sl.title))return;  /* T-269 */
+    rows.push({slug:slug,pct:best,title:dateTitle(act.title||sl.title,slug),unit:act.unit||'',url:act.url||sl.url});   /* T-336 */
+  });
+  rows.sort(function(a,b){return b.pct-a.pct;});
+  if(!rows.length){card.classList.add('hide');return;}
+  card.classList.remove('hide');
+  document.getElementById('finLead').textContent=
+    rows.length===1?'One activity still needs work. Finish it to raise your score.'
+                   :rows.length+' activities still need work. Start at the top \u2014 that one is closest to done.';
+  body.innerHTML=rows.map(function(r){
+    var btn=r.url?'<a class="btn sm" href="'+esc(r.url)+(r.url.indexOf('?')>-1?'&':'?')+'email='+encodeURIComponent(ME)+'">Finish</a>':'';
+    return '<div class="fin" data-slug="'+esc(r.slug)+'"><div class="what"><b>'+esc(r.title)+'</b><span class="nextpart"></span>'+
+      (r.unit?'<span class="note">'+esc(r.unit)+'</span>':'')+
+      '<div class="bar"><i style="width:'+r.pct+'%"></i></div></div>'+
+      '<div class="pcts">'+r.pct+'%</div><div class="noprint">'+btn+'</div></div>';
+  }).join('');
+  storyNext(rows);   /* T-325 */
+}
+/* ---------- T-325: a story row in Finish This names the next unfinished chunk ----------
+   "The Landlady — next: Part 3", "— next: After you read (Write a summary)". Same rules as the story page and
+   landlady/progress.js (owned by the ELD 103 chat): a part counts as done at 70%, Parts unlock in order, the
+   After-you-read activities open once the story is 70% answered, Harder-only questions skipped in Easier.
+   Works for all five guides progress.js maps: landlady (+ easy, hard), telltale, monkeyspaw. Read-only. */
+var STORY_GK={'landlady':'landlady','landlady-easy':'landlady_easy','landlady-hard':'landlady_hard','telltale':'telltale','monkeyspaw':'monkeyspaw'};
+function storyNextOf(gk,row){
+  var MAPS=window.StoryProgress&&StoryProgress.map, m=MAPS&&MAPS[gk]; if(!m)return null;
+  var pay=(row&&row.payload)||{}, easy=((pay.meta&&pay.meta.mode)||(row&&row.mode))==='easy';
+  var ans={}; (pay.questions||[]).forEach(function(q){ if(q&&q.id&&String(q.a||'').trim())ans[q.id]=1; });
+  function cnt(st){ var d=0,n=0; (st.q||[]).forEach(function(x){ if(easy&&x[1])return; n++; if(ans[x[0]])d++; }); return [d,n]; }
+  var byId={}; m.steps.forEach(function(st){ byId[st.id]=st; });
+  function done(id){ var c=cnt(byId[id]); return c[1]===0||c[0]>=Math.ceil(c[1]*0.70); }
+  var ORD=['intro','p1','p2','p3','p4'], sd=0, sn=0;
+  m.story.forEach(function(id){ var c=cnt(byId[id]); sd+=c[0]; sn+=c[1]; });
+  var storyOpen=sn>0&&sd>=Math.max(1,Math.ceil(sn*0.70));
+  for(var i=0;i<m.steps.length;i++){
+    var st=m.steps[i], c=cnt(st), lock=false;
+    if(st.kind==='ch'){ var k=ORD.indexOf(st.id); if(k>1&&!done(ORD[k-1]))lock=true; } else if(!storyOpen) lock=true;
+    if(!lock&&c[1]>0&&!done(st.id)) return   /* first chunk still under its 70% threshold */ {id:st.id,label:st.kind==='act'?'After you read ('+st.label+')':st.label,url:m.url};
+  }
+  return null;
+}
+async function storyNext(rows){
+  var want=rows.filter(function(r){ return STORY_GK[r.slug]; }); if(!want.length||!ME)return;
+  var lp=ME.split('@')[0], both='in.('+encodeURIComponent(lp+'@s.sfusd.edu')+','+encodeURIComponent(lp+'@sfusd.edu')+')';
+  for(var i=0;i<want.length;i++){
+    var r=want[i], gk=STORY_GK[r.slug], m=window.StoryProgress&&StoryProgress.map&&StoryProgress.map[gk]; if(!m)continue;
+    try{
+      var got=await sb(m.table+'?email='+both+'&guide_key=eq.'+gk+'&select=guide_key,mode,payload,updated_at&order=updated_at.desc&limit=1');
+      var nx=storyNextOf(gk,got&&got[0]); if(!nx)continue;
+      var el=document.querySelector('#finBody .fin[data-slug="'+r.slug+'"]'); if(!el)continue;
+      el.querySelector('.nextpart').textContent=' \u2014 next: '+nx.label;
+      var a=el.querySelector('a.btn'); if(a){ a.setAttribute('href',a.getAttribute('href').replace(/#.*$/,'')+'#'+nx.id); }
+    }catch(e){ console.error('storyNext',e); }
+  }
+}
+
+function band(p){return p==null?'n':p>=90?'g':p>=80?'l':p>=70?'y':p>=60?'o':'r';}
+var KIND_ICON={practice:'\u270F\uFE0F',video:'\u25B6\uFE0F',quill:'\uD83E\uDEB6',reading:'\uD83D\uDCD6'};
+
+function linksFor(skill,pct){
+  var rows=(DATA.res||[]).filter(function(r){
+    return r.skill===skill && (pct==null || (r.max_band==null?79:r.max_band)>=pct);
+  });
+  if(!rows.length)return '';
+  return '<div class="prac">'+rows.map(function(r){
+    return '<a class="prac-link" target="_blank" rel="noopener" href="'+esc(r.url)+'">'+
+      (KIND_ICON[r.kind]||'\u2192')+' '+esc(r.label)+'</a>';
+  }).join('')+'</div>';
+}
+
+/* Skill colour = the LATEST round for that skill (so early misses stop counting
+   once a student shows they have it). Falls back to the all-time % when there is
+   no per-skill data. Links show only for the 3 weakest skills.
+   Gold star = a perfect round (every answer right on the first try).
+   Blue circle = how many rounds it took to get the star (only shown above 1). */
+var NEXT_MAX=3, DONE_AT=80;
+function statusOf(sk){for(var i=0;i<(DATA.status||[]).length;i++)if(DATA.status[i].skill===sk)return DATA.status[i];return null;}
+function curPct(sk,row){var st=statusOf(sk);if(st&&st.latest_pct!=null)return st.latest_pct;return row?row.pct:null;}
+function starHtml(sk){
+  var st=statusOf(sk); if(!st||!st.star_round)return '';
+  return '<span class="gstar" title="Gold star: a perfect round">\u2B50</span>'+
+    (st.star_round>1?'<span class="tries" title="Took '+st.star_round+' rounds">'+st.star_round+'</span>':'');
+}
+var SKILL_LABEL={};
+/* T-336: full names for the skill codes. The database labels are cut short ("Sent Order", "Sent Ques.");
+   students see these instead. Codes are the GAL_META skills used across the site. */
+var SKILL_NAMES={'VOC.CTX':'Words in context','WRITE.PARA':'Writing a paragraph','CAP.PUNC':'Capitals and punctuation',
+  'SV.3SG':'He / she / it + verb -s','SENT.BE':'Sentences with "be"','READ.INF':'Reading between the lines',
+  'SENT.FRAG':'Sentence or fragment','CONJ.BBS':'and, but, so','SENT.TYPE':'Kinds of sentences','REVISE':'Fixing my writing',
+  'PAST':'Past tense','PLUR':'Plurals','WRITE.TS':'Topic sentences','WRITE.INTRO':'Introductions','WRITE.ESSAY':'Writing an essay',
+  'WRITE.CONC':'Conclusions','PARAPHRASE':'Saying it in my own words','ORDER':'Putting things in order','ART.AN':'a and an',
+  'SENT.ORDER':'Sentence order','PRON.SUBJ':'Subject pronouns','VOC.TOPIC':'Topic vocabulary','SPK.INFO':'Giving information',
+  'SENT.EXPAND':'Making sentences longer','RUNON':'Run-on sentences','PRES.SIMP':'Present tense','PLACE':'Places',
+  'DETAIL':'Details','ADJ':'Adjectives','WRITE.TOPIC':'Writing about a topic','VOC.MORPH':'Word parts',
+  'SENT.QUES':'Sentence questions','SENT.HAVE':'Sentences with "have"','READ.LIT':'Reading stories',
+  'NUM.WORD':'Numbers in words','NUM.HYPH':'Numbers with hyphens','LISTEN':'Listening','COUNT':'Counting',
+  'ART.COUNTRY':'"the" with countries','ALPHA':'The alphabet','AGE.BE':'Saying your age'};
+var SKILL_ABBR={sent:'sentence',ques:'questions',vocab:'vocabulary',voc:'vocabulary',gram:'grammar',punc:'punctuation',punct:'punctuation',
+  prep:'prepositions',adj:'adjectives',adv:'adverbs',conj:'conjunctions',pl:'plurals',plur:'plurals',poss:'possessives',
+  pres:'present',simp:'simple',para:'paragraph',intro:'introduction',conc:'conclusion',num:'numbers',alpha:'alphabet',ctx:'context'};
+function fullSkill(label,code){
+  var c=String(code||'').toUpperCase(); if(SKILL_NAMES[c])return SKILL_NAMES[c];
+  var t=String(label||'').trim(); if(!t)return t;
+  var words=t.replace(/[._]+/g,' ').split(/\s+/).map(function(w){ var k=w.toLowerCase().replace(/\.$/,''); return SKILL_ABBR[k]||w; });
+  t=words.join(' ');
+  return t.charAt(0).toUpperCase()+t.slice(1).replace(/\b([A-Z])([a-z]+)\b/g,function(m){ return m.toLowerCase(); });
+}
+function niceSkill(k){
+  if(SKILL_NAMES[String(k).toUpperCase()])return SKILL_NAMES[String(k).toUpperCase()];   /* T-336 */
+  if(SKILL_LABEL[k])return fullSkill(SKILL_LABEL[k],k);
+  // a bare spine code (VOC.TOPIC, SV.3SG) is meaningless to a student:
+  // show it tidied rather than shouted
+  var t=String(k).replace(/[-_.]/g,' ').trim();
+  if(/^[A-Z0-9 .]+$/.test(String(k)))t=t.toLowerCase();
+  return t.replace(/\b\w/g,function(c){return c.toUpperCase();});
+}
+function nextSkills(){
+  var list=(DATA.skills||[]).map(function(r){return {skill:r.skill,pct:curPct(r.skill,r)};})
+    .filter(function(x){return x.pct!=null&&x.pct<DONE_AT;})
+    .sort(function(a,b){return a.pct-b.pct;});
+  return {top:list.slice(0,NEXT_MAX),more:Math.max(0,list.length-NEXT_MAX)};
+}
+
+/* ---------- which activities feed a skill ---------- */
+function canonSkill(t){return (DATA.alias&&DATA.alias[t])||t;}
+function actsForSkill(code){
+  var doneBy={};
+  (DATA.atts||[]).forEach(function(a){
+    var l=doneBy[a.slug]=doneBy[a.slug]||[];
+    l.push(a);
+  });
+  var done=[],todo=[];
+  (DATA.acts||[]).forEach(function(act){
+    var tags=(act.skills||[]).map(canonSkill);
+    if(tags.indexOf(code)<0)return;
+    var att=doneBy[act.slug];
+    if(!att&&otherCourse(act.url||('/readings/'+act.slug+'/'),act.title))return;  /* T-269: Try this = own course only */
+    if(att){
+      var best=null;
+      att.forEach(function(x){
+        if(x.max_score>0&&x.score!=null){
+          var p=Math.round(100*x.score/x.max_score);
+          if(best==null||p>best)best=p;
+        }
+      });
+      done.push({act:act,pct:best});
+    } else todo.push(act);
+  });
+  return {done:done,todo:todo};
+}
+
+/* T-336: "Daily Basics 11/6", "Daily Basics 11 6" and slug basics/2026-11-06 all read "Daily Basics · Nov 6" */
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function dateTitle(t,slug){
+  var m=/^(?:readings\/)?([a-z0-9-]+)\/(\d{4})-(\d{2})-(\d{2})(?:-[a-z])?$/i.exec(String(slug||''));
+  t=String(t||'').trim();
+  t=cleanTitle(t);
+  if(m&&+m[3]>=1&&+m[3]<=12){ var base=(t&&!/\d/.test(t))?t:(m[1]==='basics'?'Daily Basics':prettySlug(m[1])); return base.replace(/\s*·.*$/,'')+' \u00b7 '+MON[+m[3]-1]+' '+(+m[4]); }
+  var d=/^(daily basics|basics|do now)\s*(\d{1,2})\s*[\/ ]\s*(\d{1,2})$/i.exec(t);   /* only dated daily pages; "Ch 3/4" stays */
+  if(d&&+d[2]>=1&&+d[2]<=12&&+d[3]>=1&&+d[3]<=31) return d[1].replace(/[\s·-]+$/,'')+' \u00b7 '+MON[+d[2]-1]+' '+(+d[3]);
+  return cleanTitle(t);
+}
+function actTitle(a){
+  var t0=dateTitle(a.title,a.slug); if(t0&&t0!==String(a.title||'').trim()) return t0;   /* T-336 */
+  var t=(a.title||'').trim();
+  if(t&&t.indexOf('/')<0)return t;
+  var raw=t||a.slug||'';
+  var parts=String(raw).split('/').filter(Boolean);
+  var last=parts.pop()||raw;
+  // 'donow/0918' -> 'Do Now 0918', not '0918'
+  if(/^[0-9]+$/.test(last)&&parts.length)last=parts.pop()+' '+last;
+  last=last.replace(/[-_]+/g,' ').replace(/\b(ll|donow)\b/gi,function(m){
+    return m.toLowerCase()==='ll'?'Language Launch':'Do Now';});
+  last=last.replace(/\b\w/g,function(c){return c.toUpperCase();});
+  return last.length>44?last.slice(0,42)+'\u2026':last;
+}
+function actLink(act,label,cls){
+  /* T-336: no url on the activity -> use its folder (vocab/verbs-1 -> /readings/vocab/verbs-1/); nothing found -> no words at all */
+  var url=act.url||(act.slug?slugLink(act.slug).url:'');
+  if(!url)return '';
+  act={url:url};
+  var u=act.url+(act.url.indexOf('?')>-1?'&':'?')+'email='+encodeURIComponent(ME);
+  return '<a class="btn sm '+(cls||'ghost')+'" href="'+esc(u)+'">'+esc(label)+'</a>';
+}
+function skillPanel(code){
+  var r=actsForSkill(code);
+  if(!r.done.length&&!r.todo.length)return '';
+  var h='<div class="actlist">';
+  r.done.forEach(function(d){
+    h+='<div class="actrow"><span class="t">'+esc(d.act.title||d.act.slug)+'</span>'+
+       '<span class="s">'+(d.pct==null?'&mdash;':d.pct+'%')+'</span>'+
+       actLink(d.act,'Open')+'</div>';
+  });
+  r.todo.forEach(function(a){
+    h+='<div class="actrow"><span class="t">'+esc(a.title||a.slug)+'</span>'+
+       actLink(a,'Try this','')+'</div>';
+  });
+  return h+'</div>';
+}
+
+/* a tile opens a sheet: the in-tile list was unreadable on a phone */
+function closeSheet(){
+  var b=document.getElementById('sheet'); if(b)b.remove();
+  document.body.style.overflow='';
+}
+function openSheet(code,label){
+  closeSheet();
+  var r=actsForSkill(code);
+  var h='<div class="sheet-card" onclick="event.stopPropagation()">'+
+    '<div class="sheet-head"><b>'+esc(label)+'</b>'+
+    '<button class="btn ghost sm" onclick="closeSheet()">Close</button></div>'+
+    '<div class="sheet-body">';
+  if(r.done.length){
+    h+='<div class="sheet-sec">What I did</div>';
+    r.done.forEach(function(d){
+      h+='<div class="actrow"><span class="t">'+esc(actTitle(d.act))+'</span>'+
+         '<span class="s">'+(d.pct==null?'&mdash;':d.pct+'%')+'</span>'+
+         actLink(d.act,'Open')+'</div>';
+    });
+  }
+  if(r.todo.length){
+    h+='<div class="sheet-sec">I can try this</div>';
+    r.todo.forEach(function(a){
+      h+='<div class="actrow"><span class="t">'+esc(actTitle(a))+'</span>'+
+         actLink(a,'Try this','')+'</div>';
+    });
+  }
+  if(!r.done.length&&!r.todo.length)h+='<p class="note">Nothing linked to this skill yet.</p>';
+  h+='</div></div>';
+  var b=document.createElement('div');
+  b.id='sheet'; b.className='sheet'; b.innerHTML=h;
+  b.addEventListener('click',closeSheet);
+  document.body.appendChild(b);
+  document.body.style.overflow='hidden';
+  translatePage();
+}
+
+function toggleSkill(el,ev){
+  if(ev){
+    var t=ev.target;
+    if(t&&t.closest&&t.closest('a'))return;   // let a link be a link
+    ev.stopPropagation();
+  }
+  var code=el.getAttribute('data-code')||'';
+  var b=el.querySelector('b');
+  openSheet(code,b?(b.getAttribute('data-en')||b.textContent):code);
+}
+
+function renderSkills(){
+  var box=document.getElementById('skillBox');
+  var did={}; DATA.atts.forEach(function(a){did[a.slug]=1;});
+  var tagged={};
+  // resolve 'to-be' and 'SENT.BE' to one tile
+  DATA.acts.forEach(function(a){ if(did[a.slug]) (a.skills||[]).forEach(function(k){tagged[canonSkill(k)]=1;}); });
+  var have={}; DATA.skills.forEach(function(r){have[r.skill]=r;tagged[r.skill]=1;});
+  var all=Object.keys(tagged).sort();
+  document.getElementById('skillCard').classList.toggle('hide',!all.length);
+  if(!all.length){box.innerHTML='';}
+  var nx=nextSkills(), isNext={}; nx.top.forEach(function(x){isNext[x.skill]=1;});
+
+  box.innerHTML=all.map(function(sk){
+    var r=have[sk], label=niceSkill(sk);
+    if(!r){
+      var starts=actsForSkill(sk);
+      var first=starts.todo[0];
+      return '<div class="skill" data-code="'+esc(sk)+'" onclick="toggleSkill(this,event)">'+
+        '<b>'+esc(label)+'</b><span>Not tried yet</span>'+
+        (first?'<div class="actlist">'+actLink(first,'Try this','')+
+          (starts.todo.length>1?'<span class="more">Tap to see all '+starts.todo.length+'</span>':'')+
+          '</div>':'')+
+        '</div>';
+    }
+    var p=curPct(sk,r), st=statusOf(sk);
+    // a skill with no usable score (activity saved with no points) must not read "null%"
+    if(p==null||isNaN(p))return '<div class="skill"><b>'+esc(label)+
+      '</b><span>Done, but not scored</span></div>';
+    var bar='<div class="bar"><i style="width:'+Math.max(4,p)+'%"></i></div>';
+    var sub=(st&&st.rounds?st.rounds+' round'+(st.rounds===1?'':'s')+' \u00b7 latest '+p+'%':r.n+' activit'+(r.n===1?'y':'ies'));
+    var feed=actsForSkill(sk);
+    var nAct=feed.done.length;
+    return '<div class="skill '+band(p)+(isNext[sk]?' next':'')+'" data-code="'+esc(sk)+
+      '" onclick="toggleSkill(this,event)"><span class="pct">'+p+'%</span><b>'+esc(label)+starHtml(sk)+'</b>'+
+      bar+'<span>'+esc(sub)+'</span>'+(isNext[sk]?linksFor(sk,p):'')+
+      (nAct?'<span class="more">Tap to see my '+nAct+' activit'+(nAct===1?'y':'ies')+'</span>':'')+
+      '</div>';
+  }).join('');
+
+  var scored=DATA.skills.map(function(r){return {skill:r.skill,pct:curPct(r.skill,r)};}).sort(function(a,b){return b.pct-a.pct;});
+  document.getElementById('strengths').innerHTML=
+    scored.filter(function(s){return s.pct>=DONE_AT;}).slice(0,5).map(function(s){
+      return '<li><b>'+esc(niceSkill(s.skill))+'</b>'+starHtml(s.skill)+' <span class="v '+band(s.pct)+'">'+s.pct+'%</span></li>';}).join('')
+    ||'';
+  document.getElementById('strongRow').classList.toggle('hide',!document.getElementById('strengths').innerHTML);
+
+  // Practice Next pulls from two places: weak skills, and the words
+  // the student still has to learn (previously buried in My Words).
+  var cells=[];
+
+  nx.top.forEach(function(sk){
+    var links=linksFor(sk.skill,sk.pct);
+    cells.push('<div class="ncell"><div class="nhead"><b>'+esc(niceSkill(sk.skill))+'</b>'+
+      '<span class="v '+band(sk.pct)+'">'+sk.pct+'%</span></div>'+
+      (links||'<a class="btn sm go" href="#" onclick="openSheet(\''+esc(sk.skill)+
+        '\',\''+esc(niceSkill(sk.skill))+'\');return false;">See activities</a>')+'</div>');
+  });
+
+  // top word-practice suggestions, same source the My Words card uses
+  try{
+    if(window.MW&&DATA.checks){
+      var wst=MW.buildState(DATA.checks,DATA.practice);
+      var toLearn=wst.totals?wst.totals.learn:0;
+      var sg=MW.suggest(wst)||[];
+      var pick=sg.filter(function(x){return x.kind!=='again';}).slice(0,2);
+      pick.forEach(function(x){
+        cells.push('<div class="ncell words"><div class="nhead"><b>'+
+          (x.emoji?'<span class="ico">'+x.emoji+'</span>':'')+esc(x.title)+'</b></div>'+
+          '<span class="sub" translate="no">'+esc(x.sub||'')+'</span>'+
+          '<a class="btn sm go" href="'+esc(x.url)+'">Practice</a></div>');
+      });
+      if(!pick.length&&toLearn){
+        cells.push('<div class="ncell words"><div class="nhead"><b>'+toLearn+
+          ' words to learn</b></div><a class="btn sm go" href="'+esc(MW.CHECK_URL)+'">Start</a></div>');
+      }
+    }
+  }catch(e){}
+
+  document.getElementById('growth').innerHTML = cells.length
+    ? cells.join('')
+    : '<p class="nnone">Nothing to practice right now. Nice work!</p>';
+  /* no skills and no words yet: the band would be an empty green box */
+  document.getElementById('nextBand').classList.toggle('hide',!cells.length&&!all.length&&!DATA.pushN&&!(!document.getElementById('finishCard').classList.contains('hide')));
+
+}
+</script>
+<script src="/readings/track.js"></script>
+<script>
+/* ── Choose the language at sign-in ───────────────────────────────
+   The page already has a language picker, but it sits past the gate,
+   so students reach the activity with nothing chosen and the first
+   word they tap says "choose your language". This mirrors that picker
+   into the sign-in screen and keeps the two in step. Remembers the
+   choice across pages via gal_lang. */
+(function(){
+  var GATE = /gate|login|log-in|sign-?in|signin|overlay|welcome|start-?screen/i;
+  function realPicker(){
+    var sels = document.querySelectorAll('select');
+    for (var i = 0; i < sels.length; i++){
+      var s = sels[i];
+      var id = (s.id || '') + ' ' + (s.className || '') + ' ' + (s.getAttribute('aria-label') || '');
+      if (/lang/i.test(id) && s.options.length > 2 && s.id !== 'gate-lang') return s;
+    }
+    return null;
+  }
+  function gateBox(real){
+    var nodes = document.querySelectorAll('[id],[class]');
+    for (var i = 0; i < nodes.length; i++){
+      var n = nodes[i];
+      var ident = (n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : '');
+      if (!GATE.test(ident)) continue;
+      if (real && n.contains(real)) continue;            /* that is the bar, not the gate */
+      if (n.querySelector('input, select, button')) return n;
+    }
+    return null;
+  }
+  function build(){
+    var real = realPicker();
+    if (!real) return;
+    var box = gateBox(real);
+    if (!box || box.querySelector('#gate-lang')) return;
+
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'margin:10px 0;text-align:left';
+    var lab = document.createElement('label');
+    lab.setAttribute('for', 'gate-lang');
+    lab.textContent = 'Your language';
+    lab.style.cssText = 'display:block;font-weight:700;font-size:13px;margin-bottom:4px';
+    var sel = document.createElement('select');
+    sel.id = 'gate-lang';
+    sel.style.cssText = 'width:100%;font:inherit;padding:9px 10px;border:1px solid #c9c2b2;border-radius:9px';
+    sel.innerHTML = real.innerHTML;
+
+    var saved = '';
+    try { saved = localStorage.getItem('gal_lang') || ''; } catch(e){}
+    if (saved) {
+      sel.value = saved;
+      if (sel.value === saved) { real.value = saved; fire(real); }
+    }
+
+    sel.addEventListener('change', function(){
+      real.value = sel.value;
+      try { localStorage.setItem('gal_lang', sel.value); } catch(e){}
+      fire(real);
+    });
+    real.addEventListener('change', function(){
+      if (sel.value !== real.value) sel.value = real.value;
+      try { localStorage.setItem('gal_lang', real.value); } catch(e){}
+    });
+
+    wrap.appendChild(lab); wrap.appendChild(sel);
+    var btn = box.querySelector('button');
+    if (btn && btn.parentNode) btn.parentNode.insertBefore(wrap, btn);
+    else box.appendChild(wrap);
+  }
+  function fire(el){
+    try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch(e){
+      var ev = document.createEvent('HTMLEvents'); ev.initEvent('change', true, false); el.dispatchEvent(ev);
+    }
+    if (typeof el.onchange === 'function') { try { el.onchange(); } catch(e){} }
+  }
+  /* some pages fill their picker from an external script, so keep trying
+     for a few seconds until there is something worth cloning */
+  var tries = 0;
+  function attempt(){
+    build();
+    if (!document.getElementById('gate-lang') && ++tries < 10) setTimeout(attempt, 600);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attempt);
+  else attempt();
+})();
+</script>
+</body>
+</html>
