@@ -110,12 +110,26 @@ var TB_ON = {
       }
     }catch(e){}
   }
+  /* T-566 fix (Dec 8): ME is set before DATA.student loads, so wait until DATA.student is THIS student's row
+     (also catches teacher view switching students); an empty period is retried, up to 10 tries per student. */
+  var TRIES={who:'',n:0};
+  function lpOf(e){ return String(e||'').toLowerCase().split('@')[0]; }
+  function stuReady(em){
+    try{ var st=(typeof DATA!=='undefined'&&DATA)?DATA.student:null; return !!(st&&st.email&&lpOf(st.email)===lpOf(em)); }catch(e){ return false; }
+  }
   async function tick(force){
     var em=me(), key=em+'|'+lang();
     if(!em){ STATE.key=''; STATE.course=''; draw(); return; }
     if(BUSY||(!force&&key===STATE.key))return;
+    if(!stuReady(em)){ if(STATE.key&&STATE.key.split('|')[0]!==em){ STATE.key=''; STATE.course=''; draw(); } return; }   /* never show the last student's banner */
+    if(TRIES.who!==em){ TRIES.who=em; TRIES.n=0; }
     BUSY=true;
-    try{ if(force||em!==STATE.key.split('|')[0]) await load(em); STATE.key=key; draw(); }
+    try{
+      var fresh=force||em!==STATE.key.split('|')[0];
+      if(fresh) await load(em);
+      if(fresh&&!STATE.per&&++TRIES.n<10){ STATE.key=''; draw(); return; }   /* no period yet: ask again next tick */
+      STATE.key=key; draw();
+    }
     finally{ BUSY=false; }
   }
   setInterval(function(){ tick(false); },1500);
