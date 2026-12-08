@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <!-- T-551 (Dec 7 2026): Mr. Toby's bookmark page. One screen of widgets that follow the clock:
      test running now, recent scores, coming up, needs you, Synergy, not finished, check-ins, translator.
-     READS ONLY, except two teacher settings in gal_settings: home_bells (bell times). Never writes student tables. -->
+     READS ONLY. Bell schedule built in (T-559). Never writes student tables. -->
 <script src="/readings/grade04.js"></script>
 <script src="/readings/dashboards/list.js"></script>
 <script>/* next.js and script.js change every day: never use a cached copy */document.write('<script src="/readings/assign/plan/next.js?v='+Date.now()+'"><\/script><script src="/readings/home/script.js?v='+Date.now()+'"><\/script>');</script>
@@ -106,7 +106,7 @@ table.cl td.nmc a:hover{text-decoration:underline}
   <section class="w" id="wCheck"></section>
   <section class="w" id="wTr"></section>
 </main>
-<details class="bells" id="bells"><summary>⚙ Bell times (this page uses them to pick the period you're teaching)</summary><div id="bellBody"></div></details>
+<details class="bells" id="bells"><summary>⚙ Bell schedule (this page uses it to pick the period you're teaching)</summary><div id="bellBody"></div></details>
 
 <script>
 /* ======================= setup ======================= */
@@ -159,19 +159,23 @@ var ICON={
 function head(icon,title,right){return '<h2>'+ICON[icon]+'<span>'+title+'</span>'+(right?'<span class="r">'+right+'</span>':'')+'</h2>';}
 
 /* ======================= periods + bell times ======================= */
-/* Bell times are Mr. Toby's to fix in ⚙ below (saved in gal_settings home_bells, both computers).
-   Known: first bell 8:40, Period 6 ends 2:45. The times in between are a first guess. */
-var BELLS_DEFAULT=[{p:'1',s:'08:40',e:'09:35'},{p:'2',s:'09:41',e:'10:36'},{p:'3',s:'10:51',e:'11:46'},{p:'4',s:'11:52',e:'12:47'},{p:'5',s:'13:22',e:'14:00'},{p:'6',s:'14:00',e:'14:45'}];
-var BELLS=BELLS_DEFAULT.slice(), BELLS_SAVED=false;
+/* T-559 (Dec 8 2026): Galileo's real 2026-27 bell schedule, from Toby's PDF "Galileo Bell Schedule – Regular Day".
+   Mon/Tue/Fri = all 7 periods. Wed = block 2, 4, 6 (+ homeroom). Thu = block 1, 3, 5, 7. Lunch 12:15–12:55 (Thu 11:45–12:30). */
+var REG=[{p:'1',s:'08:40',e:'09:30'},{p:'2',s:'09:35',e:'10:25'},{p:'3',s:'10:30',e:'11:20'},{p:'4',s:'11:25',e:'12:15'},{p:'5',s:'13:00',e:'13:50'},{p:'6',s:'13:55',e:'14:45'},{p:'7',s:'14:50',e:'15:40'}];
+var SCHED={Mon:REG,Tue:REG,Fri:REG,
+  Wed:[{p:'2',s:'08:40',e:'10:10'},{p:'HR',s:'10:15',e:'10:40'},{p:'4',s:'10:45',e:'12:15'},{p:'6',s:'13:00',e:'14:30'}],
+  Thu:[{p:'1',s:'08:40',e:'10:10'},{p:'3',s:'10:15',e:'11:45'},{p:'5',s:'12:35',e:'14:05'},{p:'7',s:'14:10',e:'15:40'}]};
+var BELLS_SAVED=true;
 var COURSE={'1':'101','4':'101','6':'101','3':'103','5':'103'};
 (function(){var P=window.PLAN_NEXT;if(P&&P.courses)for(var c in P.courses)(P.courses[c].periods||[]).forEach(function(p){COURSE[String(p)]=c;});})();
 var TEACH=['1','3','4','5','6'];
 function mins(hm){var a=String(hm||'').split(':');return (+a[0])*60+(+a[1]||0);}
 function nowMins(){var o={};new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'2-digit',minute:'2-digit',weekday:'short',hour12:false}).formatToParts(new Date()).forEach(function(x){o[x.type]=x.value;});return {m:(+o.hour%24)*60+(+o.minute),wd:o.weekday};}
 function bellNow(){
-  var n=nowMins(), mine=BELLS.filter(function(b){return TEACH.indexOf(b.p)>=0;});
+  var n=nowMins();
   if(n.wd==='Sat'||n.wd==='Sun')return {p:null,why:'Weekend'};
-  for(var i=0;i<mine.length;i++){var b=mine[i];if(n.m>=mins(b.s)-5&&n.m<mins(b.e))return {p:b.p,why:'Now: Period '+b.p+' · until '+fmtHM(b.e),live:true};}
+  var mine=(SCHED[n.wd]||REG).filter(function(b){return TEACH.indexOf(b.p)>=0;}),blk=n.wd==='Wed'||n.wd==='Thu';
+  for(var i=0;i<mine.length;i++){var b=mine[i];if(n.m>=mins(b.s)-5&&n.m<mins(b.e))return {p:b.p,why:'Now: Period '+b.p+' · until '+fmtHM(b.e)+(blk?' (block day)':''),live:true};}
   for(var j=0;j<mine.length;j++){if(n.m<mins(mine[j].s))return {p:mine[j].p,why:'Next: Period '+mine[j].p+' at '+fmtHM(mine[j].s)};}
   return {p:null,why:'School is out'};
 }
@@ -184,22 +188,16 @@ function scriptBtn(){var S=window.GAL_SCRIPT;if(!S||!S.url)return '';var today=S
   return '<a class="scr'+(today?'':' old')+'" href="'+esc(S.url)+'" target="_blank" rel="noopener" title="'+esc(S.title||'')+(today?'':' (last script: '+esc(S.date)+')')+'">'+(today?'📋 Today\'s script':'📋 No script yet for today')+'</a>';}
 function paintPers(){
   var b=bellNow(),p=curPer();
-  $('now').textContent=b.why+(b.p&&!b.live?'':'')+(BELLS_SAVED?'':' (bell times not set yet — ⚙ at the bottom)');
+  $('now').textContent=b.why;
   $('pers').innerHTML=TEACH.map(function(x){return '<button type="button" data-p="'+x+'" class="'+(x===p?'on':'')+'">P'+x+' <small>ELD '+(COURSE[x]||'?')+'</small></button>';}).join('')+
     (AUTO?'<span class="follow">↺ following the clock</span>':'<button type="button" id="follow" style="border-style:dashed">↺ Follow the clock</button>')+scriptBtn();
 }
 $('pers').onclick=function(e){var bt=e.target.closest('button');if(!bt)return;if(bt.id==='follow'){AUTO=true;}else{SEL=bt.dataset.p;AUTO=false;}try{sessionStorage.setItem('home_sel',JSON.stringify({p:SEL,auto:AUTO}));}catch(x){}paintPers();paintAll();};
 
 function paintBells(){
-  $('bellBody').innerHTML='<p class="small mut">Start and end of each period. The page switches to the period you are teaching 5 minutes before it starts. Saved for both of your computers.</p><div class="bt"><b>Period</b><b>Starts</b><b>Ends</b>'+
-    BELLS.map(function(b,i){return '<span>P'+esc(b.p)+'</span><input type="time" data-i="'+i+'" data-k="s" value="'+esc(b.s)+'"><input type="time" data-i="'+i+'" data-k="e" value="'+esc(b.e)+'">';}).join('')+
-    '</div><p><button class="btn go" id="bellSave" type="button">Save bell times</button> <span id="bellMsg" class="small"></span></p>';
-  $('bellSave').onclick=function(){
-    [].forEach.call($('bellBody').querySelectorAll('input'),function(inp){BELLS[+inp.dataset.i][inp.dataset.k]=inp.value;});
-    fetch(SUPA_URL+'/rest/v1/gal_settings?on_conflict=key',{method:'POST',headers:H({'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify([{key:'home_bells',value:{bells:BELLS},updated_at:new Date().toISOString()}])})
-    .then(function(r){if(!r.ok)throw new Error(r.status);BELLS_SAVED=true;$('bellMsg').textContent='✓ Saved';paintPers();paintAll();})
-    .catch(function(e){$('bellMsg').innerHTML='<span class="err">Not saved ('+esc(e.message)+')</span>';});
-  };
+  var days=['Mon','Tue','Wed','Thu','Fri'],today=nowMins().wd;
+  $('bellBody').innerHTML='<p class="small mut">Galileo 2026-27 regular schedule. The page switches to the period you teach 5 minutes before it starts. Your periods are in bold. To change these times, ask in the Teacher Home chat.</p><table class="t" style="max-width:760px"><tr>'+days.map(function(d){return '<th'+(d===today?' style="color:#1f7a4d"':'')+'>'+d+(d==='Wed'||d==='Thu'?' (block)':'')+'</th>';}).join('')+'</tr><tr>'+
+    days.map(function(d){return '<td style="vertical-align:top">'+SCHED[d].map(function(x){var mine=TEACH.indexOf(x.p)>=0;return '<div class="small"'+(mine?' style="font-weight:900"':' style="color:#8a948f"')+'>'+(x.p==='HR'?'Homeroom':'P'+x.p)+' '+fmtHM(x.s).replace(/ [ap]m/,'')+'–'+fmtHM(x.e).replace(/ [ap]m/,'')+'</div>';}).join('')+'</td>';}).join('')+'</tr></table>';
 }
 
 /* ======================= data ======================= */
@@ -240,7 +238,7 @@ function loadBase(){
     ALIAS={};(r[1]||[]).forEach(function(a){var x=lp(a.alias_email),y=lp(a.email);if(x&&y&&x!==y)ALIAS[x]=y;});
     STU={};(r[0]||[]).forEach(function(s){if(!s.period||/^(test|teacher|ta)$/i.test(String(s.kind||'')))return;var k=canon(s.email);if(STU[k])return;STU[k]={u:k,first:s.first_name||k,last:s.last_name||'',period:String(s.period),ro:s.roster_order==null?null:+s.roster_order};});
     ACT={};(r[2]||[]).forEach(function(a){ACT[a.slug]=a;});
-    var v=r[3]&&r[3][0]&&r[3][0].value;if(v&&v.bells&&v.bells.length){BELLS=v.bells;BELLS_SAVED=true;}
+    
     ENTERED={};(r[4]||[]).forEach(function(m){ENTERED[String(m.period)]=m.entered_at;});
     OK.base=true;
   });
