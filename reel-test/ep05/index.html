@@ -1010,25 +1010,26 @@ function rFix(o,box){
   if(!S.ans[it.id]) S.ans[it.id]=a; a.edits=a.edits||{};
   var line='<div class="fixline" translate="no">'+words.map(function(w,i){
     var ed=a.edits[i]; var cls=ed!=null?' ed':''; if(a.done&&PRACTICE&&ed!=null)cls=' okfix';
-    if(a.editing===i&&!a.done) return '<span class="fw ed"><input id="fixIn" value="'+esc(ed!=null?ed:w)+'" autocomplete="off" spellcheck="false"></span>';
+    if(a.editing===i&&(!a.done||!PRACTICE)) return '<span class="fw ed"><input id="fixIn" value="'+esc(ed!=null?ed:w)+'" autocomplete="off" spellcheck="false"></span>';
     return '<span class="fw'+cls+'" data-wi="'+i+'">'+esc(ed!=null?ed:w)+'</span>';
   }).join(' ')+' '+hearBtn(it.s)+'</div>';
   var nE=it.errs.length;
   box.innerHTML='<div class="pic">'+picFor('board')+'</div><p class="dir" translate="no">'+tapWords(nE===1?'This sentence has 1 mistake.':'This sentence has 2 mistakes.')+'</p>'+line+
     (PRACTICE&&a.shown&&!a.done?'<div class="shown" translate="no">'+tapWords('Here is the answer. Make these changes, then tap Check:')+' '+it.errs.map(function(alts){ var al=alts[0]; return '<b>'+esc(words[al[0]].replace(/[.,!?]$/,''))+'</b> \u2192 <b>'+esc(al[1][0])+'</b>'; }).join(' \u00b7 ')+' '+hearBtn(fixTarget(it))+'</div>':'')+
-    (a.done?'':'<button class="btn" id="fixGo">Check</button> <button class="btn alt" id="fixReset">Start over</button>')+
+    ((a.done&&PRACTICE)?'':'<button class="btn" id="fixGo">'+(a.done?'Save again':'Check')+'</button> <button class="btn alt" id="fixReset">Start over</button>')+
     '<div id="fb">'+(PRACTICE&&a.done?'<div class="good">\u2713</div>':(PRACTICE&&a.tries&&!a.done?quip(a.lastHint||it.hint):''))+(!PRACTICE&&a.done?'<div class="good" style="color:#2b2233">Saved.</div>':'')+'</div>'+navRow(o);
   /* T-265: one click on Check grades. Before, the open box's blur re-drew the screen and ate the click.
      Now mousedown on a word / Check / Start over keeps focus (preventDefault), and each click reads the box itself. */
   /* The open box belongs to THIS render (curInp/curIdx); a blur fired while a later render replaces it is ignored. */
   var curInp=$('fixIn'), curIdx=a.editing;
-  var takeIn=function(){ if(a.editing==null||a.editing!==curIdx||!curInp)return; a.editing=null; var v=curInp.value.trim().replace(/\s+/g,' '); if(v&&norm2(v)!==norm2(words[curIdx]))a.edits[curIdx]=v; else delete a.edits[curIdx]; };
+  var takeIn=function(){ if(a.editing==null||a.editing!==curIdx||!curInp)return; a.editing=null; var v=curInp.value.trim().replace(/\s+/g,' '); if(v&&norm2(v)!==norm2(words[curIdx]))a.edits[curIdx]=v; else delete a.edits[curIdx]; regradeTest(); };
+  var regradeTest=function(){ if(PRACTICE||!a.done)return; var g=fixGrade(it,a.edits); a.ok=(g.fixed===nE&&!g.wrong); a.pts=a.ok?nE:Math.max(0,g.fixed-g.wrong); };
   var keep=function(el){ if(el) el.addEventListener('mousedown',function(e){e.preventDefault();}); };
-  box.querySelectorAll('.fw[data-wi]').forEach(function(s){ keep(s); s.onclick=function(){ if(a.done)return; takeIn(); a.editing=+s.getAttribute('data-wi'); touch(); rFix(o,box); var inp=$('fixIn'); if(inp){inp.focus();inp.select();} }; });
+  box.querySelectorAll('.fw[data-wi]').forEach(function(s){ keep(s); s.onclick=function(){ if(a.done&&PRACTICE)return; takeIn(); a.editing=+s.getAttribute('data-wi'); touch(); rFix(o,box); var inp=$('fixIn'); if(inp){inp.focus();inp.select();} }; });
   var inp=$('fixIn'); if(inp){ inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); takeIn(); touch(); rFix(o,box); } });
     inp.addEventListener('blur',function(e){ var t=e.relatedTarget; if(t&&(t.id==='fixGo'||t.id==='fixReset'))return; if(a.editing==null||a.editing!==curIdx)return; takeIn(); touch(); rFix(o,box); }); }
   keep($('fixGo')); keep($('fixReset'));
-  if($('fixReset')) $('fixReset').onclick=function(){a.edits={};a.editing=null;touch();rFix(o,box);};
+  if($('fixReset')) $('fixReset').onclick=function(){a.edits={};a.editing=null;regradeTest();touch();rFix(o,box);};
   if($('fixGo')) $('fixGo').onclick=function(){
     takeIn();
     var g=fixGrade(it,a.edits), fixed=g.fixed, wrongEdits=g.wrong;
@@ -1111,7 +1112,7 @@ function rRead(o,box){
     '<div class="big" translate="no" data-no-listen>'+marked+'</div>'+
     '<div>'+((r.done&&!redo)?'':'<button class="btn rec'+((PRACTICE&&r.done&&heardOk)?' alt':'')+'" id="recBtn"'+((PRACTICE&&r.done&&heardOk)?' style="font-size:15px;padding:6px 12px;color:#2b2233"':'')+'>\u25cf '+(r.done?((PRACTICE&&heardOk)?'Record again (only if you want)':'Record again'):'Record')+'</button>')+' <span id="live" class="heard"></span></div>'+
     '<div id="fb">'+readFb(it,r)+'</div>'+navRow(o);
-  $('recBtn').onclick=function(){
+  if($('recBtn')) $('recBtn').onclick=function(){
     var b=$('recBtn');
     if(REC&&REC.on){ b.disabled=true; b.textContent='One moment\u2026'; REC.stop(function(blob,heard,secs){ gotRead(o,box,blob,heard,secs); }); return; }
     startRecording(25,function(t){ var l=$('live'); if(l) l.textContent=t.slice(-90); }).then(function(){ b.textContent='\u25a0 Stop'; b.classList.add('on'); }).catch(function(){ $('fb').innerHTML='<div class="hint">I could not turn on the microphone. Allow it for this page and try again.</div>'; });
