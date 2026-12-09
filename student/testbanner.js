@@ -11,7 +11,11 @@
    - No dates or times (Toby: no final-exam date/time banner for now).
    A turned-in test (or practice test) gets ✓ Done next to its link.
 
-   TO CHANGE THE TESTS: edit TB_ON below. Set a course to null to hide its banner. */
+   TO CHANGE THE TESTS: edit TB_ON below. Set a course to null to hide its banner.
+
+   T-569 (Dec 9): ELD 101 also gets a personal "📬 For you" box (next step + how a test works) from
+   /readings/autonote/autonote.js, worked out from the student's own reel_tests rows. Keep TB_ON['101'].eps
+   in step with EPS in autonote.js. Preview every student: https://tobiasrugger.github.io/readings/autonote/dashboard.html */
 var TB_ON = {
   '101': { title: 'Story Reel 3 and Story Reel 4', eps: [3, 4] },
   '103': { title: 'The Landlady' }
@@ -48,7 +52,11 @@ var TB_ON = {
     '@media (max-width:520px){#galTB .tbt{font-size:1.3rem}#galTB .tbrow{gap:10px 16px}}';
   document.head.appendChild(css);
 
-  var DONE={}, STATE={key:'',per:'',course:''}, BUSY=false;
+  var DONE={}, ROWS=[], STATE={key:'',per:'',course:''}, BUSY=false;
+  /* T-569: personal next-step box (ELD 101) */
+  (function(){ if(window.GAL_AUTONOTE)return; var sc=document.createElement('script'); sc.src='/readings/autonote/autonote.js';
+    sc.onload=function(){ try{ draw(); }catch(e){} }; document.head.appendChild(sc); })();
+  function stuName(){ try{ return (typeof DATA!=='undefined'&&DATA&&DATA.student&&DATA.student.name)||''; }catch(e){ return ''; } }
 
   function link(href,en,k,done){
     return '<span class="tbl"><a href="'+esc(href)+'">'+esc(en)+' &raquo;</a>'+tr(k)+(done?'<span class="tbok">&#10003; Done'+(lang()!=='none'&&W.DONE[lang()]?' · '+esc(W.DONE[lang()]):'')+'</span>':'')+'</span>';
@@ -57,6 +65,7 @@ var TB_ON = {
     var c=TB_ON[course]; if(!c)return '';
     var h='<div class="tbt">&#128221; TEST: '+esc(c.title)+tr('TEST')+'</div>';
     if(course==='101'){
+      if(window.GAL_AUTONOTE){ try{ h+=window.GAL_AUTONOTE.html(ROWS,lang(),stuName()); }catch(e){} }
       (c.eps||[]).forEach(function(n){
         var e='ep'+(n<10?'0':'')+n;
         h+='<div class="tbrow"><span class="tbname">Story Reel '+n+'</span>'+
@@ -91,7 +100,7 @@ var TB_ON = {
     }
   }
   async function load(email){
-    DONE={};
+    DONE={}; ROWS=[];
     var lp=String(email).toLowerCase().split('@')[0];
     var both='in.('+encodeURIComponent(lp+'@s.sfusd.edu')+','+encodeURIComponent(lp+'@sfusd.edu')+')';
     var per='';
@@ -101,7 +110,8 @@ var TB_ON = {
     try{
       if(STATE.course==='101'&&TB_ON['101']){
         var keys=[]; (TB_ON['101'].eps||[]).forEach(function(n){ var e='ep'+(n<10?'0':'')+n; keys.push(e+'-test',e+'-practice'); });
-        var r=await sb('reel_tests?email='+both+'&test_key=in.('+keys.join(',')+')&select=test_key,turned_in');
+        var r=await sb('reel_tests?email='+both+'&test_key=in.('+keys.join(',')+')&select=test_key,turned_in,scores,updated_at');
+        ROWS=r||[];
         (r||[]).forEach(function(x){ if(x.turned_in)DONE[x.test_key]=1; });
       }
       if(STATE.course==='103'&&TB_ON['103']){

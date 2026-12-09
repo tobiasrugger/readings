@@ -19,6 +19,7 @@ window.DASHBOARD_FILES = [
   'assign',
   'atlas',
   'audit',
+  'autonote',
   'basics',
   'brothers-in-arms',
   'checkin',
