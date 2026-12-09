@@ -72,7 +72,9 @@ var FIX=[
  {id:'f7',s:'Mateo are hungry at lunch.',errs:[[[1,['is']]]],hint:'Mateo is one person.',ok:['^mateo (is|was) hungry at lunch$','^(they|we) (are|were) hungry at lunch$']},
  {id:'f4',s:'Jun has a orange backpack.',errs:[[[2,['an']]]],hint:'Orange starts with a vowel sound: a, e, i, o, u.',ok:['^jun (has|had) (an|one|his) orange backpack$','^jun (has|had) (a|one|his) (red|blue|green|black|white|brown|gray|grey|pink|purple|yellow|big|small|new|nice|heavy|light|good|blue and orange) backpack$','^jun (has|had) an (old|ugly|old orange) backpack$']},
  {id:'f5',s:'Linh and Amira has many book.',errs:[[[3,['have']]],[[5,['books']]]],hint:'Two errors. Linh and Amira are two people. Many means more than one.',ok:['^linh and amira (have|had) (two|three|four|five|six|seven|eight|nine|ten|many|some|lots of|\\d+) books$','^linh and amira (have|had) (a|one) book$']},
- {id:'f8',s:'Jun forget his backpack in the music corners.',errs:[[[1,['forgot']]],[[7,['corner']]]],hint:'Two errors. It already happened (past). And there is only one music corner.',ok:['^jun forgot (his|the|a|her) backpack in the music corner$']}
+ /* Dec 2026: f8 ("Jun forget his backpack in the music corners.") retired: past tense with no time word was confusing. Never reuse id f8.
+    f9 replaces it with the same error count (2): subject-verb + plural, present tense. */
+ {id:'f9',s:'The friends looks for the backpack in many place.',errs:[[[2,['look']]],[[8,['places']]]],hint:'Two errors. The friends = they. Many means more than one.',ok:['^the (friends|students) (look|looked) for (the|his|jun.?s|juns) backpack in (many|lots of|some|three|four|different) places$','^the (friend|student) (looks|looked) for (the|his|jun.?s|juns) backpack in (many|lots of|some|three|four|different) places$']}
 ];
 var GRAM=[
  {id:'g1',q:'Jun ___ an orange backpack.',opts:['has','have','are','am'],a:0,hint:'Jun is one person: he ___.'},
