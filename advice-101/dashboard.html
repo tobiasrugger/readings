@@ -86,7 +86,10 @@ function ctl(r,k,a){return a&&window.GALMARK&&MARKCOL?GALMARK.controls(r.marks||
 function writeCell(r){var p=pens(r),w=written(r),by={};w.forEach(function(x){by[x.key]=x;});
  return (p?'<span class="pen">✎ '+p+'</span>':'')+WQ.map(function(q,i){var x=by[q.k];
   return '<div class="cl"><span class="muted">'+(i?i+'. ':'Biggest problem: ')+esc(q.q)+'</span>'+(x?'<b>'+esc(x.a)+'</b>'+(DL.qOk(q,x.a)?'':' <span class="miss">(not counted yet: '+(x.a.indexOf('___')>=0?'has ___':'under '+DL.MINW+' words or missing the key word')+')</span>')+ctl(r,q.k,x.a):'<b class="muted">—</b>')+'</div>';}).join('');}
-function cnCell(r){var P=r.payload||{},C=P.cn||{};return ['song','art'].map(function(k){var x=C[k]||{};if(!String(x.title||'').trim()&&!String(x.why||'').trim())return '<div class="cl"><span class="muted">'+(k==='song'?'🎵 Song':'🎨 Art')+'</span><b class="muted">—</b></div>';
+function cnCell(r){var P=r.payload||{},C=P.cn||{};return ['song','art'].map(function(k){var x=C[k]||{},pk=x.pk;
+ /* T-573: pick-one (lonely/sad) */
+ if(pk&&(pk.done||pk.tries)&&!String(x.why||'').trim()){var miss=(pk.gone||[]).map(function(i){return L.CONNECT[k].o[i].t;});return '<div class="cl"><span class="muted">'+(k==='song'?'🎵 Sad song':'🎨 Lonely painting')+'</span><b>'+(pk.done?'✓ '+(pk.first?'first try':pk.shown?'after the answer was shown':'after '+pk.tries+' tr'+(pk.tries>1?'ies':'y')):'not yet')+'</b>'+(miss.length?'<div class="muted">Tried: '+esc(miss.join(', '))+'</div>':'')+(k==='song'&&pk.heard?'<div class="muted">Opened '+pk.heard.length+' of 4 songs</div>':'')+'</div>';}
+ if(!String(x.title||'').trim()&&!String(x.why||'').trim())return '<div class="cl"><span class="muted">'+(k==='song'?'🎵 Song':'🎨 Art')+'</span><b class="muted">—</b></div>';
   var link=String(x.link||'').trim(),safe=/^https?:\/\//i.test(link);
   return '<div class="cl"><span class="muted">'+(k==='song'?'🎵 Song':'🎨 Art')+'</span><b>'+esc(x.title||'(no name)')+(x.by?' · '+esc(x.by):'')+'</b>'+(safe?' <a href="'+esc(link)+'" target="_blank" rel="noopener">open ↗</a>':'')+
    '<div>'+esc(x.why||'—')+(DL.cOk(x)?'':' <span class="miss">(not counted yet)</span>')+'</div>'+ctl(r,'cn_'+k,String(x.why||'').trim())+'</div>';}).join('');}

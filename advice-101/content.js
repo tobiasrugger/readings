@@ -144,11 +144,23 @@
       ] },
     SAME: { q: 'Is your advice the same as the Lion’s advice?', o: ['the same', 'a little the same', 'different'], think: 'Which idea is better for Wen: your idea or the Lion’s idea? Why?' },
 
-    /* 10 · Connect: a song and a piece of art (standing rule, Nov 30 2026) */
+    /* 10 · Connect: a song and a piece of art (standing rule, Nov 30 2026).
+       T-573 (Dec 9 2026): was open-ended ("find a song / find a painting"); students who did not know any songs or
+       paintings could not finish. Now: pick the ONE that feels lonely or sad, like Wen. o[0] = the right answer
+       (shuffled per student). Old open-ended answers (title/why) still count for students who already did them. */
     CONNECT: {
-      song: { q: 'Find a song that connects to Wen’s letter or to your advice. It can be in any language!', why: 'This song connects to Wen because ___.' },
-      art: { q: 'Find a painting, a photo or a drawing that connects. You can draw your own, too!', why: 'This picture connects to Wen because ___.' },
-      ideas: 'Ideas: a song about friends, about missing home, or about being brave. A painting of a person alone, or of a happy kitchen. Search: “painting person alone” or “painting family kitchen”.'
+      art: { q: 'Look at the four paintings. Which one looks lonely or sad, like Wen at lunch?',
+        o: [ { t: 'Night Café', art: 'pLonely' }, { t: 'Lunch Outside', art: 'pFriends' },
+             { t: 'The Party', art: 'pDance' }, { t: 'Flowers', art: 'pFlowers' } ],
+        h: ['Look for a person who is alone.', 'Wen eats lunch alone. Find one person, at night, with an empty chair.'],
+        yes: 'Yes! This person is alone at night. Nobody sits with them. They look lonely, like Wen at lunch.' },
+      song: { q: 'Listen to the four songs. Which one sounds sad or lonely?',
+        o: [ { t: 'Adagio for Strings', by: 'Samuel Barber', url: 'https://www.youtube.com/results?search_query=Samuel+Barber+Adagio+for+Strings' },
+             { t: 'Happy', by: 'Pharrell Williams', url: 'https://www.youtube.com/results?search_query=Pharrell+Williams+Happy+official' },
+             { t: 'Spring (The Four Seasons)', by: 'Antonio Vivaldi', url: 'https://www.youtube.com/results?search_query=Vivaldi+Four+Seasons+Spring' },
+             { t: 'Can\u2019t Stop the Feeling!', by: 'Justin Timberlake', url: 'https://www.youtube.com/results?search_query=Justin+Timberlake+Can%27t+Stop+the+Feeling+official' } ],
+        h: ['Listen to the start of each song. Is it fast and happy, or slow and quiet?', 'Sad music is often slow and quiet. Listen for slow violins.'],
+        yes: 'Yes! This music is slow and quiet. It sounds sad and lonely, like Wen.' }
     },
 
     /* T-549 (Dec 7 2026): names are never translated ("Wen" came back as "cyst"), and words with two meanings get a
@@ -199,7 +211,7 @@
       b1: 'Now you are the Lion! Write your advice to Wen. Write at least 6 words for each answer.',
       b2: 'Need words? Look at the word box. Tap a word to see it in your language.',
       n1: 'Read the Lion’s answer. Then answer the questions.',
-      c1: 'Connect the letter to music and art. Write the name, then write why.',
+      c1: 'Connect the letter to music and art. Which one feels lonely or sad, like Wen? Tap it.',
       c2: 'Read advice from your class. Which idea do you like?',
       d1: 'You finished this letter. Look for a new letter next week!'
     }
@@ -210,6 +222,7 @@
   DL.words = words;
   DL.MINW = 6;
   DL.qOk = function (q, s) { s = String(s || '').trim(); if (s.indexOf('___') >= 0) return false; return words(s).length >= DL.MINW && (!q.need || q.need(s)); };
+  DL.cPick = function (x) { return !!(x && x.pk && x.pk.done); };
   DL.cOk = function (x) { return !!(x && String(x.title || '').trim() && words(x.why).length >= 5 && String(x.why).indexOf('___') < 0); };
   DL.mcIds = function (L) { var out = []; ['p1', 'p2', 'p3', 'g', 'lion'].forEach(function (p) { L.MC[p].forEach(function (_, i) { out.push(p + '.' + i); }); }); return out; };
   DL.max = function (L) { return 2 + L.WORDS.length + DL.mcIds(L).length + L.SORT.length + 1 + L.QS.length + 1 + 2; };
@@ -222,7 +235,7 @@
     L.SORT.forEach(function (_, j) { if (p.sort && p.sort[j] && p.sort[j].done) s++; });
     [L.BIG].concat(L.QS).forEach(function (q) { var a = (p.qa || {})[q.k]; if (DL.qOk(q, a) && !off(marks, q.k, a)) b++; });
     var same = p.same ? 1 : 0;
-    ['song', 'art'].forEach(function (k) { var x = (p.cn || {})[k]; if (DL.cOk(x) && !off(marks, 'cn_' + k, (x || {}).why)) c++; });
+    ['song', 'art'].forEach(function (k) { var x = (p.cn || {})[k]; if (DL.cPick(x) || (DL.cOk(x) && !off(marks, 'cn_' + k, (x || {}).why))) c++; });
     var core = look + w + m + s + b + same + c;
     return { look: look, w: w, m: m, s: s, b: b, same: same, c: c, core: core, max: DL.max(L), score: Math.min(DL.max(L), core) };
   };
@@ -240,7 +253,7 @@
     [L.BIG].concat(L.QS).forEach(function (q) { add(q.q); add(q.st); if (q.hint) add(q.hint); });
     L.BANK.forEach(function (g) { add(g.t); g.w.forEach(add); });
     add(L.SAME.q); L.SAME.o.forEach(add); add(L.SAME.think);
-    add(L.CONNECT.song.q); add(L.CONNECT.song.why); add(L.CONNECT.art.q); add(L.CONNECT.art.why); add(L.CONNECT.ideas);
+    ['art', 'song'].forEach(function (k) { var C = L.CONNECT[k]; add(C.q); C.o.forEach(function (o) { add(o.t); }); C.h.forEach(add); add(C.yes); });
     L.LOOK.see.forEach(add); L.LOOK.won.forEach(add); add(L.LOOK.think);
     Object.keys(L.DIR).forEach(function (k) { add(L.DIR[k]); });
     return out;

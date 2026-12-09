@@ -270,6 +270,61 @@
   A.wall = function () { var notes = '', c = ['#fff59d', '#ffccbc', '#c8e6c9', '#bbdefb', '#e1bee7', '#ffe0b2']; for (var i = 0; i < 6; i++) notes += '<g transform="translate(' + (14 + (i % 3) * 62) + ' ' + (18 + Math.floor(i / 3) * 66) + ') rotate(' + ((i % 2) ? 4 : -4) + ')"><rect width="52" height="52" fill="' + c[i] + '" stroke="' + INK + '" stroke-width="1.2"/><path d="M8,16 L44,16 M8,26 L40,26 M8,36 L32,36" stroke="#8a7f70" stroke-width="2"/><circle cx="26" cy="4" r="3" fill="#c0392b"/></g>'; return svg('0 0 200 160', '<rect width="200" height="160" fill="#c49a68"/><rect x="6" y="6" width="188" height="148" fill="#d9b88a" stroke="#7a5233" stroke-width="4"/>' + notes, 'A class wall with many notes of advice.'); };
   A.done = function () { var conf = '', cl = ['#d4a017', '#2f7d4f', '#d9567f', '#2f6fbd', '#e0701f']; for (var i = 0; i < 22; i++) conf += '<rect x="' + ((i * 37) % 196) + '" y="' + ((i * 53) % 70) + '" width="6" height="10" fill="' + cl[i % 5] + '" transform="rotate(' + (i * 23 % 90) + ' ' + ((i * 37) % 196) + ' ' + ((i * 53) % 70) + ')"/>'; return svg('0 0 200 160', '<rect width="200" height="160" fill="#f3eefb"/>' + conf + '<g transform="translate(18 30) scale(1.05)">' + lionHead() + '</g>' + P(W({ x: 150, y: 152, s: 1.2, mood: 'laugh', arms: 'up' })), 'The Lion and Wen are happy. You finished!'); };
 
+  /* ===== T-573 (Dec 9 2026): four "paintings" for step 10 — pick the lonely one. Painted look: canvas frame,
+     soft brush texture, 200×160. pLonely is the answer; the others are warm and full of people or colour. ===== */
+  function canvas(body, bg, label) {
+    var tex = '<g opacity=".06" stroke="#fff" stroke-width="2">' + [12, 34, 58, 82, 108, 132].map(function (y, i) { return '<path d="M' + (8 + i * 7) + ',' + y + ' q40,-6 80,0 t80,0"/>'; }).join('') + '</g>';
+    return svg('0 0 200 160', '<rect width="200" height="160" fill="#8a5a2e"/><rect x="4" y="4" width="192" height="152" fill="#c99a3a"/><rect x="8" y="8" width="184" height="144" fill="#6f4520"/>' +
+      '<svg x="11" y="11" width="178" height="138" viewBox="0 0 200 160" preserveAspectRatio="none"><rect width="200" height="160" fill="' + bg + '"/>' + body + tex + '</svg>', label);
+  }
+  A.pLonely = function () {
+    var win = '<rect x="0" y="0" width="200" height="92" fill="#0f1a2c"/><g fill="#f7e9a8" opacity=".9"><circle cx="30" cy="30" r="1.6"/><circle cx="64" cy="18" r="1.2"/><circle cx="150" cy="26" r="1.4"/><circle cx="178" cy="12" r="1"/></g>' +
+      '<g fill="#e8c76a" opacity=".55">' + [20, 46, 72, 98, 124, 150, 176].map(function (x) { return '<rect x="' + (x - 6) + '" y="72" width="12" height="5" rx="2"/>'; }).join('') + '</g>' +
+      '<path d="M0,0 L200,0 M0,46 L200,46 M100,0 L100,92" stroke="#3a2a1a" stroke-width="3"/>';
+    var floor = '<rect y="92" width="200" height="68" fill="#5b3d2c"/><path d="M0,104 L200,104 M0,120 L200,120 M0,138 L200,138" stroke="#4a3024" stroke-width="2"/>';
+    var lamp = '<path d="M100,0 L100,18" stroke="#222" stroke-width="2"/><path d="M88,18 L112,18 L106,28 L94,28Z" fill="#e0b24a"/><ellipse cx="100" cy="110" rx="70" ry="22" fill="#f3d98a" opacity=".18"/>';
+    var empty = '<rect x="150" y="98" width="36" height="6" rx="2" fill="#a0683a"/><rect x="164" y="104" width="6" height="34" fill="#7a4a2a"/><rect x="176" y="82" width="5" height="40" fill="#6a3a22"/><rect x="176" y="112" width="18" height="5" fill="#6a3a22"/><rect x="190" y="116" width="4" height="24" fill="#6a3a22"/>';
+    var table = '<rect x="44" y="104" width="76" height="7" rx="3" fill="#b07a46"/><rect x="78" y="111" width="7" height="36" fill="#7a4a2a"/><ellipse cx="82" cy="148" rx="18" ry="3" fill="#3a2418"/>' +
+      '<ellipse cx="96" cy="102" rx="8" ry="2.5" fill="#fff"/><rect x="91" y="93" width="10" height="9" rx="2" fill="#f4f1ea" stroke="#999" stroke-width=".8"/><path d="M101,95 q5,2 0,6" stroke="#999" stroke-width="1.2" fill="none"/><path d="M94,90 q2,-4 0,-7 M98,89 q2,-4 0,-7" stroke="#ddd" stroke-width="1" fill="none" opacity=".7"/>' +
+      '<ellipse cx="70" cy="102" rx="9" ry="2.2" fill="#e9e4d8"/>';
+    var woman = P({ x: 52, y: 146, s: 1.05, sit: true, mood: 'sad', arms: [[-2, -46], [10, -48]], look: 'r', skin: SK.c, hair: '#3a2418', hairStyle: 'long', shirt: '#2a6a5a', pants: '#24314a' });
+    return canvas(win + floor + lamp + empty + woman + table, '#0f1a2c', 'A painting: a person sits alone at a table at night with a cup of coffee. The other chair is empty.');
+  };
+  A.pFriends = function () {
+    var sky = '<rect width="200" height="100" fill="#9fd4ef"/><circle cx="166" cy="26" r="15" fill="#ffd44d"/><g stroke="#ffd44d" stroke-width="3" stroke-linecap="round"><path d="M166,4 L166,8 M188,26 L184,26 M182,10 L179,13 M150,10 L153,13"/></g>' +
+      '<path d="M0,70 Q40,52 80,66 Q120,48 160,64 Q184,56 200,62 L200,100 L0,100Z" fill="#7cbf6a"/>';
+    var awning = '<g>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return '<rect x="' + (i * 25) + '" y="0" width="25" height="16" fill="' + (i % 2 ? '#fff' : '#d9534f') + '"/>'; }).join('') + '</g>';
+    var ground = '<rect y="100" width="200" height="60" fill="#e8d6b0"/>';
+    var table = '<rect x="26" y="108" width="148" height="9" rx="3" fill="#fff" stroke="#c9b48a"/><rect x="40" y="117" width="5" height="34" fill="#8a6a3a"/><rect x="155" y="117" width="5" height="34" fill="#8a6a3a"/>' +
+      '<ellipse cx="70" cy="106" rx="10" ry="3" fill="#f7f2e6"/><ellipse cx="70" cy="104" rx="6" ry="2" fill="#e57d3a"/><ellipse cx="128" cy="106" rx="10" ry="3" fill="#f7f2e6"/><ellipse cx="128" cy="104" rx="6" ry="2" fill="#7bbf5a"/>' +
+      '<rect x="96" y="94" width="8" height="13" rx="2" fill="#f0c04a" opacity=".85"/><circle cx="100" cy="92" r="4" fill="#d9567f"/>';
+    var ppl = P({ x: 46, y: 150, s: .95, sit: true, mood: 'laugh', arms: 'up', skin: SK.e, hair: '#2b1d16', shirt: '#e0701f' }) +
+      P({ x: 86, y: 150, s: .95, sit: true, mood: 'laugh', arms: [[-10, -44], [14, -46]], skin: SK.f, hair: '#17110e', hairStyle: 'long', shirt: '#2f6fbd' }) +
+      P({ x: 120, y: 150, s: .95, sit: true, mood: 'happy', arms: [[-14, -46], [8, -42]], look: 'l', skin: SK.b, hair: '#1a1210', shirt: '#7a4fa3' }) +
+      P({ x: 156, y: 150, s: .95, sit: true, mood: 'laugh', arms: [[-16, -48], [10, -40]], look: 'l', skin: SK.c, hairStyle: 'hijab', scarf: '#c0392b', shirt: '#2f7d4f' });
+    return canvas(sky + ground + ppl + table + awning, '#9fd4ef', 'A painting: four friends eat lunch together outside in the sun. They laugh.');
+  };
+  A.pDance = function () {
+    var night = '<rect width="200" height="160" fill="#3b2a5a"/><path d="M0,30 Q50,50 100,30 Q150,50 200,30" stroke="#222" stroke-width="1.5" fill="none"/>' +
+      [16, 40, 64, 88, 112, 136, 160, 184].map(function (x, i) { var y = 30 + 10 * Math.sin((x / 200) * Math.PI * 2 + 1.6) * -1 + (i % 2 ? 6 : 2); return '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + ['#f2b33d', '#e57373', '#7ec8e3', '#a5d66b'][i % 4] + '"/><circle cx="' + x + '" cy="' + y + '" r="11" fill="' + ['#f2b33d', '#e57373', '#7ec8e3', '#a5d66b'][i % 4] + '" opacity=".25"/>'; }).join('') +
+      '<rect y="118" width="200" height="42" fill="#6a4a3a"/><ellipse cx="100" cy="132" rx="90" ry="14" fill="#8a6a4a"/>';
+    var ppl = P({ x: 40, y: 140, s: 1, mood: 'laugh', arms: 'up', skin: SK.a, shirt: '#d9534f', pants: '#2a2f4a' }) +
+      P({ x: 76, y: 136, s: 1.05, mood: 'laugh', arms: 'outR', skin: SK.f, hair: '#17110e', hairStyle: 'long', shirt: '#f2b33d', pants: '#5a3a7a' }) +
+      P({ x: 112, y: 138, s: 1.05, mood: 'happy', arms: 'outL', look: 'l', skin: SK.d, hair: '#120c0a', shirt: '#2f7d4f' }) +
+      P({ x: 150, y: 140, s: 1, mood: 'laugh', arms: 'up', look: 'l', skin: SK.c, hairStyle: 'hijab', scarf: '#2f6fbd', shirt: '#e0701f' });
+    var notes = '<g fill="#fff" opacity=".85"><path d="M178,70 L178,92" stroke="#fff" stroke-width="2"/><ellipse cx="175" cy="93" rx="4" ry="3"/><path d="M20,66 L20,84 L28,82 L28,64Z" stroke="#fff" stroke-width="2" fill="none"/><ellipse cx="17" cy="85" rx="4" ry="3"/><ellipse cx="25" cy="83" rx="4" ry="3"/></g>';
+    return canvas(night + notes + ppl, '#3b2a5a', 'A painting: people dance together under colourful lights at a party.');
+  };
+  A.pFlowers = function () {
+    var wall = '<rect width="200" height="160" fill="#f4dc7a"/><rect y="118" width="200" height="42" fill="#c9883a"/><path d="M0,118 L200,118" stroke="#9a6224" stroke-width="3"/>';
+    var vase = '<path d="M80,150 Q70,128 84,112 L116,112 Q130,128 120,150Z" fill="#3a7ac0" stroke="#24507f" stroke-width="2"/><path d="M86,120 Q100,126 114,120" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>';
+    function sun(x, y, r) { var pet = ''; for (var i = 0; i < 14; i++) { var a = i * Math.PI * 2 / 14; pet += '<ellipse cx="' + (x + Math.cos(a) * r * 1.25).toFixed(1) + '" cy="' + (y + Math.sin(a) * r * 1.25).toFixed(1) + '" rx="' + (r * .55).toFixed(1) + '" ry="' + (r * .25).toFixed(1) + '" fill="' + (i % 2 ? '#f2a516' : '#ffc928') + '" transform="rotate(' + (a * 180 / Math.PI).toFixed(0) + ' ' + (x + Math.cos(a) * r * 1.25).toFixed(1) + ' ' + (y + Math.sin(a) * r * 1.25).toFixed(1) + ')"/>'; }
+      return pet + '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#6a3d1a"/><circle cx="' + x + '" cy="' + y + '" r="' + (r * .6) + '" fill="#4a2a12"/>'; }
+    var stems = '<g stroke="#4f8a3a" stroke-width="3" fill="none"><path d="M100,114 Q96,80 70,58"/><path d="M100,114 Q104,70 102,40"/><path d="M100,114 Q110,82 136,62"/><path d="M100,114 Q90,96 52,92"/><path d="M100,114 Q116,98 150,96"/></g>' +
+      '<g fill="#5fa04a"><ellipse cx="86" cy="86" rx="9" ry="4" transform="rotate(-30 86 86)"/><ellipse cx="116" cy="84" rx="9" ry="4" transform="rotate(30 116 84)"/></g>';
+    return canvas(wall + stems + sun(70, 58, 12) + sun(102, 38, 14) + sun(136, 62, 12) + sun(52, 92, 10) + sun(150, 96, 10) + vase, '#f4dc7a', 'A painting: bright yellow sunflowers in a blue vase.');
+  };
+
   /* the hidden lion easter egg (tap it for fireworks) */
   A.hiddenLion = function () { return '<svg id="lionB" class="lion" viewBox="0 0 100 100" width="34" height="34" role="img" aria-label="a tiny lion">' + lionHead() + '</svg>'; };
 
