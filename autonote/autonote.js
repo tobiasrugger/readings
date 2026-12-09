@@ -57,12 +57,15 @@ function look(row){
   return {state:st,d:d,t:t,ext:ext,pts:+sc.total||0,max:+sc.max||0};
 }
 
-/* reel_views row → none | part | done */
+/* reel_views row → none | part | done. T-572: same idea of "watched" as the player itself (rtWatched + watchCheck):
+   reached the end (work.done), turned in, said "Yes, I finished watching" (work.watchAsk.ans), got to the last scene
+   (maxPos >= watchAsk.of), or solved every story question (the story only moves on after a right answer). */
 function seen(views,n){
   var e=ep(n), best='none';
   (views||[]).forEach(function(v){ if(!v||v.episode!==e)return;
-    if(v.turned_in||v.done===true||v.done==='true') best='done';
-    else if(best!=='done'&&(+v.maxPos||0)>0) best='part'; });
+    var ask=v.ask||{}, sc=v.scores||{}, mp=+v.maxPos||0;
+    var full=v.turned_in||v.done===true||v.done==='true'||ask.ans==='yes'||(+ask.of>0&&mp>=+ask.of)||(+sc.checks_total>0&&+sc.checks_solved>=+sc.checks_total);
+    if(full) best='done'; else if(best!=='done'&&mp>0) best='part'; });
   return best;
 }
 function talked(talk){
@@ -75,7 +78,7 @@ function talked(talk){
 function plan(rows,extra){
   var by={}; (rows||[]).forEach(function(r){ if(r&&r.test_key){ var o=by[r.test_key]; if(!o||String(r.updated_at||'')>String(o.updated_at||''))by[r.test_key]=r; } });
   var know=!!extra, views=extra&&extra.views, talk=extra&&extra.talk;
-  var eps=EPS.map(function(n){ return {n:n,e:ep(n),prac:look(by[ep(n)+'-practice']),test:look(by[ep(n)+'-test']),watch:know?seen(views,n):'done'}; });
+  var eps=EPS.map(function(n){ return {n:n,e:ep(n),prac:look(by[ep(n)+'-practice']),test:look(by[ep(n)+'-test']),watch:know?seen(views,n):'done'}; }).map(function(x){ if(x.watch!=='done'&&(x.prac.d>0||x.test.d>0||x.prac.state==='turned'||x.test.state==='turned'))x.watch='done'; return x; });
   var step=null, prev=null;
   for(var i=0;i<eps.length;i++){
     var x=eps[i], url='/readings/reel-test/'+x.e+'/', turl=url+'?mode=test', wurl='/readings/reel-v2/'+x.e+'/';

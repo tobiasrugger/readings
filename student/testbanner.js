@@ -121,7 +121,7 @@ var TB_ON = {
         ROWS=r||[];
         /* T-570: has the student watched each episode (reel_views) and done the Story Reel 5 talk page? */
         var eps3=(TB_ON['101'].eps||[]).concat([5]).map(function(n){ return 'ep'+(n<10?'0':'')+n; });
-        var vw=await sb('reel_views?email='+both+'&episode=in.('+eps3.join(',')+')&select=episode,turned_in,done:work->done,maxPos:work->maxPos');
+        var vw=await sb('reel_views?email='+both+'&episode=in.('+eps3.join(',')+')&select=episode,turned_in,scores,done:work->done,maxPos:work->maxPos,ask:work->watchAsk');
         var tk=await sb('eld103_donow?email='+both+'&unit=like.talk-reel05*&select=unit,score,max_score');
         EXTRA=(vw===null||tk===null)?null:{views:vw||[],talk:tk||[]};
         (r||[]).forEach(function(x){ if(x.turned_in)DONE[x.test_key]=1; });
