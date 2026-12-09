@@ -47,31 +47,38 @@ var TB_ON = {
     '#galTB .tbl a{color:#1a0dab;text-decoration:underline;font-weight:800;font-size:1.1rem}'+
     '#galTB .tbl small{font-size:.8rem;color:#c45a00;font-weight:800;margin-top:2px}'+
     '#galTB .tbok{color:#1f7a4d;font-size:.85rem;font-weight:900}'+
+    '#galTB .tbl.tbcur{background:#eadfff;border:3px solid #7b5cc4;border-radius:10px;padding:4px 8px;margin:-7px -11px;box-shadow:0 0 0 3px #f5f0ff}'+   /* T-570: same step as the green button */
     '#galTB .tbnext{background:#e0f2e8;border:3px solid #1f7a4d;border-radius:12px;margin:12px auto 0;padding:10px 14px;max-width:700px;color:#0f4d2f;font-size:1.1rem}'+
     '#galTB .tbnext a{color:#1a0dab;text-decoration:underline;font-weight:900}#galTB .tbnext small{display:block;font-size:.85rem;color:#c45a00;margin-top:2px}'+
     '@media (max-width:520px){#galTB .tbt{font-size:1.3rem}#galTB .tbrow{gap:10px 16px}}';
   document.head.appendChild(css);
 
-  var DONE={}, ROWS=[], STATE={key:'',per:'',course:''}, BUSY=false;
+  var DONE={}, ROWS=[], EXTRA=null, STATE={key:'',per:'',course:''}, BUSY=false;
   /* T-569: personal next-step box (ELD 101) */
   (function(){ if(window.GAL_AUTONOTE)return; var sc=document.createElement('script'); sc.src='/readings/autonote/autonote.js';
     sc.onload=function(){ try{ draw(); }catch(e){} }; document.head.appendChild(sc); })();
   function stuName(){ try{ return (typeof DATA!=='undefined'&&DATA&&DATA.student&&DATA.student.name)||''; }catch(e){ return ''; } }
 
-  function link(href,en,k,done){
-    return '<span class="tbl"><a href="'+esc(href)+'">'+esc(en)+' &raquo;</a>'+tr(k)+(done?'<span class="tbok">&#10003; Done'+(lang()!=='none'&&W.DONE[lang()]?' · '+esc(W.DONE[lang()]):'')+'</span>':'')+'</span>';
+  function link(href,en,k,done,cur){
+    return '<span class="tbl'+(cur?' tbcur':'')+'"><a href="'+esc(href)+'">'+esc(en)+' &raquo;</a>'+tr(k)+(done?'<span class="tbok">&#10003; Done'+(lang()!=='none'&&W.DONE[lang()]?' · '+esc(W.DONE[lang()]):'')+'</span>':'')+'</span>';
   }
   function html(course){
     var c=TB_ON[course]; if(!c)return '';
     var h='<div class="tbt">&#128221; TEST: '+esc(c.title)+tr('TEST')+'</div>';
     if(course==='101'){
-      if(window.GAL_AUTONOTE){ try{ h+=window.GAL_AUTONOTE.html(ROWS,lang(),stuName()); }catch(e){} }
-      (c.eps||[]).forEach(function(n){
-        var e='ep'+(n<10?'0':'')+n;
+      /* T-570: one plan drives the green box, the ✓ Done ticks and the purple highlight; all done → no box at all */
+      var P=null; if(window.GAL_AUTONOTE){ try{ P=window.GAL_AUTONOTE.plan(ROWS,EXTRA); }catch(e){} }
+      if(P&&P.allDone) return '';
+      if(P){ try{ h+=window.GAL_AUTONOTE.html(ROWS,lang(),stuName(),EXTRA); }catch(e){} }
+      var sl=P&&P.step.slot;
+      (c.eps||[]).forEach(function(n,i){
+        var e='ep'+(n<10?'0':'')+n, x=P?P.eps[i]:null;
+        var wDone=!!(x&&EXTRA&&x.watch==='done'), pDone=!!(DONE[e+'-practice']||x&&(x.prac.state==='full'||x.prac.state==='turned'));
+        function on(kind){ return !!(sl&&sl.n===n&&sl.kind===kind); }
         h+='<div class="tbrow"><span class="tbname">Story Reel '+n+'</span>'+
-          link('/readings/reel-v2/'+e+'/','Watch the story','WATCH',false)+
-          link('/readings/reel-test/'+e+'/','Practice test','PRAC',DONE[e+'-practice'])+
-          link('/readings/reel-test/'+e+'/?mode=test','Test','TST',DONE[e+'-test'])+'</div>';
+          link('/readings/reel-v2/'+e+'/','Watch the story','WATCH',wDone,on('watch'))+
+          link('/readings/reel-test/'+e+'/','Practice test','PRAC',pDone,on('prac'))+
+          link('/readings/reel-test/'+e+'/?mode=test','Test','TST',DONE[e+'-test'],on('test'))+'</div>';
       });
     } else {
       h+='<div class="tbrow">'+
@@ -100,7 +107,7 @@ var TB_ON = {
     }
   }
   async function load(email){
-    DONE={}; ROWS=[];
+    DONE={}; ROWS=[]; EXTRA=null;
     var lp=String(email).toLowerCase().split('@')[0];
     var both='in.('+encodeURIComponent(lp+'@s.sfusd.edu')+','+encodeURIComponent(lp+'@sfusd.edu')+')';
     var per='';
@@ -112,6 +119,11 @@ var TB_ON = {
         var keys=[]; (TB_ON['101'].eps||[]).forEach(function(n){ var e='ep'+(n<10?'0':'')+n; keys.push(e+'-test',e+'-practice'); });
         var r=await sb('reel_tests?email='+both+'&test_key=in.('+keys.join(',')+')&select=test_key,turned_in,scores,updated_at');
         ROWS=r||[];
+        /* T-570: has the student watched each episode (reel_views) and done the Story Reel 5 talk page? */
+        var eps3=(TB_ON['101'].eps||[]).concat([5]).map(function(n){ return 'ep'+(n<10?'0':'')+n; });
+        var vw=await sb('reel_views?email='+both+'&episode=in.('+eps3.join(',')+')&select=episode,turned_in,done:work->done,maxPos:work->maxPos');
+        var tk=await sb('eld103_donow?email='+both+'&unit=like.talk-reel05*&select=unit,score,max_score');
+        EXTRA=(vw===null||tk===null)?null:{views:vw||[],talk:tk||[]};
         (r||[]).forEach(function(x){ if(x.turned_in)DONE[x.test_key]=1; });
       }
       if(STATE.course==='103'&&TB_ON['103']){
