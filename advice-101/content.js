@@ -149,17 +149,24 @@
        paintings could not finish. Now: pick the ONE that feels lonely or sad, like Wen. o[0] = the right answer
        (shuffled per student). Old open-ended answers (title/why) still count for students who already did them. */
     CONNECT: {
+      /* T-573b: real paintings, all public domain (painters died 100+ years ago), images from Wikimedia Commons by
+         exact file name (Special:FilePath). by + yr show before the answer; t (the real title) shows after, since a
+         title like "Sorrowing Old Man" would give it away. art = drawing used if the image does not load. */
       art: { q: 'Look at the four paintings. Which one looks lonely or sad, like Wen at lunch?',
-        o: [ { t: 'Night Café', art: 'pLonely' }, { t: 'Lunch Outside', art: 'pFriends' },
-             { t: 'The Party', art: 'pDance' }, { t: 'Flowers', art: 'pFlowers' } ],
-        h: ['Look for a person who is alone.', 'Wen eats lunch alone. Find one person, at night, with an empty chair.'],
-        yes: 'Yes! This person is alone at night. Nobody sits with them. They look lonely, like Wen at lunch.' },
+        o: [ { t: 'Sorrowing Old Man', by: 'Vincent van Gogh', yr: 1890, file: 'Van_Gogh_-_Trauernder_alter_Mann.jpeg', art: 'pLonely' },
+             { t: 'Luncheon of the Boating Party', by: 'Pierre-Auguste Renoir', yr: 1881, file: 'Pierre-Auguste_Renoir_-_Luncheon_of_the_Boating_Party_-_Google_Art_Project.jpg', art: 'pFriends' },
+             { t: 'The Harvesters', by: 'Pieter Bruegel the Elder', yr: 1565, file: 'Pieter_Bruegel_the_Elder-_The_Harvesters_-_Google_Art_Project.jpg', art: 'pDance' },
+             { t: 'Woman with a Parasol', by: 'Claude Monet', yr: 1875, file: 'Claude_Monet_-_Woman_with_a_Parasol_-_Madame_Monet_and_Her_Son_-_Google_Art_Project.jpg', art: 'pFlowers' } ],
+        h: ['Look for a person who is alone.', 'Wen eats lunch alone. Find one person who looks very sad.'],
+        shown: 'Look at the man alone with his head in his hands. Tap it.',
+        yes: 'Yes! The man is alone. He holds his head in his hands. He looks very sad and lonely, like Wen at lunch.' },
       song: { q: 'Listen to the four songs. Which one sounds sad or lonely?',
         o: [ { t: 'Adagio for Strings', by: 'Samuel Barber', url: 'https://www.youtube.com/results?search_query=Samuel+Barber+Adagio+for+Strings' },
              { t: 'Happy', by: 'Pharrell Williams', url: 'https://www.youtube.com/results?search_query=Pharrell+Williams+Happy+official' },
              { t: 'Spring (The Four Seasons)', by: 'Antonio Vivaldi', url: 'https://www.youtube.com/results?search_query=Vivaldi+Four+Seasons+Spring' },
              { t: 'Can\u2019t Stop the Feeling!', by: 'Justin Timberlake', url: 'https://www.youtube.com/results?search_query=Justin+Timberlake+Can%27t+Stop+the+Feeling+official' } ],
         h: ['Listen to the start of each song. Is it fast and happy, or slow and quiet?', 'Sad music is often slow and quiet. Listen for slow violins.'],
+        shown: 'Listen to the slow, quiet music. Tap it.',
         yes: 'Yes! This music is slow and quiet. It sounds sad and lonely, like Wen.' }
     },
 
@@ -253,7 +260,7 @@
     [L.BIG].concat(L.QS).forEach(function (q) { add(q.q); add(q.st); if (q.hint) add(q.hint); });
     L.BANK.forEach(function (g) { add(g.t); g.w.forEach(add); });
     add(L.SAME.q); L.SAME.o.forEach(add); add(L.SAME.think);
-    ['art', 'song'].forEach(function (k) { var C = L.CONNECT[k]; add(C.q); C.o.forEach(function (o) { add(o.t); }); C.h.forEach(add); add(C.yes); });
+    ['art', 'song'].forEach(function (k) { var C = L.CONNECT[k]; add(C.q); C.o.forEach(function (o) { add(o.t); }); C.h.forEach(add); add(C.shown); add(C.yes); });
     L.LOOK.see.forEach(add); L.LOOK.won.forEach(add); add(L.LOOK.think);
     Object.keys(L.DIR).forEach(function (k) { add(L.DIR[k]); });
     return out;
