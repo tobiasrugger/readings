@@ -17,7 +17,7 @@
    /readings/autonote/autonote.js, worked out from the student's own reel_tests rows. Keep TB_ON['101'].eps
    in step with EPS in autonote.js. Preview every student: https://tobiasrugger.github.io/readings/autonote/dashboard.html */
 var TB_ON = {
-  '101': { title: 'Story Reel 3 and Story Reel 4', eps: [3, 4] },
+  '101': { title: 'Story Reel 2 and Story Reel 3', eps: [2, 3] },   /* Dec 9: was 3 + 4; Toby's Classroom post is 2 */
   '103': { title: 'The Landlady' }
 };
 (function(){

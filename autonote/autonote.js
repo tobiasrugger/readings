@@ -15,7 +15,7 @@
 
    TO CHANGE THE EPISODES: edit EPS. Keep it in step with TB_ON['101'].eps in student/testbanner.js. */
 (function(){
-var EPS=[3,4];
+var EPS=[2,3];   /* Dec 9 10:12: Toby — this round is Story Reel 2 + 3 (what Classroom says) */
 var NEXT_URL='/readings/talk/?story=reel05', NEXT_NAME='Story Reel 5: get ready to talk', NEXT_EP=5;
 
 /* Hand-translated (no translator quota). Priority languages this year; any other language shows English only. */
