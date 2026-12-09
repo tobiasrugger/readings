@@ -72,6 +72,7 @@
  "sept11",
  "sept11-easy",
  "shades",
+ "skill-practice",
  "songs",
  "speaking",
  "stand-by-me",

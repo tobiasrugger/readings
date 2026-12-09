@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Practice · dashboard</title>
+<script src="/readings/icon.js" data-teacher></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* skill-practice/dashboard.html — T-574 (Dec 2026). One row per student, one column per station.
+   Reads verb_practice rows with unit='skill' (activity = skill-<station id>); the whole page state is in detail.work. */
+:root{--ink:#2b2233;--pu:#864D9E;--gr:#1f8a5b;--mut:#6d6377}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,Arial,sans-serif;background:#fff8ec;color:var(--ink)}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--pu);color:#fff;border-bottom:4px solid var(--ink)}
+header h1{margin:0;font-size:22px}
+.btn{font:inherit;font-weight:800;font-size:14px;padding:6px 10px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);text-decoration:none;cursor:pointer}
+select{font:inherit;padding:5px;border:2px solid var(--ink);border-radius:8px}
+main{padding:14px 16px}
+.box{background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 rgba(43,34,51,.2);padding:12px 14px;margin:0 0 14px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1.5px solid #cfc6d8;padding:5px 7px;text-align:center;white-space:nowrap}
+th{background:#f3ecf7}
+td.nm{text-align:left;font-weight:800}
+td.c{cursor:pointer}
+.hi{background:#dff3e6}.md{background:#fff2c9}.lo{background:#fde0dc}.none{color:#aaa}
+.det{text-align:left;white-space:normal;background:#fbf8ff}
+.det ul{margin:4px 0;padding-left:18px}
+.det li{margin:2px 0}
+.x{color:#b03a2e;font-weight:800}
+.small{color:var(--mut);font-size:13px}
+#gate{position:fixed;inset:0;background:rgba(43,34,51,.6);display:flex;align-items:center;justify-content:center}
+#gate div{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:18px}
+</style>
+</head>
+<body>
+<div id="gate"><div><b>Password</b><br><input id="pw" type="password" style="font:inherit;padding:6px;margin:8px 0"> <button class="btn" id="go">Open</button></div></div>
+<header>
+  <a class="btn" id="gal04-back" href="/readings/dashboards/">&larr; All dashboards</a>
+  <h1>Skill Practice</h1>
+  <label>Period <select id="per"><option value="">All</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+  <button class="btn" id="reload">&#8635; Reload</button>
+  <a class="btn" href="./" target="_blank">Student list of skills &#8599;</a>
+</header>
+<main>
+  <div class="box"><p class="small" style="margin:0">Each cell = points / max for that skill (every item solved counts, any try). <b>✓</b> = turned in. Tap a cell to see the items the student missed (wrong picks and typed fixes) and whether the answer had to be shown. The last box lists the hardest items per skill.</p></div>
+  <div class="box"><table id="tbl"></table></div>
+  <div class="box" id="hard"></div>
+</main>
+<script>
+(function(){
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var ST=[['has-have','has / have'],['verb-s','he/she + -s'],['am-is-are','am / is / are'],['a-an','a / an'],['on-at-in','on / at / in']];
+var TA=['jiahao','hager'];  /* Period 5 TAs: never listed */
+var ITEMS={}; /* station -> {id: text} from st/*.js */
+var ROWS=[], OPEN='';
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function key(e){return String(e||'').toLowerCase().split('@')[0];}
+function H(){return {apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};}
+$('go').onclick=function(){ if($('pw').value==='galileo2026'){ try{sessionStorage.setItem('dash_ok','1');}catch(e){} $('gate').style.display='none'; load(); } };
+$('pw').addEventListener('keydown',function(e){ if(e.key==='Enter') $('go').click(); });
+try{ if(sessionStorage.getItem('dash_ok')==='1'){ $('gate').style.display='none'; } }catch(e){}
+$('per').onchange=render; $('reload').onclick=load;
+/* item text from each station file */
+function loadItems(){ return Promise.all(ST.map(function(s){ return fetch('st/'+s[0]+'.js').then(function(r){return r.text();}).then(function(src){
+  try{ var box={REEL:{sceneSVG:function(){return '';}}}; var f=new Function('REEL',src+';return {GRAM:GRAM,FIX:FIX,LISTEN:LISTEN,READ:READ};'); var o=f(box.REEL); var m={};
+    o.GRAM.forEach(function(x){m[x.id]={t:x.q,k:'Grammar',a:x.opts[x.a]};}); o.FIX.forEach(function(x){m[x.id]={t:x.s,k:'Fix'};}); o.LISTEN.forEach(function(x){m[x.id]={t:x.q+' (heard: '+x.say+')',k:'Listen',a:x.opts[x.a]};}); o.READ.forEach(function(x){m[x.id]={t:x.t,k:'Read'};});
+    ITEMS[s[0]]=m; }catch(e){ ITEMS[s[0]]={}; } }); })); }
+function load(){
+  $('tbl').innerHTML='<tr><td>Loading…</td></tr>';
+  loadItems().then(function(){ return fetch(SUPA_URL+'/rest/v1/verb_practice?unit=eq.skill&select=email,name,period,activity,correct,total,turned_in,detail,updated_at&order=updated_at.desc',{headers:H()}); })
+  .then(function(r){ if(!r.ok) return r.text().then(function(t){throw new Error(t);}); return r.json(); })
+  .then(function(rows){ ROWS=rows||[]; render(); })
+  .catch(function(e){ $('tbl').innerHTML='<tr><td>Could not load: '+esc(e.message)+'</td></tr>'; });
+}
+function students(){
+  var by={}, p=$('per').value;
+  ROWS.forEach(function(r){ var k=key(r.email); if(TA.some(function(t){return k.indexOf(t)===0;})&&String(r.period)==='5') return; if(p&&String(r.period)!==p) return;
+    var s=by[k]||(by[k]={k:k,name:r.name,period:r.period,st:{}}); var sid=String(r.activity).replace(/^skill-/,''); if(!s.st[sid]) s.st[sid]=r; });
+  return Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return (String(a.period)+a.name).localeCompare(String(b.period)+b.name);});
+}
+function misses(r){ var w=(r.detail&&r.detail.work)||{}, out=[];
+  Object.keys(w.ans||{}).forEach(function(id){ var a=w.ans[id]; if(!a) return; var wrong=(a.misses||[]).concat(a.fixTries?[]:[]); if((a.tries||0)>1||a.shown||wrong.length) out.push({id:id,a:a}); });
+  return out; }
+function render(){
+  var list=students();
+  var h='<tr><th>Student</th><th>P</th>'+ST.map(function(s){return '<th>'+esc(s[1])+'</th>';}).join('')+'</tr>';
+  if(!list.length) h+='<tr><td colspan="'+(ST.length+2)+'" class="small">Nothing saved yet.</td></tr>';
+  list.forEach(function(s){
+    h+='<tr><td class="nm">'+esc(s.name)+'</td><td>'+esc(s.period)+'</td>'+ST.map(function(st){ var r=s.st[st[0]]; if(!r) return '<td class="none">—</td>';
+      var p=r.total?r.correct/r.total:0, cls=p>=.85?'hi':p>=.6?'md':'lo';
+      return '<td class="c '+cls+'" data-k="'+s.k+'|'+st[0]+'">'+r.correct+'/'+r.total+(r.turned_in?' ✓':'')+'</td>'; }).join('')+'</tr>';
+    ST.forEach(function(st){ if(OPEN===s.k+'|'+st[0]&&s.st[st[0]]) h+='<tr><td colspan="'+(ST.length+2)+'" class="det">'+detail(s.st[st[0]],st)+'</td></tr>'; });
+  });
+  $('tbl').innerHTML=h; hardest();
+}
+function itemText(st,id){ var m=ITEMS[st]||{}; return m[id]||{t:id,k:''}; }
+function detail(r,st){
+  var w=(r.detail&&r.detail.work)||{}, ms=misses(r), when=new Date(r.updated_at).toLocaleString();
+  var h='<b>'+esc(st[1])+'</b> · last saved '+esc(when)+' · language '+esc((r.detail&&r.detail.lang)||'—')+(w.log&&w.log.leaves?' · left the tab '+w.log.leaves+'×':'');
+  if(!ms.length) return h+'<p>No misses. 🎉</p>';
+  h+='<ul>'+ms.map(function(m){ var it=itemText(st[0],m.id), a=m.a;
+    var picks=(a.misses||[]).map(esc).join(', '), edits=(a.history||[]).map(function(h){ try{ var o=JSON.parse(h); return Object.keys(o).map(function(k){return esc(o[k]);}).join(' + '); }catch(e){ return ''; } }).filter(Boolean).join(' → ');
+    return '<li><span class="small">'+esc(it.k)+'</span> '+esc(it.t)+' — '+(a.tries||0)+' tries'+(picks?' · <span class="x">picked: '+picks+'</span>':'')+(it.a?' · right: <b>'+esc(it.a)+'</b>':'')+(edits?' · typed: '+edits:'')+(a.shown?' · <b>answer shown</b>':'')+(a.done?'':' · <i>not finished</i>')+'</li>'; }).join('')+'</ul>';
+  return h;
+}
+function hardest(){
+  var h='<b>Hardest items (most students missed at least once)</b>';
+  ST.forEach(function(st){ var c={}, n=0;
+    ROWS.forEach(function(r){ if(String(r.activity)!=='skill-'+st[0]) return; n++; misses(r).forEach(function(m){ c[m.id]=(c[m.id]||0)+1; }); });
+    var top=Object.keys(c).sort(function(a,b){return c[b]-c[a];}).slice(0,4);
+    h+='<p style="margin:8px 0 2px"><b>'+esc(st[1])+'</b> <span class="small">('+n+' students)</span></p>'+(top.length?'<ul style="margin:0">'+top.map(function(id){ var it=itemText(st[0],id); return '<li>'+c[id]+' × <span class="small">'+esc(it.k)+'</span> '+esc(it.t)+'</li>'; }).join('')+'</ul>':'<span class="small">—</span>');
+  });
+  $('hard').innerHTML=h;
+}
+$('tbl').addEventListener('click',function(e){ var c=e.target.closest('[data-k]'); if(!c) return; var k=c.getAttribute('data-k'); OPEN=OPEN===k?'':k; render(); });
+if($('gate').style.display==='none') load();
+})();
+</script>
+</body>
+</html>

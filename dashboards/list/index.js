@@ -79,6 +79,7 @@ window.DASHBOARD_FILES = [
   'sept11',
   'shelves',
   'simple',
+  'skill-practice',
   'skills',
   'songs',
   'spell',
