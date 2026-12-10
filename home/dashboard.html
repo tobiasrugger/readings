@@ -129,6 +129,11 @@ a.nowon{font-weight:900;color:#1d4f91;text-decoration:underline}
 #msgp input,#msgp select{width:100%;font:inherit;border:2px solid #22302b;border-radius:8px;padding:4px 8px}
 #msgp .row2{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
 #msgp .err{margin-top:6px}
+#msgp #mpRes{max-height:220px;overflow:auto}
+#msgp .mpr{display:block;width:100%;text-align:left;font:inherit;border:1.5px solid #22302b;background:#fff;border-radius:8px;padding:4px 8px;margin-top:4px;cursor:pointer}
+#msgp .mpr:hover{background:#fff4c2}
+#msgp label.pinl{font-size:.88rem;font-weight:800;background:#eef6ff;border:2px solid #1d4f91;border-radius:8px;padding:5px 8px;margin-top:8px}
+#msgp label.pinl input{width:auto;margin-right:4px}
 .ntags{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px}
 .ntag{font:inherit;font-size:.76rem;font-weight:800;border:1.5px solid #b3261e;background:#fde3df;color:#7a1f12;border-radius:999px;padding:0 7px;cursor:pointer;line-height:1.5}
 .ntag.grn{border-color:#1f7a4d;background:#dff3e6;color:#14532d}
@@ -520,39 +525,95 @@ var MSG={},OFF={},MP=null;
 function loadMsgs(){return soft(get('teacher_msgs?select=id,student,text,href,title,created_at,seen_at,done_at&created_at=gte.'+encodeURIComponent(iso(pacificMidnight()))+'&order=created_at.desc&limit=1000')).then(function(rows){
   if(rows==null){OK.msg=false;return;}OK.msg=true;MSG={};rows.forEach(function(m){var u=canon(m.student);if(!MSG[u])MSG[u]=m;});});}
 function msgBtn(u,p,ctx,gk){var m=MSG[u],st='';
-  if(m){var t=clock(Date.parse(m.created_at));st=m.done_at?'<span class="mst go">📣 '+t+' · went there ✓</span>':m.seen_at?'<span class="mst seen">📣 '+t+' · seen '+clock(Date.parse(m.seen_at))+' ✓</span>':'<span class="mst">📣 '+t+' · not seen yet</span>';}
+  if(m){var t=clock(Date.parse(m.created_at));st=m.done_at?'<span class="mst go">📣 '+t+' · went there ✓</span>':m.seen_at?'<span class="mst seen">📣 '+t+' · seen '+clock(Date.parse(m.seen_at))+' ✓</span>':'<span class="mst">📣 '+t+' · not seen yet</span>';if(m.pinned)st=st.replace('</span>',' · 📌 on Assignments</span>');}
   return '<button type="button" class="msgb" data-msg="'+esc(u)+'" data-p="'+esc(p)+'" data-ctx="'+ctx+'" data-g="'+esc(gk||'')+'" title="Send this student a message on their screen">📣</button>'+st;}
 function msgTargets(p){var out=[],have={};
-  testGroups().forEach(function(g){if(runningIn(g,p)&&!have[g.href]){have[g.href]=1;out.push({href:g.href,title:testShort(g),test:g.k});}});
-  PUSH.forEach(function(x){if(String(x.period)!==p&&x.period!=='all')return;var h=String(x.href||'').replace(/^https?:\/\/[^/]+/,'');if(!h||have[h])return;have[h]=1;out.push({href:h,title:x.title||titleOf(slugOf(h))});});
+  testGroups().forEach(function(g){if(runningIn(g,p)&&!have[g.href]){have[g.href]=1;out.push({href:g.href,title:testShort(g),test:g.k,pushed:1});}});
+  PUSH.forEach(function(x){if(String(x.period)!==p&&x.period!=='all')return;var h=String(x.href||'').replace(/^https?:\/\/[^/]+/,'');if(!h||have[h])return;have[h]=1;out.push({href:h,title:x.title||titleOf(slugOf(h)),pushed:1});});
   return out;}
+/* T-580 (Dec 10): the 📣 box can open ANY activity (the Push page catalog, loaded here on demand) or a pasted link,
+   and can pin it to these students' Assignments page — the same one-student "extra" row the Teacher's Desk writes
+   (class_assignments area site, period 'extra', email, kind 'extra'). */
+var HCAT=null,HCAT_P=null;
+function loadCat(){if(HCAT_P)return HCAT_P;
+  HCAT_P=fetch('/readings/assign/catalog/index.js',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+    var m=/FILES\s*=\s*\[([\s\S]*?)\]/.exec(t),files=m?(m[1].match(/"([^"]+)"/g)||[]).map(function(s){return s.slice(1,-1);}):[];
+    window.__CATALOG_SPLIT=true;window.__CATALOG_LEGACY=true;window.CATALOG=[];
+    var srcs=['/readings/assign/catalog.js'].concat(files.map(function(f){return '/readings/assign/catalog/'+f+'.js';}),['/readings/assign/catalog/merge.js']);
+    return new Promise(function(res){var left=srcs.length;srcs.forEach(function(s){var e=document.createElement('script');e.src=s;e.async=false;
+      e.onload=e.onerror=function(){if(--left===0)res();};document.head.appendChild(e);});});
+  }).then(function(){HCAT=(window.CATALOG||[]).filter(function(e){return e&&e.p&&e.t;});return HCAT;})
+  .catch(function(){HCAT=[];return HCAT;});
+  return HCAT_P;}
+function pathOf(h){h=String(h||'').trim();var m=/^(?:https?:\/\/)?tobiasrugger\.github\.io(\/readings\/[^\s"'<>]*)$/i.exec(h);if(m)h=m[1];
+  if(/^readings\//.test(h))h='/'+h;return /^\/readings\/[^\s"'<>]*$/.test(h)?h:'';}
+function normP(h){return String(h||'').split('#')[0].split('?')[0].replace(/index\.html?$/,'').replace(/([^/])$/,'$1/');}
+function catTitle(h){var n=normP(h),q=String(h).split('#')[0].split('?')[1],a=null;(HCAT||[]).forEach(function(e){if(!a&&normP(e.p)===n)a=e;});
+  var t=a?a.t:titleOf(slugOf(h));if(q&&/(^|&)mode=test\b/.test(q)&&!/test/i.test(t))t+=' (test)';return t;}
+function pinnedFor(p,h){return MP&&MP.tg.some(function(t){return t.href===h;});}
+function mpSet(sel){MP.sel=sel;var pin=$('mpPin'),pl=$('mpPinL'),tx=$('mpTx');
+  $('mpPick').innerHTML=sel?'<span class="chip grn">✓ '+esc(sel.title)+'</span> <span class="small mut">'+esc(sel.href)+'</span>':'';
+  if(sel&&!sel.pushed){pl.style.display='';pin.checked=true;}else{pl.style.display='none';pin.checked=false;}
+  if(tx&&(/^Please go to /.test(tx.value)||!tx.value))tx.value=sel?'Please go to '+sel.title+(/[.?!]$/.test(sel.title)?'':'.'):'';}
+function mpFind(){var q=$('mpQ').value.trim(),box=$('mpRes');
+  if(!q){box.innerHTML='';return;}
+  var link=pathOf(q);
+  if(link){box.innerHTML='';mpSet({href:link,title:catTitle(link),pushed:pinnedFor(MP.p,link)});return;}
+  if(/^https?:\/\//i.test(q)||/\.(com|org|edu)\b/i.test(q)){box.innerHTML='<p class="err" style="margin:4px 0">Only our own pages can be sent: https://tobiasrugger.github.io/readings/…</p>';return;}
+  if(!HCAT){box.innerHTML='<p class="small mut">Loading the activity list…</p>';loadCat().then(mpFind);return;}
+  var ws=q.toLowerCase().split(/\s+/),hits=HCAT.filter(function(e){var s=(e.t+' '+e.p+' '+(e.g||'')).toLowerCase();return ws.every(function(w){return s.indexOf(w)>=0;});}).slice(0,8);
+  box.innerHTML=hits.length?hits.map(function(e,i){return '<button type="button" class="mpr" data-i="'+i+'"><b>'+esc(e.t)+'</b> <span class="small mut">'+esc(e.p)+'</span></button>';}).join(''):'<p class="small mut" style="margin:4px 0">Nothing found. You can also paste the page’s link.</p>';
+  [].forEach.call(box.querySelectorAll('.mpr'),function(b){b.onclick=function(){var e=hits[+b.dataset.i];box.innerHTML='';$('mpQ').value=e.t;mpSet({href:e.p,title:e.t,pushed:pinnedFor(MP.p,e.p)});};});}
 function msgOpen(us,p,gk,ctx){
   var tg=msgTargets(p),def=0;
   if(gk){tg.forEach(function(t,i){if(t.test===gk)def=i;});}
   else if(us.length===1){var u=us[0],first=null;PUSH.forEach(function(x){if(first)return;if(String(x.period)!==p&&x.period!=='all')return;var sl=slugOf(x.href);var c=(GB[u]||{})[sl];if(!c||(c.pct==null?!c.completion:+c.pct<70))first=String(x.href||'').replace(/^https?:\/\/[^/]+/,'');});
     tg.forEach(function(t,i){if(t.href===first)def=i;});}
-  MP={us:us,p:p};
+  MP={us:us,p:p,tg:tg,sel:null};
   var names=us.map(function(u){return esc(nm(u));}).join(', ');
-  var t0=tg[def],txt=t0?'Please go to '+t0.title+'.':'';
   $('msgp').innerHTML='<h3>📣 Message on their screen</h3><div class="to"><b>To:</b> '+names+'</div>'+
-    '<label for="mpTo">Go-there button opens</label><select id="mpTo">'+tg.map(function(t,i){return '<option value="'+i+'"'+(i===def?' selected':'')+'>'+esc(t.title)+'</option>';}).join('')+'<option value="-1"'+(tg.length?'':' selected')+'>(no button, just the message)</option></select>'+
-    '<label for="mpTx">Message</label><input id="mpTx" maxlength="200" value="'+esc(txt)+'" autocomplete="off">'+
+    '<label for="mpTo">Go-there button opens</label><select id="mpTo">'+
+      (tg.length?'<optgroup label="Pushed to Period '+esc(p)+' / running now">'+tg.map(function(t,i){return '<option value="'+i+'"'+(i===def?' selected':'')+'>'+esc(t.title)+'</option>';}).join('')+'</optgroup>':'')+
+      '<option value="x"'+(tg.length?'':' selected')+'>🔎 Any activity, or paste a link…</option><option value="-1">(no button, just the message)</option></select>'+
+    '<div id="mpX" style="display:none"><input id="mpQ" placeholder="Search: reel 5, landlady, verbs… or paste https://tobiasrugger.github.io/readings/…" autocomplete="off"><div id="mpRes"></div></div>'+
+    '<div id="mpPick" style="margin-top:4px"></div>'+
+    '<label id="mpPinL" class="pinl" style="display:none"><input type="checkbox" id="mpPin"> 📌 Also put it on '+(us.length===1?'their':'these students’')+' Assignments page (only '+(us.length===1?'this student':'these '+us.length)+', not the whole period)</label>'+
+    '<label for="mpTx">Message</label><input id="mpTx" maxlength="200" value="" autocomplete="off">'+
     '<p class="small mut" style="margin:4px 0 0">They see it within about 30 seconds on any of our pages, in English and their language, with a Go there button. Enter sends.</p>'+
     '<div class="err" id="mpErr"></div><div class="row2"><button type="button" class="btn" id="mpNo">Cancel</button><button type="button" class="btn go" id="mpGo">Send</button></div>';
-  $('msgp').classList.add('on');MP.tg=tg;
-  $('mpTo').onchange=function(){var t=tg[+this.value];var tx=$('mpTx');if(t&&(/^Please go to /.test(tx.value)||!tx.value))tx.value='Please go to '+t.title+'.';};
+  $('msgp').classList.add('on');
+  function onTo(){var v=$('mpTo').value;$('mpX').style.display=v==='x'?'':'none';
+    if(v==='x'){mpSet(null);$('mpQ').value='';$('mpRes').innerHTML='';loadCat();setTimeout(function(){$('mpQ').focus();},0);}
+    else if(v==='-1')mpSet(null);else mpSet(tg[+v]);}
+  $('mpTo').onchange=onTo;onTo();
+  $('mpQ').oninput=mpFind;
+  $('mpQ').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();var b=$('mpRes').querySelector('.mpr');if(b)b.click();else mpFind();}if(e.key==='Escape')msgClose();};
   $('mpNo').onclick=msgClose;$('mpGo').onclick=msgSend;
   $('mpTx').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();msgSend();}if(e.key==='Escape')msgClose();};
-  var i=$('mpTx');i.focus();try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}
+  if($('mpTo').value!=='x'){var i=$('mpTx');i.focus();try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}}
 }
 function msgClose(){$('msgp').classList.remove('on');MP=null;}
-function msgSend(){if(!MP)return;var t=MP.tg[+$('mpTo').value],tx=$('mpTx').value.trim();
+function msgSend(){if(!MP)return;var t=MP.sel,tx=$('mpTx').value.trim(),pin=t&&!t.pushed&&$('mpPin').checked;
+  if($('mpTo').value==='x'&&!t){$('mpErr').textContent='Pick an activity from the list, or paste a link.';return;}
   if(!tx&&!t){$('mpErr').textContent='Type a message or pick a page.';return;}
-  var rows=MP.us.map(function(u){var pr=PRES[u],em=(pr&&pr[0]&&pr[0].email)||'';return {student:em?lp(em):u,period:MP.p,text:tx,href:t?t.href:null,title:t?t.title:null};});
-  $('mpGo').disabled=true;
-  fetch(SUPA_URL+'/rest/v1/teacher_msgs',{method:'POST',headers:H({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify(rows)})
-  .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
-  .then(function(saved){(saved||[]).forEach(function(m){var u=canon(m.student);MSG[u]=m;});msgClose();keepFocus(function(){var p=curPer();try{wClass(p);}catch(e){}if(TEST_ON)try{wTest(p);}catch(e){}});})
+  var who=MP.us.map(function(u){var pr=PRES[u],em=(pr&&pr[0]&&pr[0].email)||'';return {u:u,k:em?lp(em):u};});
+  var rows=who.map(function(w){return {student:w.k,period:MP.p,text:tx,href:t?t.href:null,title:t?t.title:null};});
+  $('mpGo').disabled=true;$('mpErr').textContent='';
+  var send=fetch(SUPA_URL+'/rest/v1/teacher_msgs',{method:'POST',headers:H({'Content-Type':'application/json',Prefer:'return=representation'}),body:JSON.stringify(rows)})
+    .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();});
+  var pinJob=!pin?Promise.resolve(0):get('class_assignments?area=eq.site&period=eq.extra&href=eq.'+encodeURIComponent(t.href)+'&or=(expires_at.is.null,expires_at.gt.'+encodeURIComponent(new Date().toISOString())+')&select=email')
+    .then(function(have){var got={};(have||[]).forEach(function(r){got[lp(r.email)]=1;});
+      var add=who.filter(function(w){return !got[w.k];});if(!add.length)return 0;
+      return fetch(SUPA_URL+'/rest/v1/class_assignments',{method:'POST',headers:H({'Content-Type':'application/json',Prefer:'return=minimal'}),
+        body:JSON.stringify(add.map(function(w){return {area:'site',period:'extra',email:w.k+'@sfusd.edu',kind:'extra',href:t.href,title:t.title,note:tx||null,expires_at:null};}))})
+        .then(function(r){if(!r.ok)throw new Error('pin '+r.status);return add.length;});})
+    .catch(function(e){return 'fail';});
+  Promise.all([send,pinJob]).then(function(res){var saved=res[0],pr=res[1];
+    (saved||[]).forEach(function(m){var u=canon(m.student);if(pin&&pr!=='fail')m.pinned=1;MSG[u]=m;});
+    if(pr==='fail'){$('mpGo').disabled=false;$('mpGo').textContent='Close';$('mpGo').onclick=msgClose;
+      $('mpErr').textContent='Message sent, but it could not be added to their Assignments page. Use ➕ Extra work on the Teacher’s Desk instead.';
+      keepFocus(function(){var p=curPer();try{wClass(p);}catch(e){}if(TEST_ON)try{wTest(p);}catch(e){}});return;}
+    msgClose();keepFocus(function(){var p=curPer();try{wClass(p);}catch(e){}if(TEST_ON)try{wTest(p);}catch(e){}});})
   .catch(function(e){$('mpGo').disabled=false;$('mpErr').textContent='Could not send ('+e.message+'). If this is new, run the teacher_msgs SQL first.';});
 }
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.msgb,.bulkmsg');if(!b)return;
