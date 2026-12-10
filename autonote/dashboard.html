@@ -32,6 +32,7 @@ td.c{white-space:nowrap}
 .chip{display:inline-block;border-radius:7px;padding:0 5px;font-weight:900;border:2px solid;font-size:.82rem;white-space:nowrap}
 .s-turned{background:#e0f2e8;border-color:var(--g);color:#0f4d2f}
 .s-full{background:#fff4d6;border-color:var(--y);color:#7a4d00}
+.s-roll{background:#e8f0ff;border-color:#1d4f91;color:#1d4f91}
 .s-part{background:#fff4d6;border-color:var(--y);color:#7a4d00}
 .s-open,.s-none{background:#fbe7ea;border-color:var(--r);color:#7a1f31}
 .pct{font-size:.8rem;color:#444;font-weight:800;margin-left:4px;white-space:nowrap}
@@ -133,7 +134,7 @@ async function load(){
     var cnt={both:0,one:0,work:0,none:0}, out=[];
     stu.forEach(function(s){
       var mine=by[lp(s.email)]||[], ex={views:vby[lp(s.email)]||[]}, p=GAL_AUTONOTE.plan(mine,ex);
-      var se=epOf(p.step.url), npush=!!(se&&!PP[se]&&!((PX[lp(s.email)]||{})[se]));   /* T-582: next step is a page not pushed to them */
+      var se=epOf(p.step.url), npush=!!(se&&!PP[se]&&!((PX[lp(s.email)]||{})[se]));   /* T-582/T-585: next step is a Story Check not pushed yet = rolling out as each student finishes (Toby, Dec 10) */
       var nT=p.eps.filter(function(x){return x.test.state==='turned';}).length;
       var any=p.eps.some(function(x){return x.prac.d>0||x.test.d>0;});
       var cls=nT===p.eps.length?'ok':any?'mid':'need';
@@ -143,7 +144,7 @@ async function load(){
       out.push({cls:cls,html:'<tr class="'+cls+'"><td class="nm" title="'+esc(lp(s.email))+'"><b>'+esc(s.name||lp(s.email))+'</b><br><span class="mut">'+esc(lp(s.email))+'</span></td>'+
         '<td class="c">'+eps3.map(function(e){var n=+e.slice(2),pe=p.eps.filter(function(x){return x.n===n;})[0],w=pe?pe.watch:GAL_AUTONOTE.seen(ex.views,n);return '<span class="chip s-'+(w==='done'?'turned':w==='part'?'part':'none')+'" title="Story Reel '+n+'">'+n+(w==='done'?' ✓':w==='part'?' ◐':' ○')+'</span>';}).join(' ')+'</td>'+
         tds+
-        '<td class="c">'+ext+'</td><td class="msg"><span class="mt" title="'+esc(p.step.en)+'">'+(p.step.url?'<a href="'+esc(p.step.url)+'" target="_blank" rel="noopener" title="Open the page they will open">↗</a> ':'')+esc(p.step.en)+'</span>'+(npush?' <span class="chip s-part" title="The box sends them here, but you have not pushed it to Period '+esc(per)+' or to them">⚠ not pushed to P'+esc(per)+'</span>':'')+'</td></tr>'});
+        '<td class="c">'+ext+'</td><td class="msg"><span class="mt" title="'+esc(p.step.en)+'">'+(p.step.url?'<a href="'+esc(p.step.url)+'" target="_blank" rel="noopener" title="Open the page they will open">↗</a> ':'')+esc(p.step.en)+'</span>'+(npush?' <span class="chip s-roll" title="Rolling out: only students who finished the Story Check before it are sent here. It is not pushed to Period '+esc(per)+', so it is not on their Assignments list or in the gradebook yet.">🔓 unlocked for them (not pushed)</span>':'')+'</td></tr>'});
     });
     $('hdr').innerHTML='<th>Student</th><th>Watched '+eps3.map(function(e){return +e.slice(2);}).join(' · ')+'</th>'+GAL_AUTONOTE.EPS.map(function(n){return '<th>Reel '+n+' practice</th><th>Reel '+n+' TEST</th>';}).join('')+'<th>Bonus 🔓</th><th>Message they see now</th>';
     var NC=GAL_AUTONOTE.EPS.length*2+4;
