@@ -124,6 +124,49 @@ function plan(rows,extra){
   step.en=fill(T[step.k].en,step);
   return {eps:eps,step:step,allDone:step.k==='ALLX'};
 }
+
+/* T-586 (Dec 10, Toby): an unlocked Story Check goes on THAT student's Assignments list (and so into their grade), not
+   the whole period's. Same row the Teacher's Desk writes for one student: class_assignments area 'site', period 'extra',
+   email, kind 'extra'. Unlocked = the student has reached that episode on the path (or started its checks). Only episodes
+   NEVER pushed to their period (or 'all'), even a cleared push, and not yet finished (test turned in) are pinned; practice and test are pinned as two assignments (T-520).
+   Never called from teacher view of a student page. Nothing is ever removed here. */
+var SB_URL='https://lhmwtfyceilgndpygivj.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+function unlocked(p){
+  var s=p&&p.step||{}, past=!s.n&&!!p, out=[];
+  (p&&p.eps||[]).forEach(function(x){
+    var on=past||x.prac.state!=='none'||x.test.state!=='none'||(s.n&&x.n<=s.n);
+    if(on&&x.test.state!=='turned') out.push(x.n); });   /* finished ones never need a new row */
+  return out;
+}
+function epKey(href){ var h=String(href||''), m=/\/readings\/reel-test\/(ep\d+)(?:-(practice|test))?\/?(?:index\.html)?(\?[^#]*)?/.exec(h);
+  if(!m) return ''; return m[1]+'-'+(m[2]||(/[?&]mode=test\b/.test(m[3]||'')?'test':'practice')); }
+var PINNED={};
+function hdr(x){ var h={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}; for(var k in (x||{}))h[k]=x[k]; return h; }
+/* email = the student's sign-in email; period = '1'..'7'; eps = episode numbers to pin. Resolves to the number added. */
+function pin(email,period,eps){
+  var lp=String(email||'').toLowerCase().split('@')[0]; if(!lp||!eps||!eps.length) return Promise.resolve(0);
+  var want=[]; eps.forEach(function(n){ var e=ep(n);
+    want.push({k:e+'-practice',href:'/readings/reel-test/'+e+'/',title:'TEST PRACTICE: Story Check '+n});
+    want.push({k:e+'-test',href:'/readings/reel-test/'+e+'/?mode=test',title:'TEST: Story Check '+n}); });
+  want=want.filter(function(w){ return !PINNED[lp+'|'+w.k]; });
+  if(!want.length) return Promise.resolve(0);
+  var now=encodeURIComponent(new Date().toISOString()), live='&or=(expires_at.is.null,expires_at.gt.'+now+')';
+  var both=encodeURIComponent(lp+'@s.sfusd.edu')+','+encodeURIComponent(lp+'@sfusd.edu');
+  var per=String(period||'').replace(/[^0-9]/g,'');
+  return Promise.all([
+    fetch(SB_URL+'/rest/v1/class_assignments?area=eq.site&period=in.(all'+(per?','+per:'')+')&select=href',{headers:hdr()})   /* ever pushed to the period (even cleared) = Toby's call, never re-added */.then(function(r){ return r.ok?r.json():null; }),
+    fetch(SB_URL+'/rest/v1/class_assignments?area=eq.site&period=eq.extra&email=in.('+both+')'+live+'&select=href',{headers:hdr()}).then(function(r){ return r.ok?r.json():null; })
+  ]).then(function(rs){
+    if(rs[0]===null||rs[1]===null) return 0;   /* can't see what's there: add nothing */
+    var have={}; rs[0].concat(rs[1]).forEach(function(r){ var k=epKey(r.href); if(k)have[k]=1; });
+    var add=want.filter(function(w){ if(have[w.k]){ PINNED[lp+'|'+w.k]=1; return false; } return true; });
+    if(!add.length) return 0;
+    return fetch(SB_URL+'/rest/v1/class_assignments',{method:'POST',headers:hdr({'Content-Type':'application/json',Prefer:'return=minimal'}),
+      body:JSON.stringify(add.map(function(w){ return {area:'site',period:'extra',email:lp+'@sfusd.edu',kind:'extra',href:w.href,title:w.title,
+        note:'Unlocked: you finished the Story Check before this one.',expires_at:null}; }))})
+      .then(function(r){ if(!r.ok) return 0; add.forEach(function(w){ PINNED[lp+'|'+w.k]=1; }); return add.length; });
+  }).catch(function(){ return 0; });
+}
 function tr(k,lang,v){ var s=(T[k]||{})[lang]; return s?fill(s,v||{}):''; }
 
 var CSS='#galAN{background:#fff;color:#1d2433;border:3px solid #1f7a4d;border-radius:14px;margin:12px auto 0;padding:12px 14px;max-width:700px;text-align:left;font-weight:700;box-shadow:0 3px 0 #0f4d2f}'+
@@ -153,5 +196,5 @@ function html(rows,lang,name,extra){
     (s.k==='ALLX'?'':'<div class="anhow"><b>&#129517; '+esc(T.HOW.en)+(tr('HOW',lang)?' · <span'+rtl+'>'+esc(tr('HOW',lang))+'</span>':'')+'</b><ol>'+how+'</ol></div>')+
   '</div>';
 }
-window.GAL_AUTONOTE={EPS:EPS,ready:ready,NEXT_EP:NEXT_EP,seen:seen,talked:talked,plan:plan,look:look,html:html,T:T,NEXT_URL:NEXT_URL};
+window.GAL_AUTONOTE={EPS:EPS,ready:ready,unlocked:unlocked,pin:pin,NEXT_EP:NEXT_EP,seen:seen,talked:talked,plan:plan,look:look,html:html,T:T,NEXT_URL:NEXT_URL};
 })();

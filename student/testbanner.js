@@ -79,6 +79,15 @@ var TB_ON = {
     return {title:t,url:a.getAttribute('href')};
   }
   var TODO_SIG='';
+  /* T-586: an unlocked Story Check goes on this student's own list (one-student push), so it counts in their grade.
+     Only the student's own session writes it — never teacher view. Then the list reloads to show it. */
+  function teacherView(){ try{ if(new URLSearchParams(location.search).get('view')==='teacher')return true; }catch(e){}
+    try{ return (typeof READ_ONLY!=='undefined'&&READ_ONLY)||(typeof TV_EMAIL!=='undefined'&&!!TV_EMAIL); }catch(e){ return false; } }
+  function autoPin(em){
+    var A=window.GAL_AUTONOTE; if(!A||!A.pin||STATE.course!=='101'||!EXTRA||teacherView())return;
+    var P=null; try{ P=A.plan(ROWS,EXTRA); }catch(e){ return; }
+    A.pin(em,STATE.per,A.unlocked(P)).then(function(n){ if(n&&typeof loadPushed==='function'){ try{ loadPushed(em); }catch(e){} } });
+  }
   function stuName(){ try{ return (typeof DATA!=='undefined'&&DATA&&DATA.student&&DATA.student.name)||''; }catch(e){ return ''; } }
 
   function link(href,en,k,done,cur){
@@ -173,6 +182,7 @@ var TB_ON = {
     try{
       var fresh=force||em!==STATE.key.split('|')[0];
       if(fresh) await load(em);
+      if(fresh) autoPin(em);   /* T-586 */
       if(fresh&&!STATE.per&&++TRIES.n<10){ STATE.key=''; draw(); return; }   /* no period yet: ask again next tick */
       STATE.key=key; draw();
     }

@@ -108,7 +108,7 @@ function cell(L,isTest,skip){
   var lab=L.state==='turned'?'✓':L.state==='full'?'⚠ not turned in':'◐ '+L.d+'/'+L.t;
   return '<span class="chip s-'+L.state+'">'+lab+'</span>'+(L.state==='turned'||isTest&&L.d?'<span class="pct" title="'+L.pts+' / '+L.max+'">'+pc+'%</span>':'');
 }
-var TIMER=null;
+var TIMER=null, PINS_ADDED=0;
 async function load(){
   var per=$('per').value; $('status').textContent='Loading…';
   try{
@@ -133,8 +133,15 @@ async function load(){
     var vby={}; (vw||[]).forEach(function(r){(vby[lp(r.email)]=vby[lp(r.email)]||[]).push(r);});
     var cnt={both:0,one:0,work:0,none:0}, out=[];
     stu.forEach(function(s){
+      var pinned=false;
       var mine=by[lp(s.email)]||[], ex={views:vby[lp(s.email)]||[]}, p=GAL_AUTONOTE.plan(mine,ex);
-      var se=epOf(p.step.url), npush=!!(se&&!PP[se]&&!((PX[lp(s.email)]||{})[se]));   /* T-582/T-585: next step is a Story Check not pushed yet = rolling out as each student finishes (Toby, Dec 10) */
+      var se=epOf(p.step.url), npush=!!(se&&!PP[se]&&!((PX[lp(s.email)]||{})[se]));
+      /* T-586: put every unlocked, unpushed Story Check on this student's own Assignments list (once; the student's page does the same) */
+      if(npush||GAL_AUTONOTE.unlocked(p).some(function(n){var e='ep'+(n<10?'0':'')+n;return !PP[e]&&!((PX[lp(s.email)]||{})[e]);})){
+        GAL_AUTONOTE.pin(s.email,per,GAL_AUTONOTE.unlocked(p)).then(function(k){ if(k){ PINS_ADDED+=k; } });
+        if(se&&!PP[se]){ (PX[lp(s.email)]=PX[lp(s.email)]||{})[se]=1; npush=false; pinned=true; }
+      }
+      if(se&&!PP[se]&&(PX[lp(s.email)]||{})[se]){ npush=false; pinned=true; }   /* T-582/T-585: next step is a Story Check not pushed yet = rolling out as each student finishes (Toby, Dec 10) */
       var nT=p.eps.filter(function(x){return x.test.state==='turned';}).length;
       var any=p.eps.some(function(x){return x.prac.d>0||x.test.d>0;});
       var cls=nT===p.eps.length?'ok':any?'mid':'need';
@@ -144,7 +151,7 @@ async function load(){
       out.push({cls:cls,html:'<tr class="'+cls+'"><td class="nm" title="'+esc(lp(s.email))+'"><b>'+esc(s.name||lp(s.email))+'</b><br><span class="mut">'+esc(lp(s.email))+'</span></td>'+
         '<td class="c">'+eps3.map(function(e){var n=+e.slice(2),pe=p.eps.filter(function(x){return x.n===n;})[0],w=pe?pe.watch:GAL_AUTONOTE.seen(ex.views,n);return '<span class="chip s-'+(w==='done'?'turned':w==='part'?'part':'none')+'" title="Story Reel '+n+'">'+n+(w==='done'?' ✓':w==='part'?' ◐':' ○')+'</span>';}).join(' ')+'</td>'+
         tds+
-        '<td class="c">'+ext+'</td><td class="msg"><span class="mt" title="'+esc(p.step.en)+'">'+(p.step.url?'<a href="'+esc(p.step.url)+'" target="_blank" rel="noopener" title="Open the page they will open">↗</a> ':'')+esc(p.step.en)+'</span>'+(npush?' <span class="chip s-roll" title="Rolling out: only students who finished the Story Check before it are sent here. It is not pushed to Period '+esc(per)+', so it is not on their Assignments list or in the gradebook yet.">🔓 unlocked for them (not pushed)</span>':'')+'</td></tr>'});
+        '<td class="c">'+ext+'</td><td class="msg"><span class="mt" title="'+esc(p.step.en)+'">'+(p.step.url?'<a href="'+esc(p.step.url)+'" target="_blank" rel="noopener" title="Open the page they will open">↗</a> ':'')+esc(p.step.en)+'</span>'+(pinned?' <span class="chip s-roll" title="Unlocked: on this student\'s Assignments list only (one-student push, like the Desk). It counts in their grade once they do it.">📌 on their Assignments</span>':'')+(npush?' <span class="chip s-roll" title="Rolling out: only students who finished the Story Check before it are sent here. It is not pushed to Period '+esc(per)+', so it is not on their Assignments list or in the gradebook yet.">🔓 unlocked for them (not pushed)</span>':'')+'</td></tr>'});
     });
     $('hdr').innerHTML='<th>Student</th><th>Watched '+eps3.map(function(e){return +e.slice(2);}).join(' · ')+'</th>'+GAL_AUTONOTE.EPS.map(function(n){return '<th>Reel '+n+' practice</th><th>Reel '+n+' TEST</th>';}).join('')+'<th>Bonus 🔓</th><th>Message they see now</th>';
     var NC=GAL_AUTONOTE.EPS.length*2+4;
