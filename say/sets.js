@@ -91,5 +91,9 @@ window.SAY_SETS={
     {k:'he', name:'He or I?', e:'\ud83d\udc64', items:['I play. She plays.','I study. He studies.','I practice. Mateo practices.','We solve. Jun solves.','They hang out. Amira hangs out.']},
     {k:'ask', name:'What do you do?', e:'\ud83d\udcac', items:['What do you do at school?','I play soccer and read books at school.','What else do you do at school?','I also hang out with friends and practice English.']},
     {k:'help', name:'Ask for help', e:'\ud83d\ude4b', items:['Don\u2019t be afraid to ask for help.','I don\u2019t understand the problem.','Can you help me, please?','Now I understand!','I do many things at school every day.']}
+  ] },
+  maam:{ title:'Ma\u2019am and Sir', back:'/readings/maam/', decks:[   /* T-589 */
+    {k:'words', name:'Words', e:'\ud83d\ude42', items:['ma\u2019am','madam','sir']},
+    {k:'say', name:'Say it', e:'\ud83d\udcac', items:['Thank you, ma\u2019am.','Yes, sir.','Excuse me, ma\u2019am.','Good morning, sir.','Excuse me, sir! You dropped this.']}
   ] }
 };

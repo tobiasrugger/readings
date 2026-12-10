@@ -51,6 +51,7 @@ window.DASHBOARD_FILES = [
   'landlady',
   'launch-plus',
   'manzanar',
+  'maam',
   'maus',
   'missed',
   'monkeyspaw',
