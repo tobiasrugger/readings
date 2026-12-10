@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate">
+<title>Recordings · every student voice</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* T-579 · readings/recordings/ — every student recording in one place: filter, sort, group, play one or play them all in a row. Reads only. */
+:root{--pine:#1b4332;--pine2:#2d6a4f;--paper:#f4f5f2;--ink:#1f2421;--muted:#5c6b62;--box:#2b3a31;--gold:#d4a017;--rust:#b5451b;--blue:#2f6fd6}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Nunito',system-ui,sans-serif;background:var(--paper);color:var(--ink);font-size:15px;line-height:1.45;padding-bottom:110px}
+#bar{background:var(--pine);color:#fff;padding:10px 16px 10px 150px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#bar .brand{font-weight:800;font-size:1.05rem}
+#bar a{color:#fff;font-weight:700;font-size:.85rem}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.muted{color:var(--muted)}
+.box{background:#fff;border:2px solid var(--box);border-radius:12px;box-shadow:0 3px 0 rgba(0,0,0,.14);padding:12px 14px;margin:0 0 14px}
+/* filters: small label on top of each control */
+#filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+#filters label{display:flex;flex-direction:column;font-size:.75rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;gap:3px}
+#filters select,#filters input{font:inherit;font-size:.92rem;font-weight:700;color:var(--ink);border:2px solid var(--box);border-radius:8px;padding:5px 8px;background:#fff;text-transform:none;letter-spacing:0}
+#filters input[type=search]{width:180px}
+button{font:inherit;font-weight:800;border:2px solid var(--box);background:#fff;border-radius:8px;padding:5px 12px;cursor:pointer}
+button.go{background:var(--pine2);color:#fff;border-color:var(--pine)}
+button:disabled{opacity:.45;cursor:default}
+#sum{font-weight:800;margin:4px 0 10px}
+/* list */
+.grp{background:#fff;border:2px solid var(--box);border-radius:12px;box-shadow:0 3px 0 rgba(0,0,0,.14);margin:0 0 14px;overflow:hidden}
+.grp h3{margin:0;background:var(--pine);color:#fff;padding:7px 12px;font-size:1rem;display:flex;gap:10px;align-items:center}
+.grp h3 small{font-weight:600;opacity:.85}
+.grp h3 button{margin-left:auto;font-size:.8rem;padding:2px 10px;background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.5)}
+.row{display:grid;grid-template-columns:44px minmax(150px,1.1fr) 52px minmax(170px,1.5fr) minmax(70px,.7fr) 118px 62px 30px;gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid #dfe4dd}
+.row:last-child{border-bottom:0}
+.row.now{background:#fff6d6;box-shadow:inset 6px 0 0 var(--gold)}
+.row .pl{width:36px;height:36px;border-radius:50%;padding:0;font-size:1rem;line-height:1}
+.row .nm{font-weight:800}.row .nm small{display:block;font-weight:600;color:var(--muted)}
+.row .per{color:var(--muted);font-weight:700}
+.row .act{font-weight:700}
+.row .part{color:#444}
+.row .when,.row .sz{color:var(--muted);font-size:.88rem}
+.row a.dl{text-decoration:none;font-size:1.05rem}
+.row.unk .nm{color:var(--rust)}
+@media(max-width:760px){.row{grid-template-columns:40px 1fr auto;}.row .per,.row .part,.row .sz,.row a.dl{display:none}.row .act{grid-column:2/4}.row .when{grid-column:2/4}}
+#more{display:block;margin:6px auto 0}
+/* player pinned to the bottom */
+#player{position:fixed;left:0;right:0;bottom:0;background:var(--pine);color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:3px solid var(--gold);z-index:20}
+#player .info{min-width:220px;flex:1}
+#player .info b{display:block;font-size:1rem}
+#player .info span{opacity:.85;font-size:.85rem}
+#player audio{height:36px;width:340px;max-width:100%}
+#player button{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.5)}
+#player label{font-size:.82rem;font-weight:700;display:flex;align-items:center;gap:4px}
+#player select{font:inherit;font-weight:700;border-radius:6px;padding:2px 4px}
+#warn{display:none;border-color:var(--rust)}
+#warn pre{background:#f7f1e7;border:1px solid #c9b99a;border-radius:8px;padding:8px;overflow:auto;font-size:.82rem}
+#gate{position:fixed;inset:0;background:var(--paper);display:flex;align-items:center;justify-content:center;z-index:50}
+#gate .box{width:300px}
+#gate input{font:inherit;width:100%;margin:6px 0 10px;padding:7px;border:2px solid var(--box);border-radius:8px}
+</style>
+<script src="/readings/grade04.js"></script>
+<script src="/readings/recordings/rec.js"></script>
+</head>
+<body>
+<div id="gate"><div class="box"><h2 style="margin:0 0 4px">🎤 Recordings</h2><div class="muted" style="font-size:.85rem">Dashboard password</div><input id="pw" type="password"><button class="go" style="width:100%" id="pwGo">Open</button><div id="pwErr" style="color:var(--rust);font-size:.85rem;margin-top:6px"></div></div></div>
+<div id="bar"><span class="brand">🎤 Recordings · every student voice</span><span style="flex:1"></span><a href="https://tobiasrugger.github.io/readings/studentdata/">One page per student ↗</a></div>
+<main>
+<div class="box">
+ <div id="filters">
+  <label>Period<select id="fPer"><option value="">All periods</option></select></label>
+  <label>Student<select id="fStu"><option value="">All students</option></select></label>
+  <label>Activity<select id="fAct"><option value="">All activities</option></select></label>
+  <label>Part<select id="fPart"><option value="">All parts</option></select></label>
+  <label>From<input type="date" id="fFrom"></label>
+  <label>To<input type="date" id="fTo"></label>
+  <label>Search<input type="search" id="fQ" placeholder="name, activity, part"></label>
+  <label>Sort<select id="fSort">
+   <option value="new">Newest first</option><option value="old">Oldest first</option>
+   <option value="roster">Roster order</option><option value="az">Student A–Z</option>
+   <option value="act">Activity</option><option value="big">Longest first</option></select></label>
+  <label>Group<select id="fGrp"><option value="">No groups</option><option value="stu">By student</option><option value="act">By activity</option><option value="day">By day</option></select></label>
+  <label>Each student<select id="fLast"><option value="">Every take</option><option value="last">Last take only</option></select></label>
+  <button id="reset">Clear</button>
+ </div>
+</div>
+<div class="box" id="warn"></div>
+<div id="sum" class="muted">Loading…</div>
+<div id="list"></div>
+<button id="more" style="display:none"></button>
+</main>
+<div id="player">
+ <button id="pPrev" title="Previous">⏮</button><button id="pPlay" class="go" title="Play / pause">▶ Play all shown</button><button id="pNext" title="Next">⏭</button>
+ <div class="info"><b id="pName">Nothing playing</b><span id="pWhat">Press ▶ on any row, or Play all shown to hear them one after another.</span></div>
+ <audio id="aud" controls preload="none"></audio>
+ <label>Speed <select id="pRate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></label>
+ <label><input type="checkbox" id="pAuto" checked> Next plays by itself</label>
+</div>
+<script>
+(function(){
+var PASSWORD='galileo2026',R=GALREC,esc=R.esc,ALL=[],SHOWN=[],LIMIT=300,CUR=-1;
+function $(i){return document.getElementById(i);}
+var P=new URLSearchParams(location.search);
+
+function tryPw(){if($('pw').value===PASSWORD){try{sessionStorage.setItem('dash_ok','1');}catch(e){}openApp();}else $('pwErr').textContent='Not the right password.';}
+$('pwGo').onclick=tryPw;$('pw').addEventListener('keydown',function(e){if(e.key==='Enter')tryPw();});
+
+function openApp(){
+ $('gate').style.display='none';
+ R.load(function(n,b){$('sum').textContent='Finding recordings… '+n+' files ('+b+')';}).then(function(recs){
+  ALL=recs;setupFilters();applyUrl();render();warn();
+ }).catch(function(e){$('sum').innerHTML='<span style="color:var(--rust)">Could not load ('+esc(e.message)+').</span>';});
+}
+
+function warn(){var st=R.status();if(st.failed.indexOf('fluency-recordings')<0)return;var w=$('warn');w.style.display='block';
+ w.innerHTML='<b>The main recordings folder could not be listed with the public key.</b> Run this once in the Supabase SQL editor '+
+ '(<a href="https://supabase.com/dashboard/project/lhmwtfyceilgndpygivj/sql" target="_blank">https://supabase.com/dashboard/project/lhmwtfyceilgndpygivj/sql</a>), then reload this page. It only lists file names and sizes; it changes nothing.'+
+ '<pre>create or replace function public.archive_files(b text)\nreturns table(name text, size bigint, created_at timestamptz)\nlanguage sql security definer set search_path = storage, public as $$\n  select o.name, coalesce((o.metadata->>\'size\')::bigint, 0), o.created_at\n  from storage.objects o where o.bucket_id = b order by o.name\n$$;\ngrant execute on function public.archive_files(text) to anon;</pre>';}
+
+/* ---------- filters ---------- */
+function stuName(r){return r.s?r.s.nm:(r.raw||'?');}
+function setupFilters(){
+ var pers={},acts={};ALL.forEach(function(r){if(r.s&&r.s.period)pers[r.s.period]=1;acts[r.act]=r.label;});
+ $('fPer').innerHTML='<option value="">All periods</option>'+Object.keys(pers).sort(function(a,b){return a-b;}).map(function(p){return '<option value="'+esc(p)+'">Period '+esc(p)+'</option>';}).join('')+'<option value="?">Not on roster</option>';
+ var ak=Object.keys(acts).sort(function(a,b){return acts[a].localeCompare(acts[b]);});
+ $('fAct').innerHTML='<option value="">All activities</option>'+ak.map(function(a){var n=ALL.filter(function(r){return r.act===a;}).length;return '<option value="'+esc(a)+'">'+esc(acts[a])+' ('+n+')</option>';}).join('');
+ fillStudents();fillParts();
+}
+function fillStudents(){var pd=$('fPer').value,cur=$('fStu').value,seen={};
+ var list=(R.roster()||[]).filter(function(s){return !pd||String(s.period)===pd;});
+ var counts={};ALL.forEach(function(r){if(r.s)counts[r.s.k]=(counts[r.s.k]||0)+1;});
+ $('fStu').innerHTML='<option value="">All students</option>'+list.filter(function(s){return counts[s.k];}).map(function(s){return '<option value="'+esc(s.k)+'"'+(s.k===cur?' selected':'')+'>'+esc(s.nm)+(pd?'':' · P'+esc(s.period||'?'))+' ('+counts[s.k]+')</option>';}).join('');}
+function fillParts(){var a=$('fAct').value,cur=$('fPart').value,parts={};
+ if(a)ALL.forEach(function(r){if(r.act===a&&r.part)parts[r.part]=(parts[r.part]||0)+1;});
+ var k=Object.keys(parts).sort(function(x,y){return x.localeCompare(y,undefined,{numeric:true});});
+ $('fPart').innerHTML='<option value="">'+(a?'All parts':'Pick an activity first')+'</option>'+k.map(function(p){return '<option value="'+esc(p)+'"'+(p===cur?' selected':'')+'>'+esc(p)+' ('+parts[p]+')</option>';}).join('');
+ $('fPart').disabled=!k.length;}
+function applyUrl(){
+ if(P.get('p'))$('fPer').value=P.get('p');fillStudents();
+ if(P.get('u'))$('fStu').value=R.key(P.get('u'));
+ if(P.get('a')){$('fAct').value=P.get('a');fillParts();}
+ if(P.get('sort'))$('fSort').value=P.get('sort');
+ if(P.get('g'))$('fGrp').value=P.get('g');
+}
+function syncUrl(){var q=new URLSearchParams();[['p','fPer'],['u','fStu'],['a','fAct'],['sort','fSort'],['g','fGrp']].forEach(function(x){var v=$(x[1]).value;if(v&&!(x[0]==='sort'&&v==='new'))q.set(x[0],v);});
+ try{history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:''));}catch(e){}}
+['fPer','fStu','fAct','fPart','fFrom','fTo','fSort','fGrp','fLast'].forEach(function(id){$(id).addEventListener('change',function(){if(id==='fPer')fillStudents();if(id==='fAct'){$('fPart').value='';fillParts();}LIMIT=300;render();});});
+$('fQ').addEventListener('input',function(){LIMIT=300;render();});
+$('reset').onclick=function(){['fPer','fStu','fAct','fFrom','fTo','fQ','fGrp','fLast'].forEach(function(id){$(id).value='';});$('fSort').value='new';fillStudents();fillParts();LIMIT=300;render();};
+
+function filtered(){
+ var pd=$('fPer').value,u=$('fStu').value,a=$('fAct').value,pt=$('fPart').value,f=$('fFrom').value,t=$('fTo').value,q=$('fQ').value.trim().toLowerCase();
+ var out=ALL.filter(function(r){
+  if(pd==='?'){if(r.s)return false;}else if(pd&&!(r.s&&String(r.s.period)===pd))return false;
+  if(u&&!(r.s&&r.s.k===u))return false;
+  if(a&&r.act!==a)return false;
+  if(pt&&r.part!==pt)return false;
+  var d=String(r.at).slice(0,10);
+  if(f&&d<f)return false;if(t&&d>t)return false;
+  if(q&&(stuName(r)+' '+(r.s?r.s.k:'')+' '+r.label+' '+r.part).toLowerCase().indexOf(q)<0)return false;
+  return true;});
+ if($('fLast').value==='last'){var best={};out.forEach(function(r){var k=(r.s?r.s.k:r.raw)+'|'+r.act+'|'+r.part;if(!best[k]||String(r.at)>String(best[k].at))best[k]=r;});out=out.filter(function(r){return best[(r.s?r.s.k:r.raw)+'|'+r.act+'|'+r.part]===r;});}
+ var s=$('fSort').value,by={
+  new:function(x,y){return String(y.at).localeCompare(String(x.at));},
+  old:function(x,y){return String(x.at).localeCompare(String(y.at));},
+  roster:function(x,y){return ((x.s?x.s.ord:1e6)-(y.s?y.s.ord:1e6))||String(x.at).localeCompare(String(y.at));},
+  az:function(x,y){return stuName(x).localeCompare(stuName(y))||String(x.at).localeCompare(String(y.at));},
+  act:function(x,y){return x.label.localeCompare(y.label)||x.part.localeCompare(y.part,undefined,{numeric:true})||((x.s?x.s.ord:1e6)-(y.s?y.s.ord:1e6));},
+  big:function(x,y){return (y.size||0)-(x.size||0);}}[s];
+ return out.sort(by);}
+
+/* ---------- list ---------- */
+function rowHTML(r,i){return '<div class="row'+(r.s?'':' unk')+(i===CUR?' now':'')+'" data-i="'+i+'">'+
+ '<button class="pl" data-play="'+i+'" title="Play">▶</button>'+
+ '<span class="nm">'+esc(stuName(r))+(r.s?'':'<small>not on roster</small>')+'</span>'+
+ '<span class="per">'+(r.s&&r.s.period?'P'+esc(r.s.period):'')+'</span>'+
+ '<span class="act">'+esc(r.label)+'</span><span class="part">'+esc(r.part)+'</span>'+
+ '<span class="when">'+esc(R.when(r.at))+'</span><span class="sz">'+esc(R.kb(r.size))+'</span>'+
+ '<a class="dl" href="'+esc(R.url(r))+'" download target="_blank" title="Download">⬇</a></div>';}
+function grpKey(r,g){return g==='stu'?(r.s?r.s.k:'?'+r.raw):g==='act'?r.act:String(r.at).slice(0,10);}
+function grpTitle(r,g,n){return g==='stu'?esc(stuName(r))+' <small>'+(r.s&&r.s.period?'Period '+esc(r.s.period)+' · ':'')+n+' recording'+(n===1?'':'s')+'</small>'
+ :g==='act'?esc(r.label)+' <small>'+n+' recording'+(n===1?'':'s')+'</small>'
+ :esc(new Date(String(r.at).slice(0,10)+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}))+' <small>'+n+'</small>';}
+function render(){
+ syncUrl();
+ var list=filtered();SHOWN=list.slice(0,LIMIT);CUR=-1;
+ var studs={};list.forEach(function(r){studs[r.s?r.s.k:'?'+r.raw]=1;});
+ $('sum').textContent=list.length+' recording'+(list.length===1?'':'s')+' · '+Object.keys(studs).length+' student'+(Object.keys(studs).length===1?'':'s')+(list.length>LIMIT?' · showing the first '+LIMIT:'');
+ var g=$('fGrp').value,html='';
+ if(!g)html='<div class="grp">'+SHOWN.map(rowHTML).join('')+'</div>';
+ else{var order=[],by={};SHOWN.forEach(function(r,i){var k=grpKey(r,g);if(!by[k]){by[k]=[];order.push(k);}by[k].push(i);});
+  html=order.map(function(k){var ix=by[k];return '<div class="grp"><h3>'+grpTitle(SHOWN[ix[0]],g,ix.length)+'<button data-grp="'+ix[0]+'">▶ Play these '+ix.length+'</button></h3>'+ix.map(function(i){return rowHTML(SHOWN[i],i);}).join('')+'</div>';}).join('');}
+ $('list').innerHTML=SHOWN.length?html:'<div class="box">No recordings match. Try <b>Clear</b>.</div>';
+ var mb=$('more');if(list.length>LIMIT){mb.style.display='block';mb.textContent='Show '+Math.min(300,list.length-LIMIT)+' more';}else mb.style.display='none';
+ STOPAT=-1;paintPlayer();}
+$('more').onclick=function(){LIMIT+=300;render();};
+$('list').addEventListener('click',function(e){
+ var b=e.target.closest('[data-play]');if(b){var i=+b.getAttribute('data-play');if(i===CUR&&!$('aud').paused){$('aud').pause();return;}STOPAT=-1;play(i);return;}
+ var gb=e.target.closest('[data-grp]');if(gb){var i0=+gb.getAttribute('data-grp'),k=grpKey(SHOWN[i0],$('fGrp').value),last=i0;SHOWN.forEach(function(r,i){if(i>=i0&&grpKey(r,$('fGrp').value)===k)last=i;});STOPAT=last;$('pAuto').checked=true;play(i0);}});
+
+/* ---------- player ---------- */
+var A=$('aud'),STOPAT=-1;
+function play(i){if(i<0||i>=SHOWN.length)return;CUR=i;var r=SHOWN[i];A.src=R.url(r);A.removeAttribute('data-signed');A.playbackRate=+$('pRate').value;
+ A.play().catch(function(){});paintPlayer();
+ var el=document.querySelector('.row[data-i="'+i+'"]');if(el)el.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+function paintPlayer(){
+ Array.prototype.forEach.call(document.querySelectorAll('.row.now'),function(x){x.classList.remove('now');});
+ Array.prototype.forEach.call(document.querySelectorAll('[data-play]'),function(x){x.textContent='▶';});
+ if(CUR<0){$('pName').textContent='Nothing playing';$('pWhat').textContent='Press ▶ on any row, or Play all shown to hear them one after another.';$('pPlay').textContent='▶ Play all shown';return;}
+ var r=SHOWN[CUR],el=document.querySelector('.row[data-i="'+CUR+'"]');if(el){el.classList.add('now');var b=el.querySelector('[data-play]');if(b)b.textContent=A.paused?'▶':'❚❚';}
+ $('pName').textContent=stuName(r)+(r.s&&r.s.period?' · P'+r.s.period:'');
+ $('pWhat').textContent=r.label+(r.part?' · '+r.part:'')+' · '+R.when(r.at)+'   ('+(CUR+1)+' of '+SHOWN.length+')';
+ $('pPlay').textContent=A.paused?'▶ Play':'❚❚ Pause';}
+A.addEventListener('play',paintPlayer);A.addEventListener('pause',paintPlayer);
+A.addEventListener('ended',function(){if(!$('pAuto').checked)return;if(STOPAT>=0&&CUR>=STOPAT){STOPAT=-1;return;}if(CUR<SHOWN.length-1)setTimeout(function(){play(CUR+1);},600);});
+A.addEventListener('error',function(){if(CUR<0||!A.src)return;var r=SHOWN[CUR];if(A.getAttribute('data-signed')){if($('pAuto').checked&&CUR<SHOWN.length-1)play(CUR+1);return;}
+ A.setAttribute('data-signed','1');R.signed(r).then(function(u){A.src=u;A.play().catch(function(){});}).catch(function(){$('pWhat').textContent='This file could not be played (it may have been archived and removed).';});});
+$('pPlay').onclick=function(){if(CUR<0){STOPAT=-1;play(0);return;}if(A.paused)A.play();else A.pause();};
+$('pNext').onclick=function(){play(CUR+1);};
+$('pPrev').onclick=function(){play(Math.max(0,CUR-1));};
+$('pRate').onchange=function(){A.playbackRate=+this.value;};
+
+(function(){var ok=false;try{ok=sessionStorage.getItem('dash_ok')==='1';}catch(e){}if(ok)openApp();else $('pw').focus();})();
+})();
+</script>
+</body>
+</html>

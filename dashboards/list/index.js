@@ -67,6 +67,7 @@ window.DASHBOARD_FILES = [
   'psychology',
   'question-builder',
   'questions',
+  'recordings',
   'reel-test',
   'reel-v2',
   'reflect',
