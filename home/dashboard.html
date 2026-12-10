@@ -349,7 +349,16 @@ function loadTests(){
   return Promise.all([
     soft(get('landlady_responses?select=email,student_name,period,guide_key,answered,total,submitted,updated_at,sc:payload->score,e:payload->eScore,lv:payload->leaves,ll:payload->leaveLog,aw:payload->away&guide_key=in.(landlady_test,landlady_test_practice)&updated_at=gte.'+encodeURIComponent(mid))),
     soft(get('reel_tests?select=email,student_name,period,test_key,episode,mode,turned_in,updated_at,scores,lv:work->log->leaves,ll:work->log->leaveLog&updated_at=gte.'+encodeURIComponent(mid)))
-  ]).then(function(r){LLT=r[0]||[];RT=r[1]||[];OK.tests=(r[0]!=null||r[1]!=null);});
+  ]).then(function(r){LLT=r[0]||[];RT=r[1]||[];OK.tests=(r[0]!=null||r[1]!=null);
+    /* T-591: a student who turned the test in on an EARLIER day must show "turned in", not "hasn't started".
+       For every test touched today, also load the rows already turned in before midnight (old:true = not "touched today"). */
+    var gk={},tk={};LLT.forEach(function(x){gk[x.guide_key]=1;});RT.forEach(function(x){tk[x.test_key]=1;});
+    var g1=Object.keys(gk),t1=Object.keys(tk),lt=encodeURIComponent(mid);
+    return Promise.all([
+      g1.length?soft(getAll('landlady_responses?select=email,student_name,period,guide_key,answered,total,submitted,updated_at,sc:payload->score,e:payload->eScore&submitted=eq.true&guide_key=in.('+g1.join(',')+')&updated_at=lt.'+lt)):null,
+      t1.length?soft(getAll('reel_tests?select=email,student_name,period,test_key,episode,mode,turned_in,updated_at,scores&turned_in=eq.true&test_key=in.('+t1.join(',')+')&updated_at=lt.'+lt)):null
+    ]).then(function(o){(o[0]||[]).forEach(function(x){x.old=true;LLT.push(x);});(o[1]||[]).forEach(function(x){x.old=true;RT.push(x);});});
+  });
 }
 function loadSlow(){
   /* ✎ written answers waiting for ✓/✗ — the same counts the Teacher's Desk shows (landlady/marks.js + marks.js) */
@@ -395,11 +404,11 @@ function testGroups(){
   var G={};
   LLT.forEach(function(r){var pr=r.guide_key==='landlady_test_practice';var k='ll|'+r.guide_key;var g=G[k]=G[k]||{k:k,name:pr?'The Landlady: Test practice (hints on)':'The Landlady: Test',pg:/^landlady\/test/,href:R+'landlady/test/'+(pr?'?practice=1':''),dash:R+'landlady/test/dashboard.html',how:pr?'pick "The practice test" at the top':'',rows:[],course:'103'};
     var sc=r.sc||{},e=(typeof r.e==='number')?r.e:null,mx=(+sc.autoMax||0)+(e!=null?4:0);
-    g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.submitted,prog:(r.answered||0)+'/'+(r.total||'?'),pct:mx?Math.round(100*((+sc.auto||0)+(e||0))/mx):null,lv:+r.lv||0,ll:r.ll||null,aw:+r.aw||0});});
+    g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.submitted,prog:(r.answered||0)+'/'+(r.total||'?'),pct:mx?Math.round(100*((+sc.auto||0)+(e||0))/mx):null,lv:+r.lv||0,ll:r.ll||null,aw:+r.aw||0,old:!!r.old});});
   RT.forEach(function(r){var m=/^ep(\d+)-(test|practice)$/.exec(r.test_key||'');if(!m)return;var k='rt|'+r.test_key,slug='reel-test/'+r.test_key;var a=ACT[slug];
     var g=G[k]=G[k]||{k:k,name:(a&&a.title)||((m[2]==='test'?'TEST: ':'TEST PRACTICE: ')+'Story Check '+(+m[1])),href:R+'reel-test/ep'+m[1]+'/'+(m[2]==='test'?'?mode=test':''),pg:new RegExp('^reel-test\\/ep0*'+(+m[1])+'(\\b|\\/|\\?|$)'),dash:R+'reel-test/ep'+m[1]+'/dashboard.html',how:m[2]==='test'?'press Test at the top':'',rows:[],course:'101'};
     var s=r.scores||{},dn=0,tt=0;for(var x in s){if(s[x]&&typeof s[x]==='object'&&'total' in s[x]){dn+=+s[x].done||0;tt+=+s[x].total||0;}}
-    g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.turned_in,prog:dn+'/'+(tt||'?'),pct:s.max?Math.round(100*(+s.total||0)/s.max):null,lv:+r.lv||0,ll:r.ll||null});});
+    g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.turned_in,prog:dn+'/'+(tt||'?'),pct:s.max?Math.round(100*(+s.total||0)/s.max):null,lv:+r.lv||0,ll:r.ll||null,old:!!r.old});});
   return Object.keys(G).map(function(k){return G[k];});
 }
 function runningIn(g,p){var cut=Date.now()-40*60e3;return g.rows.some(function(r){return perOf(r.u,r.period)===p&&Date.parse(r.at)>cut;});}
@@ -444,9 +453,9 @@ function wTest(p){
   var gs=testGroups(), run=gs.filter(function(g){return runningIn(g,p);}), el=$('wTest');
   TEST_ON=!!run.length; el.classList.toggle('hot',TEST_ON); el.classList.toggle('big',TEST_ON);
   if(!run.length){
-    var today=gs.filter(function(g){return g.rows.length;});
+    var today=gs.filter(function(g){return g.rows.some(function(r){return !r.old;});});
     el.innerHTML=head('test','Test running now','P'+p)+'<div class="b"><p class="empty">No test going in Period '+esc(p)+' right now. When students start one, this box jumps to the top with their scores.</p>'+
-      (today.length?'<p class="small"><b>Tests touched today:</b></p>'+today.map(function(g){return '<div class="small">• <a href="'+g.dash+'" target="_blank">'+esc(g.name)+'</a> — '+g.rows.length+' student'+(g.rows.length===1?'':'s')+' <span class="mut">(https://tobiasrugger.github.io'+g.dash+', password galileo2026)</span></div>';}).join(''):'')+'</div>';
+      (today.length?'<p class="small"><b>Tests touched today:</b></p>'+today.map(function(g){return '<div class="small">• <a href="'+g.dash+'" target="_blank">'+esc(g.name)+'</a> — '+g.rows.filter(function(r){return !r.old;}).length+' student'+(g.rows.filter(function(r){return !r.old;}).length===1?'':'s')+' <span class="mut">(https://tobiasrugger.github.io'+g.dash+', password galileo2026)</span></div>';}).join(''):'')+'</div>';
     return;
   }
   el.innerHTML=head('test','Test running now — Period '+esc(p),'updates every 30 seconds')+'<div class="b">'+tnWarn()+run.map(function(g,gi){
