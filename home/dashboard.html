@@ -380,6 +380,10 @@ function testGroups(){
 function runningIn(g,p){var cut=Date.now()-40*60e3;return g.rows.some(function(r){return perOf(r.u,r.period)===p&&Date.parse(r.at)>cut;});}
 var TEST_ON=false;
 /* T-568: where is this student right now? Uses the minute-by-minute screen record when it loaded, else the old save-time guess. */
+/* short test name for "hasn't started …" (Story Check 2 test / Landlady practice test) */
+function testShort(g){var m=/^rt\|ep0*(\d+)-(test|practice)$/.exec(g.k||'');if(m)return 'Story Check '+m[1]+(m[2]==='test'?' test':' practice');
+  if(g.k==='ll|landlady_test_practice')return 'Landlady practice test';if(g.k==='ll|landlady_test')return 'Landlady test';
+  return String(g.name||'the test').replace(/^TEST( PRACTICE)?:\s*/,'').split(':')[0];}
 function minTxt(ms){var m=Math.max(1,Math.round(ms/60e3));return m+' min';}
 function where(x,g){
   var r=x.r,now=Date.now(),pr=PRES[x.s.u]||[],top=pr[0];
@@ -394,7 +398,7 @@ function where(x,g){
     for(var i=1;i<pr.length;i++){if(g.pg.test(pr[i].page)!==on||(!on&&pr[i].page!==top.page))break;if(pr[i-1].at-pr[i].at>150e3)break;since=pr[i].at;}
     if(on){var q=r?now-Date.parse(r.at):0;return {k:'on',html:'on the test'+(r&&q>6*60e3?' <span class="sub">no new answer for '+minTxt(q)+'</span>':'')};}
     var t=top.title||titleOf(top.page.replace(/\?.*$/,''));
-    return {k:'else',html:'on '+esc(t)+' <span class="sub">'+minTxt(now-since+60e3)+(r?'':' · hasn\u2019t started the test')+'</span>'};
+    return {k:'else',html:'on '+esc(t)+' <span class="sub">'+minTxt(now-since+60e3)+(r?'':' · hasn\u2019t started '+esc(testShort(g)))+'</span>'};
   }
   var lastSeen=top?top.at:null,lastSave=r?Date.parse(r.at):null,last=Math.max(lastSeen||0,lastSave||0);
   if(!r&&!top)return {k:'none',html:'not started <span class="sub">no Galileo page on screen</span>'};
