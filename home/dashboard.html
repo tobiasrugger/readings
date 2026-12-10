@@ -79,6 +79,11 @@ details.bells summary{font-weight:900;cursor:pointer}
 .w .b{overflow-wrap:anywhere}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid #22302b;margin-right:6px;vertical-align:middle}
 .dot.g{background:#3cb371}.dot.y{background:#f2c94c}.dot.n{background:#fff}
+/* T-568: where each student is during a test */
+.wh{font-weight:900}.wh.on{color:#1f7a4d}.wh.else{color:#9a5b00}.wh.gone{color:#b3261e}.wh.in{color:#1d4f91}.wh.none{color:#777;font-weight:800}
+.wh .sub{display:block;font-weight:700;font-size:.8rem;color:#5d6b66}
+tr.r-gone td{background:#fdeeea}tr.r-else td{background:#fff6e0}
+.tf{cursor:pointer;font:inherit}.tf.off{opacity:.35}.tfnote{font-size:.8rem;color:#5d6b66;margin-left:4px}
 .chip.now{background:#1f7a4d;color:#fff;border-color:#12302a;box-shadow:0 0 0 2px #bfe8cf}
 .chip.old{border-style:dashed}
 .chip.done{background:#eef6f0;color:#5d6b66;border-color:#9ab;text-decoration:line-through}
@@ -88,10 +93,27 @@ table.cl td.nmc a:hover{text-decoration:underline}
 .seg button{font:inherit;font-size:.8rem;font-weight:800;border:0;background:#fff;padding:3px 9px;cursor:pointer}
 .seg button.on{background:var(--green);color:#fff}
 /* T-562 notes column */
-td.ncell{min-width:430px}
+td.ncell{min-width:330px}
 table.cl th:first-child{white-space:nowrap}
 .nwrap{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
-.nin-box{flex:0 0 285px}
+.nin-box{flex:0 0 190px;position:relative}
+/* T-568: one numbered tag legend, frozen top-right; the note box takes a number or the first letters */
+.nhint{font-size:.76rem;font-weight:800;margin-top:2px;line-height:1.3;color:#5d6b66}.nhint:empty{display:none}
+.nhint b.red{color:#b3261e}.nhint b.grn{color:#1f7a4d}
+#tleg{position:fixed;top:172px;right:10px;z-index:30;width:182px;background:#fff;border:2px solid #22302b;border-radius:10px;box-shadow:0 3px 10px rgba(0,0,0,.18);font-size:.8rem}
+#tleg .lh{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-bottom:2px solid #22302b;font-weight:900;background:#f3f1ea;border-radius:8px 8px 0 0}
+#tleg .lh button{font:inherit;border:1.5px solid #22302b;border-radius:6px;background:#fff;cursor:pointer;padding:0 6px;font-weight:900}
+#tleg ol{list-style:none;margin:0;padding:4px 6px}
+#tleg li{display:flex;gap:6px;align-items:center;padding:1px 3px;border-radius:6px;cursor:pointer}
+#tleg li:hover{background:#eef2ee}
+#tleg li i{font-style:normal;font-weight:900;min-width:20px;text-align:right;color:#22302b}
+#tleg li span{font-weight:800;border-radius:999px;padding:0 7px;border:1.5px solid}
+#tleg li.red span{border-color:#b3261e;background:#fde3df;color:#7a1f12}#tleg li.grn span{border-color:#1f7a4d;background:#dff3e6;color:#14532d}
+#tleg li.gap{margin-top:5px}
+#tleg .lf{padding:3px 8px 6px;color:#5d6b66;font-size:.74rem;line-height:1.3}
+#tleg.min ol,#tleg.min .lf{display:none}
+@media (min-width:1250px){body.hasleg main{margin-right:200px}}
+#wTest table.t th{white-space:nowrap}
 .ntags{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px}
 .ntag{font:inherit;font-size:.76rem;font-weight:800;border:1.5px solid #b3261e;background:#fde3df;color:#7a1f12;border-radius:999px;padding:0 7px;cursor:pointer;line-height:1.5}
 .ntag.grn{border-color:#1f7a4d;background:#dff3e6;color:#14532d}
@@ -117,6 +139,7 @@ table.cl th:first-child{white-space:nowrap}
   <div class="pers" id="pers"></div>
 </header>
 <nav class="links" id="links"></nav>
+<aside id="tleg" aria-label="Note tags"></aside>
 <main id="main">
   <section class="w" id="wTest"></section>
   <section class="w big" id="wClass"></section>
@@ -226,7 +249,15 @@ function paintBells(){
 
 /* ======================= data ======================= */
 var STU={}, ACT={}, GB={}, PUSH=[], LLT=[], RT=[], PARTE=[], LISTEN=[], NOTES={}, TYMA=[], PEN={}, SYN={}, ENTERED={}, TR={n:null,soft:1500};
-var OK={}, NOW={};
+var OK={}, NOW={}, PRES={}, TF={};
+/* T-568: what is on each student's screen, minute by minute (student_presence, written by presence/presence.js through track.js) */
+function loadPres(){
+  return soft(get('student_presence?select=email,minute,page,title&minute=gte.'+encodeURIComponent(iso(Date.now()-40*60e3))+'&order=minute.desc&limit=5000')).then(function(rows){
+    if(rows==null){OK.pres=false;return;}
+    PRES={};rows.forEach(function(r){var u=canon(r.email);if(!u)return;(PRES[u]=PRES[u]||[]).push({at:Date.parse(r.minute),page:String(r.page||''),title:String(r.title||'')});});
+    OK.pres=true;
+  });
+}
 /* T-554: what each student is on right now = their newest save in the last 20 minutes, from the main work tables */
 var NOW_SRC=[
   ['activity_attempts','slug','completed_at',function(v){return canonSlug(v);}],
@@ -337,17 +368,39 @@ function loadTr(){
 /* --- 1. test running now --- */
 function testGroups(){
   var G={};
-  LLT.forEach(function(r){var pr=r.guide_key==='landlady_test_practice';var k='ll|'+r.guide_key;var g=G[k]=G[k]||{k:k,name:pr?'The Landlady: Test practice (hints on)':'The Landlady: Test',dash:R+'landlady/test/dashboard.html',how:pr?'pick "The practice test" at the top':'',rows:[],course:'103'};
+  LLT.forEach(function(r){var pr=r.guide_key==='landlady_test_practice';var k='ll|'+r.guide_key;var g=G[k]=G[k]||{k:k,name:pr?'The Landlady: Test practice (hints on)':'The Landlady: Test',pg:/^landlady\/test/,dash:R+'landlady/test/dashboard.html',how:pr?'pick "The practice test" at the top':'',rows:[],course:'103'};
     var sc=r.sc||{},e=(typeof r.e==='number')?r.e:null,mx=(+sc.autoMax||0)+(e!=null?4:0);
     g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.submitted,prog:(r.answered||0)+'/'+(r.total||'?'),pct:mx?Math.round(100*((+sc.auto||0)+(e||0))/mx):null,lv:+r.lv||0});});
   RT.forEach(function(r){var m=/^ep(\d+)-(test|practice)$/.exec(r.test_key||'');if(!m)return;var k='rt|'+r.test_key,slug='reel-test/'+r.test_key;var a=ACT[slug];
-    var g=G[k]=G[k]||{k:k,name:(a&&a.title)||((m[2]==='test'?'TEST: ':'TEST PRACTICE: ')+'Story Check '+(+m[1])),dash:R+'reel-test/ep'+m[1]+'/dashboard.html',how:m[2]==='test'?'press Test at the top':'',rows:[],course:'101'};
+    var g=G[k]=G[k]||{k:k,name:(a&&a.title)||((m[2]==='test'?'TEST: ':'TEST PRACTICE: ')+'Story Check '+(+m[1])),pg:new RegExp('^reel-test\\/ep0*'+(+m[1])+'(\\b|\\/|\\?|$)'),dash:R+'reel-test/ep'+m[1]+'/dashboard.html',how:m[2]==='test'?'press Test at the top':'',rows:[],course:'101'};
     var s=r.scores||{},dn=0,tt=0;for(var x in s){if(s[x]&&typeof s[x]==='object'&&'total' in s[x]){dn+=+s[x].done||0;tt+=+s[x].total||0;}}
     g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.turned_in,prog:dn+'/'+(tt||'?'),pct:s.max?Math.round(100*(+s.total||0)/s.max):null,lv:+r.lv||0});});
   return Object.keys(G).map(function(k){return G[k];});
 }
 function runningIn(g,p){var cut=Date.now()-40*60e3;return g.rows.some(function(r){return perOf(r.u,r.period)===p&&Date.parse(r.at)>cut;});}
 var TEST_ON=false;
+/* T-568: where is this student right now? Uses the minute-by-minute screen record when it loaded, else the old save-time guess. */
+function minTxt(ms){var m=Math.max(1,Math.round(ms/60e3));return m+' min';}
+function where(x,g){
+  var r=x.r,now=Date.now(),pr=PRES[x.s.u]||[],top=pr[0];
+  if(r&&r.done)return {k:'in',html:'turned in <span class="sub">'+esc(ago(r.at))+'</span>'};
+  if(!OK.pres){ /* no screen record: fall back to saves */
+    if(!r)return {k:'none',html:'not started'};
+    return Date.now()-Date.parse(r.at)<5*60e3?{k:'on',html:'working'}:{k:'gone',html:'quiet <span class="sub">no answer for '+minTxt(now-Date.parse(r.at))+'</span>'};
+  }
+  var fresh=top&&now-top.at<150e3;                 /* a beat in the last 2½ minutes = that page is on screen now */
+  if(fresh){
+    var on=g.pg.test(top.page),since=top.at;
+    for(var i=1;i<pr.length;i++){if(g.pg.test(pr[i].page)!==on||(!on&&pr[i].page!==top.page))break;if(pr[i-1].at-pr[i].at>150e3)break;since=pr[i].at;}
+    if(on){var q=r?now-Date.parse(r.at):0;return {k:'on',html:'on the test'+(r&&q>6*60e3?' <span class="sub">no new answer for '+minTxt(q)+'</span>':'')};}
+    var t=top.title||titleOf(top.page.replace(/\?.*$/,''));
+    return {k:'else',html:'on '+esc(t)+' <span class="sub">'+minTxt(now-since+60e3)+(r?'':' · hasn\u2019t started the test')+'</span>'};
+  }
+  var lastSeen=top?top.at:null,lastSave=r?Date.parse(r.at):null,last=Math.max(lastSeen||0,lastSave||0);
+  if(!r&&!top)return {k:'none',html:'not started <span class="sub">no Galileo page on screen</span>'};
+  if(last&&now-last<150e3)return {k:'on',html:'on the test'};  /* just saved; the next screen beat is on its way */
+  return {k:'gone',html:'nothing on screen <span class="sub">for '+minTxt(now-last)+' · another tab, app, or laptop closed</span>'};
+}
 function wTest(p){
   var gs=testGroups(), run=gs.filter(function(g){return runningIn(g,p);}), el=$('wTest');
   TEST_ON=!!run.length; el.classList.toggle('hot',TEST_ON); el.classList.toggle('big',TEST_ON);
@@ -361,17 +414,21 @@ function wTest(p){
     var kids=stuIn(p),mine={};g.rows.forEach(function(r){if(perOf(r.u,r.period)===p)mine[r.u]=r;});
     var list=kids.map(function(s){return {s:s,r:mine[s.u]};});
     Object.keys(mine).forEach(function(u){if(!STU[u])list.push({s:{u:u,first:mine[u].name||u,last:''},r:mine[u]});});
-    function st(r){if(!r)return 3;if(r.done)return 2;return Date.now()-Date.parse(r.at)<5*60e3?0:1;}
-    list.sort(function(a,b){return st(a.r)-st(b.r)||(a.s.first+a.s.last).localeCompare(b.s.first+b.s.last);});
-    var n=[0,0,0,0];list.forEach(function(x){n[st(x.r)]++;});
+    var W=list.map(function(x){return where(x,g);});
+    var ORD={gone:0,'else':1,on:2,'in':3,none:4},n={gone:0,'else':0,on:0,'in':0,none:0};
+    W.forEach(function(w){n[w.k]++;});
+    list=list.map(function(x,i){x.w=W[i];return x;}).sort(function(a,b){return ORD[a.w.k]-ORD[b.w.k]||(a.s.first+a.s.last).localeCompare(b.s.first+b.s.last);});
     var sc=list.filter(function(x){return x.r&&x.r.pct!=null;}).map(function(x){return x.r.pct;});
     var avg=sc.length?Math.round(sc.reduce(function(a,b){return a+b;},0)/sc.length):null;
+    var f=TF[g.k]||'';
+    function tchip(k,cls,label){return '<button type="button" class="chip tf '+cls+(f&&f!==k?' off':'')+'" data-tf="'+k+'" data-g="'+esc(g.k)+'">'+n[k]+' '+label+'</button>';}
     return '<div style="margin-bottom:14px"><div class="row"><div class="main"><span class="tt">'+esc(g.name)+'</span><br>'+
-      '<span class="chip grn">'+n[0]+' working</span><span class="chip amb">'+n[1]+' quiet 5+ min</span><span class="chip blu">'+n[2]+' turned in</span><span class="chip gry">'+n[3]+' not started</span>'+
+      tchip('gone','red','nothing on screen')+tchip('else','amb','on another page')+tchip('on','grn','on the test')+tchip('in','blu','turned in')+tchip('none','gry','not started')+
+      '<span class="tfnote">'+(f?'showing only one group — tap it again to show everyone':'tap a number to show only those students')+'</span>'+
       (avg!=null?' <span class="small">class so far: '+bchip(band(avg))+' ('+avg+'%)</span>':'')+
       '<div class="small" style="margin-top:4px">Full dashboard: <a href="'+g.dash+'" target="_blank">https://tobiasrugger.github.io'+g.dash+'</a> (password galileo2026)'+(g.how?' — '+esc(g.how):'')+'</div></div></div>'+
-      '<table class="t"><tr><th>Student</th><th>Status</th><th>Answered</th><th>Score so far</th><th>Left page</th><th>Last saved</th><th>Notes</th></tr>'+
-      list.map(function(x){var r=x.r,s=st(r);return '<tr><td><b>'+esc(x.s.first)+'</b> '+esc(x.s.last)+'</td><td class="'+['st-work','st-idle','st-in','st-none'][s]+'">'+['working','quiet','turned in','not started'][s]+'</td><td>'+(r?esc(r.prog):'')+'</td><td>'+(r&&r.pct!=null?bchip(band(r.pct))+' <span class="small mut">'+r.pct+'%</span>':'')+'</td><td>'+(r&&r.lv?'<span class="chip red">left ×'+r.lv+'</span>':'')+'</td><td class="small">'+(r?ago(r.at):'')+'</td>'+noteCell(x.s.u,p,'t'+gi)+'</tr>';}).join('')+'</table></div>';
+      '<table class="t"><tr><th>Student</th><th>Where they are now</th><th>Answered</th><th>Score so far</th><th>Last saved</th><th>Notes</th></tr>'+
+      list.filter(function(x){return !f||x.w.k===f;}).map(function(x){var r=x.r,w=x.w;return '<tr class="r-'+w.k+'"><td><b>'+esc(x.s.first)+'</b> '+esc(x.s.last)+'</td><td class="wh '+w.k+'">'+w.html+(r&&r.lv?' <span class="chip red" title="times the test page noticed them leaving">left ×'+r.lv+'</span>':'')+'</td><td>'+(r?esc(r.prog):'')+'</td><td>'+(r&&r.pct!=null?bchip(band(r.pct))+' <span class="small mut">'+r.pct+'%</span>':'')+'</td><td class="small">'+(r?ago(r.at):'')+'</td>'+noteCell(x.s.u,p,'t'+gi)+'</tr>';}).join('')+'</table></div>';
   }).join('')+'<p class="small mut">"Score so far" is the computer\'s score for the questions answered. Your scores on the dashboard (Part E, read-alouds) are added there and win.</p></div>';
 }
 /* --- 1b. the class right now (T-554): every student, what they're on, what's still open --- */
@@ -391,7 +448,7 @@ function wClass(p){
   var cnt={g:0,y:0,n:0};rows.forEach(function(r){cnt[r.st]++;});
   var h='<div class="small" style="margin-bottom:6px"><span class="dot g"></span>'+cnt.g+' working now <span class="dot y" style="margin-left:10px"></span>'+cnt.y+' quiet 5–20 min <span class="dot n" style="margin-left:10px"></span>'+cnt.n+' on nothing we can see'+
     '<span class="seg" id="clSeg"><button type="button" data-s="roster" class="'+(CL_SORT==='roster'?'on':'')+'">Roster order</button><button type="button" data-s="nudge" class="'+(CL_SORT==='nudge'?'on':'')+'">Needs a nudge first</button></span></div>';
-  h+=tnWarn()+'<table class="t cl"><tr><th>Student</th><th>Working on now</th><th>Still to do <span class="mut" style="text-transform:none;letter-spacing:0">(what you pushed, oldest first · green = the one they\'re on)</span></th><th>Done today</th><th>Notes <span class="mut" style="text-transform:none;letter-spacing:0">(tap a tag, or type + Enter)</span></th></tr>'+
+  h+=tnWarn()+'<table class="t cl"><tr><th>Student</th><th>Working on now</th><th>Still to do <span class="mut" style="text-transform:none;letter-spacing:0">(what you pushed, oldest first · green = the one they\'re on)</span></th><th>Done today</th><th>Notes <span class="mut" style="text-transform:none;letter-spacing:0">(tag number or first letters, or a note · Enter)</span></th></tr>'+
     rows.map(function(r){
       var link=R+'student/?email='+encodeURIComponent(r.s.u+'@s.sfusd.edu')+'&view=teacher';
       var now=r.n?'<span class="dot '+r.st+'"></span><b>'+esc(titleOf(r.n.slug))+'</b>'+(r.onList?'':' <span class="chip amb" title="Not one of the pushed assignments">not on the list</span>')+' <span class="small mut">'+ago(r.n.at)+'</span>':'<span class="dot n"></span><span class="mut">—</span>';
@@ -407,6 +464,22 @@ var TN=[],TN_GONE={},TN_ERR=false,TN_DRAFT={},TN_OPEN={},TN_SEQ=0;
 var TN_TAGS=[['head down','red'],['eating','red'],['social','red'],['phone off task','red'],['phone refused','red'],['game/video','red'],['wandering','red'],['on task','grn'],['phone for work','grn'],['phone to relax','grn'],['music OK','grn'],['talk OK','grn'],['helped a friend','grn']]; /* T-567: phone tags split by reason; game/video, music OK, talk OK */
 var TN_OLD={'phone':'red','📱 off task':'red','📱 refused':'red','📱 work':'grn','📱 relax':'grn'}; /* retired tags keep their colour on old notes */
 function tnColor(t){for(var i=0;i<TN_TAGS.length;i++)if(TN_TAGS[i][0]===t)return TN_TAGS[i][1];return TN_OLD[t]||'';}
+/* "3" or "3 left at 10" = tag 3 (+ note); "hea" = head down; anything else = a plain note */
+function tnMatch(v){v=String(v||'').trim().toLowerCase();if(!v)return [];var out=[];TN_TAGS.forEach(function(t,i){if(t[0].toLowerCase().indexOf(v)===0)out.push(i);});return out;}
+function tnParse(v){var raw=String(v||''),m=/^\s*(\d{1,2})(?:\s+|[.,:\-]\s*|$)(.*)$/.exec(raw);
+  if(m&&+m[1]>=1&&+m[1]<=TN_TAGS.length)return {tag:TN_TAGS[+m[1]-1][0],note:m[2].trim()};
+  var ms=tnMatch(raw);if(ms.length)return {tag:TN_TAGS[ms[0]][0],note:''};
+  return {tag:'',note:raw.trim()};}
+function tnHint(v){if(!String(v||'').trim())return '';var m=/^\s*(\d{1,2})\b/.exec(v);
+  if(m){var t=TN_TAGS[+m[1]-1];return t?'↵ <b class="'+t[1]+'">'+esc(t[0])+'</b>'+(/^\s*\d{1,2}\s+\S/.test(v)?' + your note':''):'no tag '+esc(m[1])+' — 1 to '+TN_TAGS.length;}
+  var ms=tnMatch(v);if(!ms.length)return '↵ saves as a note';
+  return '↵ <b class="'+TN_TAGS[ms[0]][1]+'">'+esc(TN_TAGS[ms[0]][0])+'</b>'+(ms.length>1?' · or '+ms.slice(1).map(function(i){return (i+1)+' '+esc(TN_TAGS[i][0]);}).join(', '):'');}
+var TN_LAST=null; /* the note box used last, so a legend tap knows which student */
+function paintLegend(){var el=$('tleg');if(!el)return;var min=false;try{min=localStorage.getItem('home_legmin')==='1';}catch(e){}
+  var show=!!document.querySelector('.nin');el.style.display=show?'':'none';document.body.classList.toggle('hasleg',show&&!min);el.classList.toggle('min',min);
+  el.innerHTML='<div class="lh">Note tags<button type="button" id="legmin" title="'+(min?'Show the tags':'Hide the tags')+'">'+(min?'+':'–')+'</button></div><ol>'+TN_TAGS.map(function(t,i){return '<li class="'+t[1]+(i&&t[1]!==TN_TAGS[i-1][1]?' gap':'')+'" data-li="'+i+'"><i>'+(i+1)+'</i><span>'+esc(t[0])+'</span></li>';}).join('')+'</ol>'+
+    '<div class="lf">In a note box type the number (<b>3</b>, or <b>3 left at 10</b>) or the first letters, then Enter. Or click a box, then a tag here.</div>';}
+document.addEventListener('focusin',function(e){var t=e.target;if(t.classList&&t.classList.contains('nin'))TN_LAST={u:t.dataset.u,p:t.dataset.p,w:t.dataset.w};});
 function loadTN(){
   return fetch(SUPA_URL+'/rest/v1/teacher_notes?select=id,student,period,note,tag,created_at&hidden=is.false&created_at=gte.'+encodeURIComponent(iso(Date.now()-14*864e5))+'&order=created_at.asc&limit=5000',{headers:H()})
   .then(function(r){if(!r.ok)throw 0;return r.json();})
@@ -423,8 +496,8 @@ function noteCell(u,p,w){
       (n.bad?'<button type="button" class="nx" data-retry="'+k+'" title="Try saving again">↻</button>':'')+'<button type="button" class="nx" data-del="'+k+'" title="Remove this note">×</button></div>';}
   var log=today.map(function(n){return one(n,false);}).join('');
   if(older.length)log+='<button type="button" class="nmore" data-more="'+esc(u)+'">'+(TN_OPEN[u]?'hide earlier':'+'+older.length+' earlier (2 weeks)')+'</button>'+(TN_OPEN[u]?older.map(function(n){return one(n,true);}).join(''):'');
-  return '<td class="ncell"><div class="nwrap"><div class="nin-box"><div class="ntags">'+TN_TAGS.map(function(t){return '<button type="button" class="ntag '+t[1]+'" data-u="'+esc(u)+'" data-p="'+esc(p)+'" data-tag="'+esc(t[0])+'">'+esc(t[0])+'</button>';}).join('')+'</div>'+
-    '<input class="nin" data-u="'+esc(u)+'" data-p="'+esc(p)+'" data-w="'+w+'" value="'+esc(TN_DRAFT[u]||'')+'" placeholder="note, then Enter" autocomplete="off" enterkeyhint="done"></div>'+
+  return '<td class="ncell"><div class="nwrap"><div class="nin-box">'+
+    '<input class="nin" data-u="'+esc(u)+'" data-p="'+esc(p)+'" data-w="'+w+'" value="'+esc(TN_DRAFT[u]||'')+'" placeholder="tag # or note, Enter" autocomplete="off" enterkeyhint="done"><div class="nhint">'+tnHint(TN_DRAFT[u]||'')+'</div></div>'+
     '<div class="nlog">'+log+'</div></div></td>';
 }
 function tnSave(n){
@@ -448,9 +521,14 @@ function keepFocus(fn){
   fn();
   if(u!=null){var b=document.querySelector('.nin[data-u="'+u.replace(/"/g,'')+'"][data-w="'+w+'"]');if(b){b.focus();try{var q=pos==null?b.value.length:Math.min(pos,b.value.length);b.setSelectionRange(q,q);}catch(e){}}}
 }
-document.addEventListener('input',function(e){var t=e.target;if(t.classList&&t.classList.contains('nin'))TN_DRAFT[t.dataset.u]=t.value;});
-document.addEventListener('keydown',function(e){var t=e.target;if(!(t.classList&&t.classList.contains('nin'))||e.key!=='Enter'||e.isComposing)return;e.preventDefault();tnAdd(t.dataset.u,t.dataset.p,t.value,'');});
+document.addEventListener('input',function(e){var t=e.target;if(t.classList&&t.classList.contains('nin')){TN_DRAFT[t.dataset.u]=t.value;var h=t.parentNode.querySelector('.nhint');if(h)h.innerHTML=tnHint(t.value);}});
+document.addEventListener('keydown',function(e){var t=e.target;if(!(t.classList&&t.classList.contains('nin'))||e.key!=='Enter'||e.isComposing)return;e.preventDefault();var r=tnParse(t.value);tnAdd(t.dataset.u,t.dataset.p,r.note,r.tag);});
 document.addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('#legmin')){var m0=false;try{m0=localStorage.getItem('home_legmin')==='1';localStorage.setItem('home_legmin',m0?'0':'1');}catch(x){}paintLegend();return;}
+  var li=e.target.closest&&e.target.closest('#tleg li');
+  if(li){if(!TN_LAST){var lf=document.querySelector('#tleg .lf');if(lf){lf.innerHTML='<b style="color:#b3261e">Click a student\u2019s note box first, then the tag.</b>';setTimeout(paintLegend,2500);}return;}
+    var dr=TN_DRAFT[TN_LAST.u]||'',pr=tnParse(dr);tnAdd(TN_LAST.u,TN_LAST.p,pr.tag?pr.note:dr,TN_TAGS[+li.dataset.li][0]);
+    var q=document.querySelector('.nin[data-u="'+TN_LAST.u.replace(/"/g,'')+'"][data-w="'+TN_LAST.w+'"]');if(q)q.focus();return;}
   var b=e.target.closest&&e.target.closest('.ntag,[data-del],[data-retry],[data-more]');if(!b)return;
   if(b.classList.contains('ntag')){var u=b.dataset.u;tnAdd(u,b.dataset.p,TN_DRAFT[u]||'',b.dataset.tag);var i=document.querySelector('.nin[data-u="'+u.replace(/"/g,'')+'"]');if(i)i.focus();return;}
   if(b.dataset.more){TN_OPEN[b.dataset.more]=!TN_OPEN[b.dataset.more];tnPaint();return;}
@@ -572,7 +650,9 @@ function paintAll0(){
   [wTest,wClass,wNeeds,wRecent,wNext,wUnfin,wSyn,wCheck].forEach(function(f){try{f(p);}catch(e){console.error(f.name,e);}});
   try{wTr();}catch(e){}
   order();
+  try{paintLegend();}catch(e){}
 }
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.tf');if(!b)return;var k=b.dataset.g;TF[k]=TF[k]===b.dataset.tf?'':b.dataset.tf;keepFocus(function(){wTest(curPer());});});
 function liveDot(ok,why){$('live').className='live'+(ok?'':' off');$('live').innerHTML='<i></i>'+(ok?'updated '+clock(Date.now()):'can’t reach the server — trying again'+(why?' ('+esc(why)+')':''));}
 function links(){
   var L=[['Teacher’s Desk','desk/dashboard.html'],['Gradebook','gradebook/'],['All dashboards','dashboards/'],['Plan + push','assign/plan/'],['Push page','assign/'],['Shelves','shelves/'],['Check-in Desk','checkin/'],['Get ready to talk','talk/dashboard.html'],['⏱ Class time','home/time.html']];
@@ -580,7 +660,7 @@ function links(){
 }
 var lastSlow=0,lastBase=0,lastPer=null;
 function tick(){
-  var jobs=[loadFast(),loadTests(),loadNow(),loadTN()];
+  var jobs=[loadFast(),loadTests(),loadNow(),loadTN(),loadPres()];
   if(Date.now()-lastBase>10*60e3){lastBase=Date.now();jobs.unshift(loadBase());}
   return Promise.all(jobs).then(function(){liveDot(true);paintPers();paintAll();
     if(Date.now()-lastSlow>5*60e3){lastSlow=Date.now();loadSlow().then(paintAll);}
@@ -592,7 +672,7 @@ function start(){
   loadBase().then(function(){lastBase=Date.now();paintBells();paintPers();return tick();}).catch(function(e){liveDot(false,e.message);});
   setInterval(tick,60e3);
   /* a running test refreshes every 30 s; the clock checks the period every 30 s */
-  setInterval(function(){var p=bellNow().p;if(AUTO&&p&&p!==lastPer){lastPer=p;paintPers();paintAll();}if(TEST_ON)loadTests().then(function(){keepFocus(function(){wTest(curPer());});order();});},30e3);
+  setInterval(function(){var p=bellNow().p;if(AUTO&&p&&p!==lastPer){lastPer=p;paintPers();paintAll();}if(TEST_ON)Promise.all([loadTests(),loadPres()]).then(function(){keepFocus(function(){wTest(curPer());});order();});},30e3);
 }
 /* this computer remembers the password (a teacher-screen setting, never student data) */
 var REM=false;try{REM=localStorage.getItem('home_ok')==='1'||sessionStorage.getItem('gal_teacher')==='1'||sessionStorage.getItem('gb_ok')==='1';}catch(e){}
