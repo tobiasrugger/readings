@@ -60,6 +60,16 @@ thead th small{display:block;color:var(--muted);font-weight:400}
 thead th .pushtag{display:inline-block;margin-top:3px;padding:0 5px;border:1px solid var(--pine);border-radius:6px;font-size:.62rem;font-weight:700;color:var(--pine);background:#fff}
 tbody th{position:sticky;left:0;background:#fff;z-index:2;text-align:left;font-weight:700}
 tbody th.p{left:0}
+/* T-583: what each student has open right now (student_presence, written by presence/presence.js) */
+.nowln{display:block;margin-top:2px;font-weight:400;font-size:.72rem;white-space:nowrap}
+.nowln .nd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.nowln a{font-weight:700;color:#0f5c34;display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.nowln .old{color:var(--muted);display:inline-block;max-width:230px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.nowln .ns{display:inline-block;margin-left:5px;padding:0 5px;border-radius:5px;font-weight:700;font-size:.68rem;vertical-align:middle}
+td.c i.nd{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16803c;margin-left:5px;vertical-align:middle}
+/* T-583: columns hug their content (Toby: never stretch a few columns across the screen) */
+#grid{min-width:0 !important;width:auto}
+
 th.corner{z-index:4;left:0}
 td.c{text-align:center;min-width:52px}
 td.c span{display:inline-block;min-width:40px;padding:2px 5px;border-radius:6px;font-weight:700}
@@ -216,7 +226,7 @@ dialog .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
     <div id="typekey"></div>
     <div class="gridwrap"><table id="grid"></table></div>
     <div id="tray" style="display:none"></div>
-    <p class="legend">Cell = best attempt as a mark out of 4 (4 = 90%+, 3 = 75–89, 2 = 60–74, 1 = anything started, 0 = nothing right; ✓ = done but the activity reports no number). Press <b>Show percents</b> to switch back. A dotted outline means a completion score: parts done over parts on the page, for activities with no quiz number. Hover a cell for attempts and date. <b>Click an activity header</b> to copy that column for Synergy in roster order. Change a student's period with the dropdown in their row; it saves. Sort order inside a period = roster order if set, else last name. <span class="goldkey">Gold</span> = new since you pressed <b>✓ In Synergy</b> for that column.</p>
+    <p class="legend"><b>Green dot</b> under a name = the page that student has open right now (tap it to see their screen, read-only); the same dot sits in that assignment's score cell. Grey = last page they had open. Updates every minute. Cell = best attempt as a mark out of 4 (4 = 90%+, 3 = 75–89, 2 = 60–74, 1 = anything started, 0 = nothing right; ✓ = done but the activity reports no number). Press <b>Show percents</b> to switch back. A dotted outline means a completion score: parts done over parts on the page, for activities with no quiz number. Hover a cell for attempts and date. <b>Click an activity header</b> to copy that column for Synergy in roster order. Change a student's period with the dropdown in their row; it saves. Sort order inside a period = roster order if set, else last name. <span class="goldkey">Gold</span> = new since you pressed <b>✓ In Synergy</b> for that column.</p>
   </div>
 </div>
 
@@ -345,7 +355,7 @@ function gate(){
   };
   document.getElementById('pw').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('go').click();});
 }
-function open(){document.getElementById('gate').style.display='none';document.getElementById('app').style.display='block';load();}
+function open(){document.getElementById('gate').style.display='none';document.getElementById('app').style.display='block';load();loadNow();}
 
 function load(){
   toast('Loading…');
@@ -1012,6 +1022,40 @@ function pushCols(rows){
   return out;
 }
 
+/* ---- T-583 (Dec 10 2026): "Now on" under each name + a green dot in that assignment's score cell.
+   Reads student_presence (one row per minute a student has one of our pages on screen; presence/presence.js).
+   Repaints in place every minute; never re-renders the grid, so scroll and edits stay put. ---- */
+var NOWP={}, GB_DISP=[];
+function gbSlugBase(pg){return String(pg||'').split('?')[0].replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');}
+function gbNowSlugs(pg){var b=gbSlugBase(pg),out=[b];if(/^reel-test\/ep\d+$/.test(b)){out.push(b+(/mode=test/.test(pg)?'-test':'-practice'));}return out;}
+function gbViewHref(page,mail){var pg=String(page||'').replace(/^\/+/,''),q='',i=pg.indexOf('?');if(i>=0){q=pg.slice(i+1);pg=pg.slice(0,i);}
+  if(pg==='home')pg='';else pg=pg.replace(/\/?$/,'/');if(/\.html?\/$/.test(pg))pg=pg.slice(0,-1);
+  var u=new URLSearchParams(q);u.set('view','teacher');u.set('email',mail);return '/readings/'+pg+'?'+u.toString();}
+function gbClock(t){var d=new Date(t),h=d.getHours(),m=d.getMinutes();return ((h+11)%12+1)+':'+(m<10?'0':'')+m;}
+function loadNow(){
+  var since=new Date(Date.now()-40*60e3).toISOString();
+  return fetch(SUPA_URL+'/rest/v1/student_presence?select=email,minute,page,title&minute=gte.'+encodeURIComponent(since)+'&order=minute.desc&limit=5000',{headers:H({})})
+    .then(function(r){return r.ok?r.json():[];}).then(function(rows){
+      var m={};(rows||[]).forEach(function(r){var u=canon(r.email);if(!u||m[u])return;m[u]={at:Date.parse(r.minute),page:String(r.page||''),title:String(r.title||''),mail:String(r.email||'').trim().toLowerCase()};});
+      NOWP=m;paintNow();
+    }).catch(function(){});
+}
+function paintNow(){
+  var g=document.getElementById('grid');if(!g)return;
+  [].forEach.call(g.querySelectorAll('td.c i.nd'),function(d){d.parentNode.removeChild(d);});
+  [].forEach.call(g.querySelectorAll('tbody tr'),function(tr){
+    var ln=tr.querySelector('.nowln');if(!ln)return;var u=ln.getAttribute('data-u'),x=NOWP[u];
+    if(!x){ln.innerHTML='';return;}
+    var t=x.title||gbSlugBase(x.page),h=gbViewHref(x.page,x.mail||((students[u]&&students[u].mail)||u+'@s.sfusd.edu'));
+    if(Date.now()-x.at>=150e3){ln.innerHTML='<span class="nd" style="background:#9aa1ad"></span><span class="old" title="'+esc(t)+'">last: <a href="'+esc(h)+'" style="color:inherit;font-weight:400">'+esc(t)+'</a>, '+gbClock(x.at)+'</span>';return;}
+    var sl=gbNowSlugs(x.page),col=-1;GB_DISP.forEach(function(d,i){if(col<0&&sl.indexOf(d)>=0)col=i;});
+    var chip='';
+    if(col>=0){var td=tr.children[3+col];if(td){var sp=td.querySelector('span');chip=sp?'<span class="ns '+sp.className.replace(/\b(cmp|gold)\b/g,'')+'">'+esc(sp.textContent)+'</span>':'<span class="ns g0">started</span>';
+      var d=document.createElement('i');d.className='nd';d.title='On this now';td.appendChild(d);}}
+    ln.innerHTML='<span class="nd" style="background:#16803c"></span><a href="'+esc(h)+'" title="Open '+esc(t)+' as the student sees it (read-only)">'+esc(t)+' ↗</a>'+chip;
+  });
+}
+setInterval(function(){var a=document.getElementById('app');if(document.visibilityState==='visible'&&a&&a.style.display!=='none')loadNow();},60e3);
 function render(){
   if(EDIT){ var tr=document.getElementById('tray'); if(tr) tr.style.display='none'; return renderEdit(); }
   var per=document.getElementById('period').value, course=document.getElementById('course').value, unit=document.getElementById('unit').value;
@@ -1130,7 +1174,7 @@ function render(){
     var avgRaw=n?(sum/n):null;
     var bonus=avgRaw!=null?extrasBonus(s,allCols,n):0;
     var avg=avgRaw!=null?Math.min(100,Math.round(avgRaw+bonus)):null;
-    h+='<tr><th>'+esc(studentName(s))+'<br><span style="font-weight:400;color:var(--muted);font-size:.7rem">'+esc(signInEmail(s))+'</span>'+
+    h+='<tr><th>'+esc(studentName(s))+'<br><span style="font-weight:400;color:var(--muted);font-size:.7rem">'+esc(signInEmail(s))+'</span>'+'<span class="nowln" data-u="'+esc(s.email)+'"></span>'+
        (AUTOTAG[s.email]||[]).map(function(f){return '<span class="automerge">auto-merged from '+esc(f)+'@<button data-undo="'+esc(f)+'" title="Make '+esc(f)+'@ its own row again">Undo</button></span>';}).join('')+'</th>'+
        '<td><select class="per" data-email="'+esc(s.email)+'"><option value="">–</option>'+[1,2,3,4,5,6,7].map(function(p){return '<option'+(s.period==p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></td>'+
        '<td class="avg" title="'+esc(avgRaw!=null?(Math.round(avgRaw)+'% from '+n+' graded column'+(n==1?'':'s')+
@@ -1139,6 +1183,7 @@ function render(){
   });
   h+='</tbody>';
   document.getElementById('grid').innerHTML=h;
+  GB_DISP=disp; paintNow();   // T-583
   document.getElementById('tally').innerHTML='<div><b>'+rows.length+'</b>students</div><div><b>'+cols.length+'</b>activities</div><div><b>'+done+'</b>scores in view</div><div><b>'+rows.filter(function(s){return !s.period;}).length+'</b>without a period</div>'+(newN?'<div style="border-color:#c9930a"><b style="color:#9a6b00">'+newN+'</b>new since Synergy</div>':'');
   document.querySelectorAll('th.act').forEach(function(th){th.onclick=function(){ if(th.classList.contains('bsumh')){ BASICS_OPEN=!BASICS_OPEN; render(); return; } openCopy(th.dataset.slug);};});
   document.querySelectorAll('button[data-hide]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();setHidden(b.dataset.hide,true);};});
