@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>Pulse — who's stuck, who's absent, who's on what</title>
+<!-- T-584 (Dec 10 2026): Pulse = grades + live screen + class time in one view, per period.
+     Mockup: https://claude.ai/artifact/JkdXCxwwB9ZWUGxV3mJdYz (Main artboard).
+     Reads only, except 📣 messages (teacher_msgs, same as Teacher Home).
+     Sources: students, student_aliases, gradebook_best, activities, class_assignments,
+     student_presence (this week), gal_settings presence_absent (the ✓ Absent ticks from Class time).
+     Owner: the chat that built T-584 (see the task ledger's Ownership section). -->
+<script src="/readings/icon.js" data-teacher></script>
+<script src="/readings/home/bells.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,system-ui,sans-serif;background:#f4f6fa;color:#1d2433}
+a{color:#1e3a8a}
+header{background:#1d2433;color:#fff;padding:12px 18px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+header h1{margin:0;font-size:1.3rem}
+header .sub{font-size:.82rem;opacity:.85}
+header nav{margin-left:auto;display:flex;gap:12px;font-size:.85rem;flex-wrap:wrap}
+header nav a{color:#fff}
+.back{background:#fff;color:#1d2433;border-radius:8px;padding:6px 10px;font-weight:800;text-decoration:none;font-size:.82rem}
+.wrap{padding:14px 18px 60px;display:flex;flex-direction:column;gap:12px}
+.box{border:2px solid #1d2433;border-radius:10px;background:#fff;box-shadow:0 2px 0 #1d2433;padding:12px 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lbl{font-size:.8rem;font-weight:800;margin-right:4px}
+.chip{font:inherit;font-size:.84rem;font-weight:700;border:2px solid #1d2433;background:#fff;color:#1d2433;border-radius:99px;padding:6px 12px;cursor:pointer;min-height:36px}
+.chip.on{background:#1d2433;color:#fff}
+.chip.stuck{border-color:#9a3412;color:#9a3412;background:#fff1e6}.chip.stuck.on{background:#9a3412;color:#fff}
+.chip.nudge{border-color:#991b1b;color:#991b1b;background:#fde8e8}.chip.nudge.on{background:#991b1b;color:#fff}
+.chip.easy{border-color:#1e40af;color:#1e40af;background:#e7efff}.chip.easy.on{background:#1e40af;color:#fff}
+.main{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.tw{flex:0 1 auto;min-width:0;max-width:100%;overflow-x:auto}
+table.t{border-collapse:separate;border-spacing:0;border:2px solid #1d2433;border-radius:10px;background:#fff;font-size:.86rem;overflow:clip}
+.t th,.t td{border-bottom:1px solid #d6dae2;padding:6px 8px;text-align:left;vertical-align:middle;white-space:nowrap}
+.t thead th{background:#1d2433;color:#fff;font-size:.74rem;font-weight:700;white-space:normal;max-width:120px;line-height:1.2}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+.t tbody tr{cursor:pointer}.t tbody tr:hover{background:#f6f8ff}.t tbody tr.sel{background:#eaf0ff}
+.nm{display:flex;flex-direction:column;gap:3px}.nm b{font-size:.95rem}
+.tag{font-size:.68rem;font-weight:800;padding:1px 8px;border-radius:99px;align-self:flex-start}
+.tg-stuck{background:#fff1e6;color:#9a3412}.tg-nudge{background:#fde8e8;color:#991b1b}.tg-easy{background:#e7efff;color:#1e40af}.tg-abs{background:#eef0f3;color:#4b5563}
+.now{display:flex;align-items:center;gap:6px;font-size:.78rem}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;flex:none}
+.mn{font-size:.78rem}.mn b{font-size:1rem}
+.cell{display:inline-flex;flex-direction:column;align-items:center;min-width:56px;border-radius:6px;padding:3px 6px;font-size:1.05rem;font-weight:800;line-height:1.1}
+.cell small{font-size:.68rem;font-weight:600;color:#374151}
+.m45{background:#0d5c3a;color:#fff}.m45 small{color:#e6f3ec}.m4{background:#d9f2df}.m3{background:#e9f6ec}.m2{background:#fff3c4}.m1{background:#ffe0c2}.m0{background:#fde2e2}
+.ab{background:#eceef2;color:#4b5563}.bl{color:#9aa1ad;border:1px dashed #c3c8d1;background:#fff}
+.stk{outline:2px solid #c2410c;outline-offset:-2px}
+.card{flex:1 1 300px;max-width:420px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:1.25rem}
+.why{border:2px solid #9a3412;background:#fff1e6;color:#7c2d12;border-radius:8px;padding:8px 10px;font-size:.86rem}
+.nowbox{border:2px solid #16803c;background:#effaf2;border-radius:8px;padding:8px 10px;font-size:.86rem}
+.bars{display:flex;align-items:flex-end;gap:8px;height:86px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.7rem}
+.bars i{display:block;width:100%;background:#1e3a8a;border-radius:4px;min-height:3px}
+.btn{font:inherit;font-size:.88rem;font-weight:800;border:2px solid #1d2433;border-radius:8px;padding:9px 12px;background:#fff;color:#1d2433;text-align:left;cursor:pointer;text-decoration:none;display:block}
+.btn.go{background:#1d2433;color:#fff}
+.mut{color:#4b5563;font-size:.8rem}
+.gate{max-width:360px;margin:60px auto}
+.gate input{width:100%;padding:10px;border:2px solid #1d2433;border-radius:8px;font:inherit;margin:8px 0}
+textarea{width:100%;font:inherit;border:2px solid #1d2433;border-radius:8px;padding:8px;min-height:60px}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:.85rem;display:none}
+</style>
+</head>
+<body>
+<div id="gate" class="box gate">
+  <h2 style="margin:0 0 6px">Pulse</h2>
+  <label for="pw" class="mut">Password</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <button class="btn go" id="go" type="button">Open</button>
+  <p id="pwmsg" class="mut"></p>
+</div>
+<div id="app" style="display:none">
+<header>
+  <a class="back" href="/readings/dashboards/">← All dashboards</a>
+  <div><h1>Pulse</h1><div class="sub">Grades, screen time and absences together — who's stuck, who's absent, who's on what</div></div>
+  <nav><a href="/readings/gradebook/">Gradebook ↗</a><a href="/readings/monitor/">Monitor ↗</a><a href="/readings/time/">Time ↗</a></nav>
+</header>
+<div class="wrap">
+  <div class="box row" id="pers"><span class="lbl">Period</span></div>
+  <div class="box row" id="flt"></div>
+  <div class="main">
+    <div class="tw"><table class="t" id="grid"></table>
+      <p class="mut" style="margin:8px 2px 0">Big number = mark 0–4.5 (best attempt). Small line = minutes that page was on the student's screen this week. Orange outline = mark 0–1 after 20+ minutes. Grey <b>A</b> = you ticked Absent in Class time. Tap a row for the student card. Updates every minute.</p>
+    </div>
+    <div class="box card" id="card"><p class="mut" style="margin:0">Tap a student to see their card.</p></div>
+  </div>
+</div>
+</div>
+<div id="toast" role="status"></div>
+<script>
+var PASS='galileo2026', SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var B=window.GAL_BELLS;
+function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};if(x)for(var k in x)h[k]=x[k];return h;}
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function toast(t){var s=$('toast');s.textContent=t;s.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){s.style.display='none';},2500);}
+function getAll(path){var out=[],from=0,step=1000;function next(){return fetch(SUPA_URL+'/rest/v1/'+path,{headers:H({Range:from+'-'+(from+step-1),'Range-Unit':'items'})}).then(function(r){if(!r.ok)throw new Error(path.split('?')[0]+' '+r.status);return r.json();}).then(function(rows){out=out.concat(rows||[]);if(rows&&rows.length===step){from+=step;return next();}return out;});}return next();}
+function soft(p){return p.catch(function(){return null;});}
+function lp(e){return String(e||'').trim().toLowerCase().split('@')[0].replace(/\s+/g,'');}
+var ALIAS={};function canon(e){var k=lp(e);return ALIAS[k]||k;}
+function laParts(ms){var o={};new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(ms)).forEach(function(x){o[x.type]=x.value;});return {ds:o.year+'-'+o.month+'-'+o.day,m:(+o.hour%24)*60+(+o.minute)};}
+function todayDs(){return laParts(Date.now()).ds;}
+function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function mondayOf(ds){var d=new Date(ds+'T12:00:00Z'),w=d.getUTCDay();return addDays(ds,w===0?-6:1-w);}
+function laMs(ds,m){for(var off=7;off<=8;off++){var t=Date.parse(ds+'T00:00:00Z')+(m+off*60)*60000;var p=laParts(t);if(p.ds===ds&&p.m===m)return t;}return Date.parse(ds+'T00:00:00Z')+(m+8*60)*60000;}
+function clock(t){var p=laParts(t),h=Math.floor(p.m/60),m=p.m%60;return ((h+11)%12+1)+':'+(m<10?'0':'')+m;}
+function slugBase(h){var p=String(h||'').split('?')[0].split('#')[0];return p.replace(/^https?:\/\/[^/]+/,'').replace(/^\/?readings\//,'').replace(/\/index\.html?$/,'').replace(/\.html?$/,'').replace(/\/+$/,'');}
+function canonSlug(sl){return String(sl||'').replace(/-(practice|test)$/,'');}
+function sameWork(a,b){a=canonSlug(a);b=canonSlug(b);return !!a&&!!b&&(a===b||a.indexOf(b+'/')===0||b.indexOf(a+'/')===0);}
+/* same 0-4.5 scale as the gradebook (T-302) */
+var BANDS=[[95,4.5],[76,4],[56,3],[36,2],[15,1],[0,0]];
+function band(p){if(p==null)return null;p=Math.round(p);for(var i=0;i<BANDS.length;i++)if(p>=BANDS[i][0])return BANDS[i][1];return 0;}
+function mcls(b){return b==null?'bl':b>=4.5?'m45':'m'+Math.floor(b);}
+function viewHref(page,mail){var pg=String(page||'').replace(/^\/+/,''),q='',i=pg.indexOf('?');if(i>=0){q=pg.slice(i+1);pg=pg.slice(0,i);}
+  if(pg==='home')pg='';else pg=pg.replace(/\/?$/,'/');if(/\.html?\/$/.test(pg))pg=pg.slice(0,-1);
+  var u=new URLSearchParams(q);u.set('view','teacher');u.set('email',mail);return '/readings/'+pg+'?'+u.toString();}
+
+var STU={}, BEST={}, ACT={}, PUSH=[], ABS={}, PRES={}, NOW={}, PER=null, FLT='all', SEL=null, WEEK=mondayOf(todayDs());
+var DAYS=[0,1,2,3,4].map(function(i){return addDays(WEEK,i);});
+
+function gate(){
+  if(sessionStorage.getItem('pulse_ok')==='1')return open();
+  $('go').onclick=function(){if($('pw').value===PASS){sessionStorage.setItem('pulse_ok','1');open();}else $('pwmsg').textContent='Not it.';};
+  $('pw').addEventListener('keydown',function(e){if(e.key==='Enter')$('go').click();});
+}
+function open(){$('gate').style.display='none';$('app').style.display='block';load();}
+
+function load(){
+  toast('Loading…');
+  var a=laMs(WEEK,0),b=laMs(addDays(WEEK,5),0);
+  return Promise.all([
+    getAll('students?select=email,first_name,last_name,period,roster_order,kind'),
+    soft(getAll('student_aliases?select=alias_email,email')),
+    getAll('gradebook_best?select=email,slug,title,score,max_score,pct,last_at'),
+    soft(getAll('activities?select=slug,title')),
+    soft(getAll('class_assignments?area=in.(site,vocab)&period=neq.extra&select=period,href,title,created_at,expires_at')),
+    soft(fetch(SUPA_URL+'/rest/v1/gal_settings?key=eq.presence_absent&select=value',{headers:H()}).then(function(r){return r.json();})),
+    soft(getAll('student_presence?select=email,minute,page,title,focus&minute=gte.'+encodeURIComponent(new Date(a).toISOString())+'&minute=lt.'+encodeURIComponent(new Date(b).toISOString())+'&order=minute.asc'))
+  ]).then(function(r){
+    ALIAS={};(r[1]||[]).forEach(function(x){var p=lp(x.alias_email),q=lp(x.email);if(p&&q&&p!==q)ALIAS[p]=q;});
+    STU={};(r[0]||[]).forEach(function(s){if(!s.period||/^(test|teacher|ta)$/i.test(String(s.kind||'')))return;var k=canon(s.email);if(STU[k])return;
+      STU[k]={u:k,mail:String(s.email||'').trim().toLowerCase(),first:s.first_name||k,last:s.last_name||'',period:String(s.period),ro:s.roster_order==null?null:+s.roster_order};});
+    BEST={};(r[2]||[]).forEach(function(c){var u=canon(c.email);(BEST[u]=BEST[u]||{})[c.slug]=c;});
+    ACT={};(r[3]||[]).forEach(function(x){ACT[x.slug]=x.title;});
+    PUSH=(r[4]||[]).map(function(x){return {period:String(x.period),sl:slugBase(x.href),title:x.title,at:Date.parse(x.created_at)};});
+    ABS=(r[5]&&r[5][0]&&r[5][0].value)||{};
+    setPres(r[6]||[]);
+    if(!PER)PER=nowPeriod()||firstPeriod();
+    paintPers();render();toast('Loaded');
+  }).catch(function(e){toast('Could not load: '+e.message);});
+}
+function setPres(rows){
+  PRES={};NOW={};
+  rows.forEach(function(x){var u=canon(x.email),t=Date.parse(x.minute);(PRES[u]=PRES[u]||[]).push({t:t,ds:laParts(t).ds,page:String(x.page||''),title:String(x.title||''),focus:x.focus});
+    if(!NOW[u]||NOW[u].t<t)NOW[u]={t:t,page:String(x.page||''),title:String(x.title||''),mail:String(x.email||'').trim().toLowerCase()};});
+}
+function refreshNow(){
+  var since=new Date(Date.now()-3*60e3).toISOString();
+  return fetch(SUPA_URL+'/rest/v1/student_presence?select=email,minute,page,title,focus&minute=gte.'+encodeURIComponent(since)+'&order=minute.asc',{headers:H()}).then(function(r){return r.ok?r.json():[];}).then(function(rows){
+    rows.forEach(function(x){var u=canon(x.email),t=Date.parse(x.minute),L=(PRES[u]=PRES[u]||[]);
+      if(!L.some(function(y){return y.t===t;}))L.push({t:t,ds:laParts(t).ds,page:String(x.page||''),title:String(x.title||''),focus:x.focus});
+      if(!NOW[u]||NOW[u].t<t)NOW[u]={t:t,page:String(x.page||''),title:String(x.title||''),mail:String(x.email||'').trim().toLowerCase()};});
+    render();
+  }).catch(function(){});
+}
+setInterval(function(){if(document.visibilityState==='visible'&&$('app').style.display!=='none'){if(mondayOf(todayDs())!==WEEK){WEEK=mondayOf(todayDs());DAYS=[0,1,2,3,4].map(function(i){return addDays(WEEK,i);});load();}else refreshNow();}},60e3);
+
+function nowPeriod(){try{var p=laParts(Date.now()),L=B.forDate(p.ds)||[];for(var i=0;i<L.length;i++){var s=L[i].s.split(':'),e=L[i].e.split(':');if(p.m>=(+s[0])*60+(+s[1])-5&&p.m<(+e[0])*60+(+e[1])&&/^\d$/.test(L[i].p))return L[i].p;}}catch(e){}return null;}
+function periods(){var m={};for(var k in STU)m[STU[k].period]=1;return Object.keys(m).sort();}
+function firstPeriod(){return periods()[0]||'1';}
+function paintPers(){var h='<span class="lbl">Period</span>';periods().forEach(function(p){h+='<button type="button" class="chip'+(p===PER?' on':'')+'" data-p="'+p+'">P'+p+'</button>';});
+  $('pers').innerHTML=h;[].forEach.call($('pers').querySelectorAll('[data-p]'),function(b){b.onclick=function(){PER=b.dataset.p;SEL=null;paintPers();render();};});}
+
+/* the assignment columns: the 5 newest pushed to this period, topped up with what the period did most recently */
+function columns(list){
+  var cols=[],seen={};
+  PUSH.filter(function(x){return x.period===PER||x.period==='all';}).sort(function(a,b){return b.at-a.at;}).forEach(function(x){var s=x.sl;if(!s||seen[canonSlug(s)])return;
+    var key=findSlug(list,s);seen[canonSlug(s)]=1;cols.push({sl:key||s,title:x.title||ACT[s]||s});});
+  if(cols.length<5){var last={};list.forEach(function(s){var b=BEST[s.u]||{};for(var sl in b){var t=Date.parse(b[sl].last_at)||0;if(!last[sl]||last[sl]<t)last[sl]=t;}});
+    Object.keys(last).sort(function(a,b){return last[b]-last[a];}).forEach(function(sl){if(cols.length>=5||seen[canonSlug(sl)])return;seen[canonSlug(sl)]=1;cols.push({sl:sl,title:ACT[sl]||(BEST[list[0]&&list[0].u]||{})[sl]&&BEST[list[0].u][sl].title||sl});});}
+  return cols.slice(0,5);
+}
+function findSlug(list,s){for(var i=0;i<list.length;i++){var b=BEST[list[i].u]||{};for(var sl in b)if(sameWork(sl,s))return sl;}return null;}
+function bestFor(u,sl){var b=BEST[u]||{},hit=null;for(var k in b)if(sameWork(k,sl)){if(!hit||(+b[k].pct||0)>(+hit.pct||0))hit=b[k];}return hit;}
+function minsOn(u,sl){return (PRES[u]||[]).filter(function(x){return x.focus!==false&&sameWork(slugBase('/readings/'+x.page),sl);}).length;}
+function weekMins(u){return (PRES[u]||[]).filter(function(x){return x.focus!==false&&DAYS.indexOf(x.ds)>=0;}).length;}
+function dayMins(u,ds){return (PRES[u]||[]).filter(function(x){return x.focus!==false&&x.ds===ds;}).length;}
+function absDays(u,p){return DAYS.filter(function(ds){return ABS[ds+'|'+p+'|'+u];});}
+/* class meetings this week that are over (bell schedule) on days anyone was tracked (no school / no data = skipped), for the 'Not engaged' check */
+function metDays(p){var now=laParts(Date.now());var any={};for(var k in PRES)PRES[k].forEach(function(x){any[x.ds]=1;});return DAYS.filter(function(d){if(d>now.ds||!any[d])return false;var L=[];try{L=B.forDate(d)||[];}catch(e){}var sl=null;L.forEach(function(x){if(x.p===p)sl=x;});if(!sl)return false;if(d<now.ds)return true;var e=sl.e.split(':');return now.m>=(+e[0])*60+(+e[1]);});}
+function isLive(u){return NOW[u]&&Date.now()-NOW[u].t<150e3;}
+
+function stats(s,cols){
+  var marks=[],stuckCell=false;
+  var cells=cols.map(function(c){var b=bestFor(s.u,c.sl),m=minsOn(s.u,c.sl),abs=false;
+    if(!b){var ad=absDays(s.u,s.period);abs=ad.length>0&&m===0;return {b:null,m:m,abs:abs};}
+    var mk=band(b.pct);marks.push(mk);var st=mk!=null&&mk<=1&&m>=20;if(st)stuckCell=true;return {b:mk,pct:b.pct,m:m,stuck:st};});
+  var avg=marks.length?marks.reduce(function(a,b){return a+b;},0)/marks.length:null,wm=weekMins(s.u),ad=absDays(s.u,s.period);
+  var flag=null,why='';
+  var met=metDays(s.period).filter(function(d){return ad.indexOf(d)<0;}),metMin=met.reduce(function(a,d){return a+dayMins(s.u,d);},0);
+  if(avg!=null&&wm>=60&&avg<=1.5){flag='stuck';why=wm+' minutes on our work this week, but the marks here average '+(Math.round(avg*10)/10)+'. Trying, and needs help rather than a nudge.';}
+  else if(stuckCell){flag='stuck';why='A mark of 0–1 after 20+ minutes on that page this week.';}
+  else if(marks.length>=2&&marks.every(function(x){return x>=4;})&&cells.filter(function(c){return c.b!=null;}).every(function(c){return c.m>=1&&c.m<=10;})){flag='easy';why='4s across the board, about 10 minutes or less each. Ready for something harder.';}
+  else if(met.length&&metMin/met.length<10){flag='nudge';why='About '+Math.round(metMin/met.length)+' minutes a class on our pages this week ('+met.length+' class'+(met.length>1?'es':'')+' present).';}
+  return {cells:cells,avg:avg,wm:wm,ad:ad,flag:flag,why:why};
+}
+var NAMES={stuck:'Stuck',nudge:'Not engaged',easy:'Too easy',abs:'Absent'};
+function render(){
+  var list=Object.keys(STU).map(function(k){return STU[k];}).filter(function(s){return s.period===PER;}).sort(function(a,b){if(a.ro!=null&&b.ro!=null)return a.ro-b.ro;return (a.last+a.first).localeCompare(b.last+b.first);});
+  var cols=columns(list),ST={},cnt={stuck:0,nudge:0,easy:0,abs:0};
+  list.forEach(function(s){var x=stats(s,cols);ST[s.u]=x;if(x.flag)cnt[x.flag]++;if(x.ad.length)cnt.abs++;});
+  var f='<span class="lbl">Needs a look:</span><button type="button" class="chip'+(FLT==='all'?' on':'')+'" data-f="all">Everyone ('+list.length+')</button>'+
+    '<button type="button" class="chip stuck'+(FLT==='stuck'?' on':'')+'" data-f="stuck">Stuck — low mark, lots of time ('+cnt.stuck+')</button>'+
+    '<button type="button" class="chip nudge'+(FLT==='nudge'?' on':'')+'" data-f="nudge">Not engaged — little time ('+cnt.nudge+')</button>'+
+    '<button type="button" class="chip easy'+(FLT==='easy'?' on':'')+'" data-f="easy">Too easy — 4s, fast ('+cnt.easy+')</button>'+
+    '<button type="button" class="chip'+(FLT==='abs'?' on':'')+'" data-f="abs">Absent this week ('+cnt.abs+')</button>';
+  $('flt').innerHTML=f;[].forEach.call($('flt').querySelectorAll('[data-f]'),function(b){b.onclick=function(){FLT=b.dataset.f;render();};});
+  var shown=list.filter(function(s){var x=ST[s.u];return FLT==='all'||(FLT==='abs'?x.ad.length>0:x.flag===FLT);});
+  var h='<thead><tr><th scope="col">Student</th><th scope="col">Right now</th><th scope="col">This week</th><th scope="col">Absent</th>'+
+    cols.map(function(c){return '<th scope="col" title="'+esc(c.sl)+'">'+esc(c.title)+'</th>';}).join('')+'</tr></thead><tbody>';
+  if(!shown.length)h+='<tr><td colspan="'+(4+cols.length)+'" class="mut">Nobody in this list right now.</td></tr>';
+  shown.forEach(function(s){var x=ST[s.u],n=NOW[s.u],live=isLive(s.u);
+    var tag=x.flag?'<span class="tag tg-'+x.flag+'">'+NAMES[x.flag]+'</span>':(x.ad.length?'<span class="tag tg-abs">Absent '+x.ad.length+' day'+(x.ad.length>1?'s':'')+'</span>':'');
+    var now=live?'<div class="now"><span class="dot" style="background:#16803c"></span><a href="'+esc(viewHref(n.page,n.mail))+'" onclick="event.stopPropagation()">'+esc(n.title||slugBase(n.page))+' ↗</a></div>'
+      :(n?'<div class="now"><span class="dot" style="background:#9aa1ad"></span><span class="mut">off · last '+clock(n.t)+'</span></div>':'<div class="now"><span class="dot" style="background:#9aa1ad"></span><span class="mut">off</span></div>');
+    h+='<tr data-u="'+esc(s.u)+'"'+(SEL===s.u?' class="sel"':'')+'><th scope="row"><div class="nm"><b>'+esc(s.first+' '+s.last)+'</b>'+tag+'</div></th><td>'+now+'</td>'+
+      '<td><div class="mn"><b>'+x.wm+'</b> min</div></td><td><div class="mn">'+(x.ad.length||'—')+'</div></td>'+
+      x.cells.map(function(c){
+        if(c.b==null)return '<td>'+(c.abs?'<span class="cell ab">A<small>absent</small></span>':(c.m?'<span class="cell bl">…<small>'+c.m+' min</small></span>':'<span class="cell bl">—<small>not opened</small></span>'))+'</td>';
+        return '<td><span class="cell '+mcls(c.b)+(c.stuck?' stk':'')+'" title="'+esc(c.pct+'%')+'">'+c.b+'<small>'+c.m+' min</small></span></td>';}).join('')+'</tr>';});
+  h+='</tbody>';$('grid').innerHTML=h;
+  [].forEach.call($('grid').querySelectorAll('tbody tr[data-u]'),function(tr){tr.onclick=function(){SEL=tr.dataset.u;render();};});
+  paintCard(ST,cols);
+}
+function paintCard(ST,cols){
+  var c=$('card');if(!SEL||!STU[SEL]||!ST[SEL]){c.innerHTML='<p class="mut" style="margin:0">Tap a student to see their card.</p>';return;}
+  var s=STU[SEL],x=ST[SEL],n=NOW[SEL],live=isLive(SEL),dm=DAYS.map(function(d){return dayMins(SEL,d);}),mx=Math.max(30,Math.max.apply(null,dm));
+  var marks=Object.keys(BEST[SEL]||{}).map(function(k){return BEST[SEL][k];}).sort(function(a,b){return (Date.parse(b.last_at)||0)-(Date.parse(a.last_at)||0);}).slice(0,6).reverse();
+  var dn=['Mon','Tue','Wed','Thu','Fri'],td=todayDs();
+  var h='<div class="row" style="justify-content:space-between"><div><h2>'+esc(s.first+' '+s.last)+'</h2><div class="mut">Period '+esc(s.period)+'</div></div><button type="button" class="btn" id="cx" aria-label="Close card" style="padding:4px 10px">✕</button></div>';
+  h+=live?'<div class="nowbox"><b style="color:#16803c">On now:</b> <a href="'+esc(viewHref(n.page,n.mail))+'">'+esc(n.title||slugBase(n.page))+' ↗</a></div>'
+    :'<div class="mut">Not on our pages right now'+(n?' · last seen '+clock(n.t)+' on '+esc(n.title||slugBase(n.page)):'')+'.</div>';
+  if(x.flag)h+='<div class="why"><b>Why “'+NAMES[x.flag]+'”:</b> '+esc(x.why)+'</div>';
+  h+='<div><div class="lbl" style="margin-bottom:6px">Minutes on our pages this week</div><div class="bars">'+DAYS.map(function(d,i){var ab=ABS[d+'|'+s.period+'|'+SEL];
+    return '<div><i style="height:'+(d>td?3:Math.max(3,Math.round(60*dm[i]/mx)))+'px;'+(ab||d>td?'background:#c3c8d1':'')+'"></i><span>'+dn[i]+' '+(ab?'A':(d>td?'':dm[i]))+'</span></div>';}).join('')+'</div></div>';
+  h+='<div><div class="lbl" style="margin-bottom:6px">Last '+marks.length+' marks (oldest → newest)</div><div class="row" style="gap:6px">'+(marks.length?marks.map(function(m){var b=band(m.pct);return '<span class="cell '+mcls(b)+'" title="'+esc((m.title||m.slug)+' · '+m.pct+'%')+'">'+b+'</span>';}).join(''):'<span class="mut">No marks yet.</span>')+'</div></div>';
+  h+='<div style="font-size:.88rem"><b>Absent this week:</b> '+(x.ad.length?x.ad.map(function(d){return dn[DAYS.indexOf(d)];}).join(', '):'none ticked')+'</div>';
+  h+='<div style="display:flex;flex-direction:column;gap:8px"><label class="lbl" for="mtx">📣 Message on their screen</label><textarea id="mtx" placeholder="Shows on their page within about 30 seconds"></textarea><button type="button" class="btn go" id="msend">Send</button>'+
+    '<a class="btn" href="/readings/time/">🖨️ Weekly report (Class time, Student reports) ↗</a><a class="btn" href="/readings/gradebook/">📊 All marks in the Gradebook ↗</a></div>';
+  c.innerHTML=h;
+  $('cx').onclick=function(){SEL=null;render();};
+  $('msend').onclick=function(){var tx=$('mtx').value.trim();if(!tx){toast('Type a message first.');return;}
+    var who=(n&&n.mail)?lp(n.mail):lp(s.mail);
+    fetch(SUPA_URL+'/rest/v1/teacher_msgs',{method:'POST',headers:H({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify([{student:who,period:s.period,text:tx,href:null,title:null}])})
+      .then(function(r){if(!r.ok)throw new Error(r.status);$('mtx').value='';toast('Sent to '+s.first+'.');}).catch(function(e){toast('Did NOT send ('+e.message+').');});};
+}
+gate();
+</script>
+</body>
+</html>

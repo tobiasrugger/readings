@@ -65,6 +65,7 @@ window.DASHBOARD_FILES = [
   'print',
   'progress',
   'psychology',
+  'pulse',
   'question-builder',
   'questions',
   'recordings',
