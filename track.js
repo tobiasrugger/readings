@@ -27,6 +27,34 @@
   window.__GAL_TRACK__ = true;
 
   /* ---------------------------------------------------------------
+     T-588 (Dec 10 2026): SIGN-IN BOX NEVER CUT OFF. Most pages draw the
+     sign-in as a full-screen layer (#gate / #signin) centred with flexbox
+     and no scrolling. On a short Chromebook screen, or zoomed in, the box
+     is taller than the screen: its top and its Start / Submit button were
+     cut off and could not be scrolled to (Lester had to zoom out). This
+     makes those layers scroll, and centres them only when they fit.
+     --------------------------------------------------------------- */
+  try {
+    var gcss = document.createElement('style');
+    gcss.id = 'gal-gate-scroll';
+    gcss.textContent = '#gate,#signin,#signIn,#login,#loginGate,#nameGate,#namewrap,.gal-gatefix{overflow-y:auto!important;align-items:safe center!important;overscroll-behavior:contain}';
+    (document.head || document.documentElement).appendChild(gcss);
+    /* any other full-screen layer that holds a sign-in (an email box) gets the same class */
+    var gateFix = function () {
+      var ins = document.querySelectorAll('input[type=email],input[id*="mail" i],input[name*="mail" i]');
+      for (var i = 0; i < ins.length; i++) {
+        for (var el = ins[i].parentElement; el && el !== document.body; el = el.parentElement) {
+          if (el.classList.contains('gal-gatefix')) break;
+          var cs = getComputedStyle(el);
+          if (cs.position === 'fixed') { if (el.offsetHeight >= innerHeight * 0.9) el.classList.add('gal-gatefix'); break; }
+        }
+      }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', gateFix); else gateFix();
+    var gfn = 0, gft = setInterval(function () { gateFix(); if (++gfn > 20) clearInterval(gft); }, 1000);
+  } catch (e) {}
+
+  /* ---------------------------------------------------------------
      T-548 (Dec 7 2026): SMALLER RECORDINGS. Supabase storage went over
      the free 1 GB, almost all of it student 🎤 recordings. No recorder set
      a bitrate, so browsers used ~128 kbps. Any audio-only MediaRecorder a
