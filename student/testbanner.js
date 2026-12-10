@@ -6,8 +6,8 @@
    WHAT IT SHOWS (Toby, Dec 8):
    - ELD 101 (periods 1, 4, 6): the two Story Reels on the test, each with Watch the story / Practice test / Test.
    - ELD 103 (periods 3, 5): The Landlady — Read the story / Practice test / Test, as in the mockup
-     https://claude.ai/artifact/8WtTNoS1kAxRzVN5XenGEa. Once the student turns in the test, a green line adds
-     "You finished the test! Next story: Thank You, Ma'am".
+     https://claude.ai/artifact/8WtTNoS1kAxRzVN5XenGEa. A green line always shows "Next story: Thank You, Ma'am"
+     (T-590, Toby Dec 10); once the test is turned in it starts with "You finished the test!".
    - No dates or times (Toby: no final-exam date/time banner for now).
    A turned-in test (or practice test) gets ✓ Done next to its link.
 
@@ -31,6 +31,7 @@ var TB_ON = {
     PRAC:{Spanish:'Examen de práctica',Cantonese:'練習考試',Mandarin:'练习考试',Arabic:'اختبار تدريبي',Darija:'امتحان ديال التمرين',Vietnamese:'Bài kiểm tra thử',Russian:'Пробный тест',Urdu:'مشقی ٹیسٹ',Tagalog:'Pagsasanay na pagsusulit',French:'Examen d’entraînement',Korean:'연습 시험',Hindi:'अभ्यास परीक्षा',Somali:'Imtixaan tababar',Nepali:'अभ्यास परीक्षा',Thai:'แบบทดสอบฝึก'},
     TST:{Spanish:'Examen',Cantonese:'考試',Mandarin:'考试',Arabic:'اختبار',Darija:'امتحان',Vietnamese:'Bài kiểm tra',Russian:'Тест',Urdu:'ٹیسٹ',Tagalog:'Pagsusulit',French:'Examen',Korean:'시험',Hindi:'परीक्षा',Somali:'Imtixaan',Nepali:'परीक्षा',Thai:'แบบทดสอบ'},
     DONE:{Spanish:'Hecho',Cantonese:'完成',Mandarin:'完成',Arabic:'تم',Darija:'سالا',Vietnamese:'Xong',Russian:'Готово',Urdu:'مکمل',Tagalog:'Tapos na',French:'Fini',Korean:'완료',Hindi:'पूरा',Somali:'Waa dhammaaday',Nepali:'सकियो',Thai:'เสร็จแล้ว'},
+    NEXT2:{Spanish:'Siguiente cuento:',Cantonese:'下一個故事：',Mandarin:'下一个故事：',Arabic:'القصة التالية:',Darija:'القصة الجاية:',Vietnamese:'Câu chuyện tiếp theo:',Russian:'Следующий рассказ:',Urdu:'اگلی کہانی:',Tagalog:'Susunod na kuwento:',French:'Histoire suivante :',Korean:'다음 이야기:',Hindi:'अगली कहानी:',Somali:'Sheekada xigta:',Nepali:'अर्को कथा:',Thai:'เรื่องต่อไป:'},  /* T-590: shown before the test is turned in */
     NEXT:{Spanish:'¡Terminaste el examen! Siguiente cuento:',Cantonese:'你考完試喇！下一個故事：',Mandarin:'你考完了！下一个故事：',Arabic:'أنهيت الاختبار! القصة التالية:',Darija:'ساليتي الامتحان! القصة الجاية:',Vietnamese:'Em đã làm xong bài kiểm tra! Câu chuyện tiếp theo:',Russian:'Ты закончил тест! Следующий рассказ:',Urdu:'آپ نے ٹیسٹ مکمل کر لیا! اگلی کہانی:',Tagalog:'Natapos mo ang pagsusulit! Susunod na kuwento:',French:'Tu as fini l’examen ! Histoire suivante :',Korean:'시험을 다 봤어요! 다음 이야기:',Hindi:'आपने परीक्षा पूरी कर ली! अगली कहानी:',Somali:'Waad dhammaysay imtixaanka! Sheekada xigta:',Nepali:'तपाईंले परीक्षा सक्नुभयो! अर्को कथा:',Thai:'ทำแบบทดสอบเสร็จแล้ว! เรื่องต่อไป:'}
   };
   var RTL=/Arabic|Darija|Urdu/;
@@ -117,11 +118,10 @@ var TB_ON = {
         link('/readings/landlady/','The Landlady story','READ',false)+
         link('/readings/landlady/test/?practice=1','Practice test','PRAC',DONE.landlady_test_practice)+
         link('/readings/landlady/test/','Test','TST',DONE.landlady_test)+'</div>';
-      if(DONE.landlady_test){
-        var l=lang(), nx=(W.NEXT[l]||'');
-        h+='<div class="tbnext">&#10003; You finished the test! Next story: <a href="/readings/thank-you-maam/">Thank You, Ma’am &raquo;</a>'+
-          (nx?'<small'+(RTL.test(l)?' dir="rtl"':'')+'>'+esc(nx)+' Thank You, Ma’am</small>':'')+'</div>';
-      }
+      /* T-590 (Toby, Dec 10): the Thank You, Ma'am line is ALWAYS shown, test turned in or not. */
+      var l=lang(), nx=((DONE.landlady_test?W.NEXT:W.NEXT2)[l]||'');
+      h+='<div class="tbnext">'+(DONE.landlady_test?'&#10003; You finished the test! ':'')+'Next story: <a href="/readings/thank-you-maam/">Thank You, Ma’am &raquo;</a>'+
+        (nx?'<small'+(RTL.test(l)?' dir="rtl"':'')+'>'+esc(nx)+' Thank You, Ma’am</small>':'')+'</div>';
     }
     return h;
   }
