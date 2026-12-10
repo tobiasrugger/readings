@@ -15,7 +15,9 @@
 
    T-569 (Dec 9): ELD 101 also gets a personal "📬 For you" box (next step + how a test works) from
    /readings/autonote/autonote.js, worked out from the student's own reel_tests rows. Keep TB_ON['101'].eps
-   in step with EPS in autonote.js. Preview every student: https://tobiasrugger.github.io/readings/autonote/dashboard.html */
+   in step with EPS in autonote.js (T-582: once autonote.js loads, its live list — 2, 3, 4, 5… — replaces eps here,
+   and the green box's last step is the student's oldest unfinished push, read from this page's own list).
+   Preview every student: https://tobiasrugger.github.io/readings/autonote/dashboard.html */
 var TB_ON = {
   '101': { title: 'Story Reel 2, 3 and 4', eps: [2, 3, 4] },   /* Dec 9: Toby chose A — Story Check 2 first, then 3, then 4 */
   '103': { title: 'The Landlady' }
@@ -57,6 +59,26 @@ var TB_ON = {
   /* T-569: personal next-step box (ELD 101) */
   (function(){ if(window.GAL_AUTONOTE)return; var sc=document.createElement('script'); sc.src='/readings/autonote/autonote.js';
     sc.onload=function(){ try{ draw(); }catch(e){} }; document.head.appendChild(sc); })();
+  /* T-582: episodes = autonote's live list once it's loaded (waits up to 4 s) */
+  function epsReady(){ return new Promise(function(res){ var n=0; (function w(){ var A=window.GAL_AUTONOTE;
+    if(A&&A.ready){ A.ready().then(function(e){ res(e); },function(){ res(A.EPS); }); return; }
+    if(++n>40)return res(null); setTimeout(w,100); })(); }); }
+  function andList(a){ a=a.slice(); var l=a.pop(); return a.length?a.join(', ')+' and '+l:String(l); }
+  /* T-582: the student's oldest unfinished push, read from this page's own list (#pushBox). undefined = list not drawn yet. */
+  function todoFromPage(){
+    var box=document.getElementById('pushBox'); if(!box)return undefined;
+    var rows=[].slice.call(box.querySelectorAll('.pushrow')).filter(function(r){ return !r.classList.contains('classrow'); });
+    if(!rows.length){ try{ return (typeof DATA!=='undefined'&&DATA&&DATA.pushN===0)?null:undefined; }catch(e){ return undefined; } }
+    var eps=(TB_ON['101'].eps||[]).map(function(n){ return 'ep'+(n<10?'0':'')+n; });
+    var open=rows.filter(function(r){ if(r.querySelector('.pp.done'))return false;
+      var sl=r.getAttribute('data-slug')||'', m=/^reel-(?:test|v2)\/(ep\d+)/.exec(sl); return !(m&&eps.indexOf(m[1])>-1); });
+    if(!open.length)return null;
+    open.sort(function(a,b){ return String(a.getAttribute('data-day')||'').localeCompare(String(b.getAttribute('data-day')||'')); });
+    var r=open[0], a=r.querySelector('a.btn'), t=((r.querySelector('.pt')||{}).textContent||'').trim();
+    if(!a||!t)return undefined;
+    return {title:t,url:a.getAttribute('href')};
+  }
+  var TODO_SIG='';
   function stuName(){ try{ return (typeof DATA!=='undefined'&&DATA&&DATA.student&&DATA.student.name)||''; }catch(e){ return ''; } }
 
   function link(href,en,k,done,cur){
@@ -67,6 +89,7 @@ var TB_ON = {
     var h='<div class="tbt">&#128221; TEST: '+esc(c.title)+tr('TEST')+'</div>';
     if(course==='101'){
       /* T-570: one plan drives the green box, the ✓ Done ticks and the purple highlight; all done → no box at all */
+      if(EXTRA)EXTRA.todo=todoFromPage();   /* T-582 */
       var P=null; if(window.GAL_AUTONOTE){ try{ P=window.GAL_AUTONOTE.plan(ROWS,EXTRA); }catch(e){} }
       if(P&&P.allDone) return '';
       if(P){ try{ h+=window.GAL_AUTONOTE.html(ROWS,lang(),stuName(),EXTRA); }catch(e){} }
@@ -116,14 +139,15 @@ var TB_ON = {
     if(typeof sb!=='function'||!STATE.course)return;
     try{
       if(STATE.course==='101'&&TB_ON['101']){
+        var live=await epsReady();   /* T-582: 2, 3, 4, 5… — every live Story Check */
+        if(live&&live.length){ TB_ON['101'].eps=live.slice(); TB_ON['101'].title='Story Reel '+andList(live); }
         var keys=[]; (TB_ON['101'].eps||[]).forEach(function(n){ var e='ep'+(n<10?'0':'')+n; keys.push(e+'-test',e+'-practice'); });
         var r=await sb('reel_tests?email='+both+'&test_key=in.('+keys.join(',')+')&select=test_key,turned_in,scores,updated_at');
         ROWS=r||[];
-        /* T-570: has the student watched each episode (reel_views) and done the Story Reel 5 talk page? */
-        var eps3=(TB_ON['101'].eps||[]).concat([5]).map(function(n){ return 'ep'+(n<10?'0':'')+n; });
+        /* T-570: has the student watched each episode (reel_views)? T-582: the talk page is no longer a step */
+        var eps3=(TB_ON['101'].eps||[]).map(function(n){ return 'ep'+(n<10?'0':'')+n; });
         var vw=await sb('reel_views?email='+both+'&episode=in.('+eps3.join(',')+')&select=episode,turned_in,scores,done:work->done,maxPos:work->maxPos,ask:work->watchAsk');
-        var tk=await sb('eld103_donow?email='+both+'&unit=like.talk-reel05*&select=unit,score,max_score');
-        EXTRA=(vw===null||tk===null)?null:{views:vw||[],talk:tk||[]};
+        EXTRA=(vw===null)?null:{views:vw||[]};
         (r||[]).forEach(function(x){ if(x.turned_in)DONE[x.test_key]=1; });
       }
       if(STATE.course==='103'&&TB_ON['103']){
@@ -154,7 +178,9 @@ var TB_ON = {
     }
     finally{ BUSY=false; }
   }
-  setInterval(function(){ tick(false); },1500);
+  setInterval(function(){ tick(false);
+    if(STATE.course==='101'&&EXTRA&&!BUSY){ var t=todoFromPage(), sg=JSON.stringify(t===undefined?'u':t); if(sg!==TODO_SIG){ TODO_SIG=sg; draw(); } }   /* T-582 */
+  },1500);
   /* coming back from a test tab: re-check what's turned in */
   document.addEventListener('visibilitychange',function(){ if(!document.hidden&&me())tick(true); });
   window.addEventListener('pageshow',function(e){ if(e.persisted&&me())tick(true); });

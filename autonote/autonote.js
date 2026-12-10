@@ -5,18 +5,33 @@
    - student/testbanner.js draws it inside the red TEST banner on https://tobiasrugger.github.io/readings/student/
    - https://tobiasrugger.github.io/readings/autonote/dashboard.html (pw galileo2026) lists every student's message.
 
-   Order of work (T-570, Dec 9, Toby): for each episode, WATCH it (reel_views: work.done or turned_in) → practice →
-   test → Turn in. Then watch Story Reel 5 → its talk page (eld103_donow unit talk-reel05*) → bonus parts 🔓 as an
-   extra challenge. A started practice or test counts as watched (nobody is sent backwards).
-   plan(rows, extra): extra = {views:[reel_views rows: episode, turned_in, done, maxPos], talk:[eld103_donow rows:
-   unit, score, max_score]}. If extra is missing (not loaded), the watch/talk checks are skipped.
+   Order of work (T-570, T-582): for each live episode, WATCH it (reel_views) → practice → test → Turn in. Then the
+   oldest unfinished push on the Assignments page → bonus parts 🔓 as an extra challenge. A started practice or test
+   counts as watched (nobody is sent backwards).
+   plan(rows, extra): extra = {views:[reel_views rows: episode, turned_in, done, maxPos], todo:{title,url}|null|undefined}.
+   If extra is missing (not loaded), the watch checks are skipped.
    No grades are shown to students (Toby, Dec 2026: grades sometimes shut students down). Talking and translating
    during tests are NOT mentioned yet (Toby, Dec 9: this round is for learning the setup and having success).
 
-   TO CHANGE THE EPISODES: edit EPS. Keep it in step with TB_ON['101'].eps in student/testbanner.js. */
+   T-582 (Dec 10, Toby GO): (1) every live Story Check joins the path by itself — EPS is the starting list and
+   ready() finds /readings/reel-test/epNN/ folders after it (5, 6, …). (2) When the path runs out, the next step is the
+   student's OLDEST unfinished push on their Assignments page (extra.todo, read from the page by testbanner.js).
+   (3) Pages that need Mr. Toby (talk/, check-ins) are never assigned here; they appear only when he pushes them.
+   The old fixed ending (watch Reel 5 → talk-reel05) is gone: Canfeng was sent to get ready to talk while Story Check 5 sat untouched.
+   TO CHANGE THE STARTING EPISODE: edit EPS. Keep it in step with TB_ON['101'].eps in student/testbanner.js. */
 (function(){
 var EPS=[2,3,4];   /* Dec 9 10:20: Toby chose A (T-571 chat) — Story Check 2 first, then 3, then 4 */
-var NEXT_URL='/readings/talk/?story=reel05', NEXT_NAME='Story Reel 5: get ready to talk', NEXT_EP=5;
+var NEXT_URL='', NEXT_NAME='', NEXT_EP=0;   /* T-582: no fixed ending any more (kept so old callers don't break) */
+/* T-582: find live Story Checks after EPS (HEAD /readings/reel-test/epNN/), once per tab per day */
+var READY=null;
+function ready(){ if(READY)return READY;
+  var day=new Date().toISOString().slice(0,10), K='gal_an_eps_v1';
+  try{ var c=JSON.parse(sessionStorage.getItem(K)||'null'); if(c&&c.d===day&&c.eps&&c.eps.length){ c.eps.forEach(function(n){ if(EPS.indexOf(n)<0)EPS.push(n); }); return READY=Promise.resolve(EPS); } }catch(e){}
+  function probe(n){ if(n>30)return Promise.resolve();
+    return fetch('/readings/reel-test/'+ep(n)+'/index.html',{method:'HEAD',cache:'no-store'}).then(function(r){ if(!r.ok)return; if(EPS.indexOf(n)<0)EPS.push(n); return probe(n+1); }).catch(function(){}); }
+  READY=probe(Math.max.apply(null,EPS)+1).then(function(){ try{ sessionStorage.setItem(K,JSON.stringify({d:day,eps:EPS})); }catch(e){} return EPS; });
+  return READY; }
+
 
 /* Hand-translated (no translator quota). Priority languages this year; any other language shows English only. */
 var T={
@@ -40,6 +55,8 @@ var T={
  H2:{en:'Then the test. No hints. Answer every question.',Spanish:'Luego el examen. Sin pistas. Contesta todas las preguntas.',Mandarin:'然后做考试。没有提示。回答每一个问题。',Cantonese:'然後做考試。冇提示。答晒每一條問題。',Arabic:'ثم الاختبار. بدون تلميحات. أجب عن كل سؤال.',Vietnamese:'Sau đó làm bài kiểm tra. Không có gợi ý. Trả lời mọi câu hỏi.',Thai:'แล้วทำแบบทดสอบ ไม่มีคำใบ้ ตอบทุกข้อ',Nepali:'त्यसपछि परीक्षा। सङ्केत छैन। हरेक प्रश्नको उत्तर दिनुहोस्।'},
  H3:{en:'At the end, press Turn in.',Spanish:'Al final, presiona Turn in.',Mandarin:'最后按 Turn in。',Cantonese:'最後撳 Turn in。',Arabic:'في النهاية، اضغط Turn in.',Vietnamese:'Cuối cùng, bấm Turn in.',Thai:'ตอนจบ กด Turn in',Nepali:'अन्त्यमा Turn in थिच्नुहोस्।'},
  H4:{en:'After Turn in, the bonus parts open 🔓.',Spanish:'Después de entregar, se abren las partes extra 🔓.',Mandarin:'交了以后，附加部分会打开 🔓。',Cantonese:'交咗之後，額外部分會打開 🔓。',Arabic:'بعد التسليم، تُفتح الأجزاء الإضافية 🔓.',Vietnamese:'Sau khi nộp, phần thêm sẽ mở 🔓.',Thai:'หลังส่งแล้ว ส่วนพิเศษจะเปิด 🔓',Nepali:'Turn in पछि थप भागहरू खुल्छन् 🔓।'},
+ PUSHN:{en:'All tests done ✓. Next: {x}.',Spanish:'Todos los exámenes: hechos ✓. Siguiente: {x}.',Mandarin:'所有考试完成 ✓。下一步：{x}。',Cantonese:'所有考試完成 ✓。下一步：{x}。',Arabic:'كل الاختبارات: تم ✓. التالي: {x}.',Vietnamese:'Tất cả bài kiểm tra: xong ✓. Tiếp theo: {x}.',Thai:'แบบทดสอบทุกชุด: เสร็จแล้ว ✓ ต่อไป: {x}',Nepali:'सबै परीक्षा सकियो ✓। अर्को: {x}।'},
+ PUSHG:{en:'All tests done ✓. Next: the first unfinished work in your list below.',Spanish:'Todos los exámenes: hechos ✓. Siguiente: el primer trabajo sin terminar en tu lista de abajo.',Mandarin:'所有考试完成 ✓。下一步：下面清单里第一个还没做完的作业。',Cantonese:'所有考試完成 ✓。下一步：下面清單入面第一個未做完嘅功課。',Arabic:'كل الاختبارات: تم ✓. التالي: أول عمل غير مكتمل في قائمتك بالأسفل.',Vietnamese:'Tất cả bài kiểm tra: xong ✓. Tiếp theo: bài đầu tiên chưa làm xong trong danh sách bên dưới.',Thai:'แบบทดสอบทุกชุด: เสร็จแล้ว ✓ ต่อไป: งานแรกที่ยังไม่เสร็จในรายการด้านล่าง',Nepali:'सबै परीक्षा सकियो ✓। अर्को: तलको सूचीमा पहिलो नसकिएको काम।'},
  GO:{en:'Your next step',Spanish:'Tu siguiente paso',Mandarin:'你的下一步',Cantonese:'你嘅下一步',Arabic:'خطوتك التالية',Vietnamese:'Bước tiếp theo của em',Thai:'ขั้นต่อไปของคุณ',Nepali:'तपाईंको अर्को कदम'}
 };
 var RTL=/Arabic|Darija|Urdu/;
@@ -93,14 +110,10 @@ function plan(rows,extra){
     if(x.watch==='none'){ step={k:prev?'NEXTW':'WATCH',n:x.n,p:prev?prev.n:'',url:wurl,btn:'Watch Story Reel '+x.n}; break; }
     step={k:prev?'NEXTEP':'START',n:x.n,p:prev?prev.n:'',url:url,btn:'Story Reel '+x.n+' practice test'}; break;
   }
-  var w5=know?seen(views,NEXT_EP):'none', tk=know?talked(talk):'none';   /* unknown → 'watch Story Reel 5', never a false 'you watched' */
-  if(!step){
-    var wurl5='/readings/reel-v2/ep0'+NEXT_EP+'/';
-    if(w5==='none') step={k:'ALL',url:wurl5,btn:'Watch Story Reel '+NEXT_EP};
-    else if(w5==='part') step={k:'WATCH5P',url:wurl5,btn:'Watch Story Reel '+NEXT_EP};
-    else if(tk==='none') step={k:'TALK',url:NEXT_URL,btn:NEXT_NAME};
-    else if(tk==='part') step={k:'TALKP',url:NEXT_URL,btn:NEXT_NAME};
-  }
+  /* T-582: path finished → the oldest unfinished push (extra.todo: {title,url} found, null = none left, undefined = not read) */
+  var todo=extra?extra.todo:undefined;
+  if(!step&&todo) step={k:'PUSHN',x:todo.title,url:todo.url,btn:todo.title};
+  if(!step&&todo===undefined) step={k:'PUSHG',url:'',btn:''};
   if(!step){
     var bonus=eps.filter(function(x){ return x.test.ext<6; })[0];
     step=bonus?{k:'BONUS',n:bonus.n,url:'/readings/reel-test/'+bonus.e+'/?mode=test',btn:'Story Reel '+bonus.n+' test: bonus parts 🔓'}:{k:'ALLX',url:'',btn:''};
@@ -109,7 +122,7 @@ function plan(rows,extra){
   var SL={WATCH:'watch',WATCHP:'watch',NEXTW:'watch',START:'prac',NEXTEP:'prac',PRAC:'prac',TEST:'test',TPART:'test',TURNIN:'test',BONUS:'test'};
   if(SL[step.k]&&step.n) step.slot={n:step.n,kind:SL[step.k]};
   step.en=fill(T[step.k].en,step);
-  return {eps:eps,step:step,watch5:w5,talk:tk,allDone:step.k==='ALLX'};
+  return {eps:eps,step:step,allDone:step.k==='ALLX'};
 }
 function tr(k,lang,v){ var s=(T[k]||{})[lang]; return s?fill(s,v||{}):''; }
 
@@ -140,5 +153,5 @@ function html(rows,lang,name,extra){
     (s.k==='ALLX'?'':'<div class="anhow"><b>&#129517; '+esc(T.HOW.en)+(tr('HOW',lang)?' · <span'+rtl+'>'+esc(tr('HOW',lang))+'</span>':'')+'</b><ol>'+how+'</ol></div>')+
   '</div>';
 }
-window.GAL_AUTONOTE={EPS:EPS,NEXT_EP:NEXT_EP,seen:seen,talked:talked,plan:plan,look:look,html:html,T:T,NEXT_URL:NEXT_URL};
+window.GAL_AUTONOTE={EPS:EPS,ready:ready,NEXT_EP:NEXT_EP,seen:seen,talked:talked,plan:plan,look:look,html:html,T:T,NEXT_URL:NEXT_URL};
 })();

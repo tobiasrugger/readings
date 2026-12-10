@@ -47,7 +47,7 @@ td.nm{white-space:nowrap}td.c{white-space:nowrap}td.nm .mut{display:none}
 <body>
 <div id="gate"><div class="in"><h2 style="margin-top:0">Teacher page</h2><input type="password" id="pw" placeholder="Password"> <button class="btn" id="pwGo">Open</button><p id="pwMsg" class="err"></p></div></div>
 <a id="gal04-back" href="/readings/dashboards/">&larr; All dashboards</a>
-<header><h1>&#128236; Auto messages: Story Check 2, 3 + 4 (ELD 101)</h1>
+<header><h1>&#128236; Auto messages: Story Checks (ELD 101)</h1>
 <div class="mut">Every student sees their own next step in the red TEST box on Assignments. This page shows what each one sees, plus the computer&rsquo;s scores. Refreshes every minute. Nothing to press.</div></header>
 <main>
   <details class="box script" open>
@@ -58,7 +58,7 @@ td.nm{white-space:nowrap}td.c{white-space:nowrap}td.nm .mut{display:none}
         <div class="copy">Good morning! 🦁 Open Assignments: https://tobiasrugger.github.io/readings/student/
 Read the red TEST box. It tells you YOUR next step.
 Watch the story → Practice test → Test → Turn in</div>
-        Then sit. Keep this page open on Period 4. Red rows first: walk over to the ones with nothing yet. Yellow = working. Green = all tests in (the box then sends them to Story Reel 5, its talk page, then bonus parts, by itself).</li>
+        Then sit. Keep this page open on Period 4. Red rows first: walk over to the ones with nothing yet. Yellow = working. Green = all tests in (the box then sends them on to Story Check 5, then their oldest unfinished push, then bonus parts, by itself).</li>
       <li><b class="t">Lunch (12:15):</b> nothing.</li>
       <li><b class="t">Period 6 (1:00):</b> same as Period 4. Switch the period box below to 6. Four students is normal.</li>
       <li><b class="t">After school:</b> nothing. Scores are already in the gradebook. Written parts and read-alouds can wait for a day you feel better: <a href="/readings/reel-test/ep02/dashboard.html">Story Check 2</a> · <a href="/readings/reel-test/ep03/dashboard.html">Story Check 3</a> · <a href="/readings/reel-test/ep04/dashboard.html">Story Check 4</a> dashboards (pw galileo2026).</li>
@@ -111,6 +111,7 @@ var TIMER=null;
 async function load(){
   var per=$('per').value; $('status').textContent='Loading…';
   try{
+    try{ await GAL_AUTONOTE.ready(); }catch(e){}   /* T-582: live Story Checks (5, 6…) */
     var stu=await sb('students?period=eq.'+encodeURIComponent(per)+'&select=email,name,roster_order,kind&order=roster_order.asc.nullslast,name.asc');
     stu=(stu||[]).filter(function(s){return s.kind!=='test';});
     var seen={}; stu=stu.filter(function(s){var k=lp(s.email); if(seen[k])return false; seen[k]=1; return true;});
@@ -118,15 +119,21 @@ async function load(){
     var ems=[]; stu.forEach(function(s){var k=lp(s.email); ems.push(k+'@s.sfusd.edu',k+'@sfusd.edu');});
     var rows=ems.length?await sb('reel_tests?test_key=in.('+keys.join(',')+')&email=in.('+ems.map(encodeURIComponent).join(',')+')&select=email,test_key,turned_in,scores,updated_at'):[];
     var by={}; (rows||[]).forEach(function(r){(by[lp(r.email)]=by[lp(r.email)]||[]).push(r);});
-    /* T-570: watched episodes + Story Reel 5 talk page */
-    var eps3=GAL_AUTONOTE.EPS.concat([GAL_AUTONOTE.NEXT_EP]).map(function(n){return 'ep'+(n<10?'0':'')+n;});
+    /* T-570: watched episodes. T-582: no talk page step; flag steps not pushed to the period */
+    var eps3=GAL_AUTONOTE.EPS.map(function(n){return 'ep'+(n<10?'0':'')+n;});
     var inE=ems.map(encodeURIComponent).join(',');
     var vw=ems.length?await sb('reel_views?email=in.('+inE+')&episode=in.('+eps3.join(',')+')&select=email,episode,turned_in,scores,done:work->done,maxPos:work->maxPos,ask:work->watchAsk'):[];
-    var tk=ems.length?await sb('eld103_donow?email=in.('+inE+')&unit=like.talk-reel05*&select=email,unit,score,max_score'):[];
-    var vby={},tby={}; (vw||[]).forEach(function(r){(vby[lp(r.email)]=vby[lp(r.email)]||[]).push(r);}); (tk||[]).forEach(function(r){(tby[lp(r.email)]=tby[lp(r.email)]||[]).push(r);});
+    var nowI=encodeURIComponent(new Date().toISOString());
+    var pz=await sb('class_assignments?area=eq.site&period=in.("all","'+encodeURIComponent(per)+'")&or=(expires_at.is.null,expires_at.gt.'+nowI+')&select=href');
+    var px=ems.length?await sb('class_assignments?area=eq.site&period=eq.extra&email=in.('+inE+')&or=(expires_at.is.null,expires_at.gt.'+nowI+')&select=email,href'):[];
+    function epOf(h){ var m=/\/readings\/reel-(?:test|v2)\/(ep\d+)/.exec(String(h||'')); return m?m[1]:''; }
+    var PP={}; (pz||[]).forEach(function(r){ var e=epOf(r.href); if(e)PP[e]=1; });
+    var PX={}; (px||[]).forEach(function(r){ var e=epOf(r.href); if(e)(PX[lp(r.email)]=PX[lp(r.email)]||{})[e]=1; });
+    var vby={}; (vw||[]).forEach(function(r){(vby[lp(r.email)]=vby[lp(r.email)]||[]).push(r);});
     var cnt={both:0,one:0,work:0,none:0}, out=[];
     stu.forEach(function(s){
-      var mine=by[lp(s.email)]||[], ex={views:vby[lp(s.email)]||[],talk:tby[lp(s.email)]||[]}, p=GAL_AUTONOTE.plan(mine,ex);
+      var mine=by[lp(s.email)]||[], ex={views:vby[lp(s.email)]||[]}, p=GAL_AUTONOTE.plan(mine,ex);
+      var se=epOf(p.step.url), npush=!!(se&&!PP[se]&&!((PX[lp(s.email)]||{})[se]));   /* T-582: next step is a page not pushed to them */
       var nT=p.eps.filter(function(x){return x.test.state==='turned';}).length;
       var any=p.eps.some(function(x){return x.prac.d>0||x.test.d>0;});
       var cls=nT===p.eps.length?'ok':any?'mid':'need';
@@ -136,10 +143,10 @@ async function load(){
       out.push({cls:cls,html:'<tr class="'+cls+'"><td class="nm" title="'+esc(lp(s.email))+'"><b>'+esc(s.name||lp(s.email))+'</b><br><span class="mut">'+esc(lp(s.email))+'</span></td>'+
         '<td class="c">'+eps3.map(function(e){var n=+e.slice(2),pe=p.eps.filter(function(x){return x.n===n;})[0],w=pe?pe.watch:GAL_AUTONOTE.seen(ex.views,n);return '<span class="chip s-'+(w==='done'?'turned':w==='part'?'part':'none')+'" title="Story Reel '+n+'">'+n+(w==='done'?' ✓':w==='part'?' ◐':' ○')+'</span>';}).join(' ')+'</td>'+
         tds+
-        '<td class="c">'+(p.talk==='done'?'<span class="chip s-turned">✓ done</span>':p.talk==='part'?'<span class="chip s-part">◐ started</span>':'<span class="chip s-none">○</span>')+'</td><td class="c">'+ext+'</td><td class="msg"><span class="mt" title="'+esc(p.step.en)+'">'+(p.step.url?'<a href="'+esc(p.step.url)+'" target="_blank" rel="noopener" title="Open the page they will open">↗</a> ':'')+esc(p.step.en)+'</span></td></tr>'});
+        '<td class="c">'+ext+'</td><td class="msg"><span class="mt" title="'+esc(p.step.en)+'">'+(p.step.url?'<a href="'+esc(p.step.url)+'" target="_blank" rel="noopener" title="Open the page they will open">↗</a> ':'')+esc(p.step.en)+'</span>'+(npush?' <span class="chip s-part" title="The box sends them here, but you have not pushed it to Period '+esc(per)+' or to them">⚠ not pushed to P'+esc(per)+'</span>':'')+'</td></tr>'});
     });
-    $('hdr').innerHTML='<th>Student</th><th>Watched '+eps3.map(function(e){return +e.slice(2);}).join(' · ')+'</th>'+GAL_AUTONOTE.EPS.map(function(n){return '<th>Reel '+n+' practice</th><th>Reel '+n+' TEST</th>';}).join('')+'<th>Reel 5 talk</th><th>Bonus 🔓</th><th>Message they see now</th>';
-    var NC=GAL_AUTONOTE.EPS.length*2+5;
+    $('hdr').innerHTML='<th>Student</th><th>Watched '+eps3.map(function(e){return +e.slice(2);}).join(' · ')+'</th>'+GAL_AUTONOTE.EPS.map(function(n){return '<th>Reel '+n+' practice</th><th>Reel '+n+' TEST</th>';}).join('')+'<th>Bonus 🔓</th><th>Message they see now</th>';
+    var NC=GAL_AUTONOTE.EPS.length*2+4;
     var order={need:0,mid:1,ok:2}; out.sort(function(a,b){return order[a.cls]-order[b.cls];});
     $('rows').innerHTML=out.length?out.map(function(x){return x.html;}).join(''):'<tr><td colspan="'+NC+'">No students found for period '+esc(per)+'.</td></tr>';
     $('sum').innerHTML='<b>Period '+esc(per)+':</b> <span style="border-color:#1f7a4d">✓ all tests in: '+cnt.both+'</span><span style="border-color:#b7791f">some tests in: '+cnt.one+'</span><span style="border-color:#b7791f">working, no test in: '+cnt.work+'</span><span style="border-color:#b5304a">nothing yet: '+cnt.none+'</span>';
