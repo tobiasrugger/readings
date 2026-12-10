@@ -9,7 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
 <!-- T-569 (Dec 9 2026). Teacher view of the personal messages ELD 101 students see in the red TEST banner on
      https://tobiasrugger.github.io/readings/student/ — same code (autonote/autonote.js), so this is exactly what they see.
-     Read-only: reads students + reel_tests, writes nothing. Refreshes every minute. -->
+     Read-only: reads students + reel_tests, writes nothing. Refreshes every minute.
+     T-587 (Dec 10): the script box folds up and says "not today" when its data-day isn't today;
+     the period box picks the ELD 101 class now or next today, else the LAST one today, else the next school day's first. -->
 <style>
 :root{--ink:#1d2433;--g:#1f7a4d;--y:#b7791f;--r:#b5304a}
 *{box-sizing:border-box}body{margin:0;font-family:Nunito,system-ui,sans-serif;color:var(--ink);background:#eef1f6;font-weight:600}
@@ -40,6 +42,7 @@ tr.need td:first-child{border-left:6px solid var(--r)}tr.ok td:first-child{borde
 .msg{font-size:.82rem;line-height:1.25;max-width:330px}.msg .mt{display:block;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msg a{color:#1a0dab;text-decoration:none}
 td.nm{white-space:nowrap}td.c{white-space:nowrap}td.nm .mut{display:none}
 .script ol{margin:4px 0 0;padding-left:22px}.script li{margin:4px 0}.script b.t{color:#3b2a6b}
+.script.old{background:#f3f4f7}.script.old h2{color:#5b6478}
 .copy{background:#f7f9fc;border:2px dashed var(--ink);border-radius:10px;padding:8px 10px;margin:6px 0;white-space:pre-wrap}
 .mut{color:#5b6478}.err{color:var(--r);font-weight:900}
 @media (max-width:700px){header{padding-left:18px;padding-top:50px}}
@@ -51,8 +54,8 @@ td.nm{white-space:nowrap}td.c{white-space:nowrap}td.nm .mut{display:none}
 <header><h1>&#128236; Auto messages: Story Checks (ELD 101)</h1>
 <div class="mut">Every student sees their own next step in the red TEST box on Assignments. This page shows what each one sees, plus the computer&rsquo;s scores. Refreshes every minute. Nothing to press.</div></header>
 <main>
-  <details class="box script" open>
-    <summary style="cursor:pointer"><h2 style="display:inline">&#128203; Today&rsquo;s script: Wednesday, Dec 9</h2> <span class="mut">(click to fold up)</span></summary>
+  <details class="box script" id="script" data-day="2026-12-09" open>
+    <summary style="cursor:pointer"><h2 style="display:inline" id="scriptH">&#128203; Today&rsquo;s script: Wednesday, Dec 9</h2> <span class="mut">(click to fold up)</span></summary>
     <ol>
       <li><b class="t">Homeroom (10:15):</b> nothing.</li>
       <li><b class="t">Period 4 (10:45):</b> As students sit down, say one thing: <i>&ldquo;Open Assignments. Read the red box. It tells you your next step.&rdquo;</i> Optional Classroom post (copy):
@@ -90,15 +93,29 @@ async function sb(path){ var r=await fetch(SUPA_URL+'/rest/v1/'+path,{headers:{a
 function ok(v){try{if(v)sessionStorage.setItem('an_ok','1');return sessionStorage.getItem('an_ok')==='1';}catch(e){return !!v;}}
 $('pwGo').onclick=function(){ if($('pw').value===PASS){ok(1);open();} else $('pwMsg').textContent='Not right — try again.'; };
 $('pw').addEventListener('keydown',function(e){if(e.key==='Enter')$('pwGo').click();});
-/* default period = the ELD 101 class now or next today (bells.js), else 4 */
+function todayLA(off){ var t=new Date(Date.now()+(off||0)*864e5); return t.toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}); }
+/* T-587: the script box is written for one day (data-day). On any other day it folds up and says so. */
+(function(){
+  var s=$('script'); if(!s)return; var day=s.getAttribute('data-day');
+  if(day&&day!==todayLA()){
+    s.removeAttribute('open'); s.classList.add('old');
+    var dn=new Date(day+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+    $('scriptH').innerHTML='&#128203; Old script from '+esc(dn)+' <span class="mut">(not today)</span>';
+  }
+})();
+/* default period = the ELD 101 class now or next today; else the last one today; else the next school day's first (bells.js); else 1 (T-587) */
 function defPer(){
   try{ var q=new URLSearchParams(location.search).get('period'); if(q)return q; }catch(e){}
   try{
-    var now=new Date(), d=now.toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}), hm=now.toLocaleTimeString('en-GB',{timeZone:'America/Los_Angeles',hour:'2-digit',minute:'2-digit'});
-    var list=(window.GAL_BELLS?GAL_BELLS.forDate(d):[]).filter(function(b){return /^[146]$/.test(b.p);});
+    if(!window.GAL_BELLS) return '1';
+    var hm=new Date().toLocaleTimeString('en-GB',{timeZone:'America/Los_Angeles',hour:'2-digit',minute:'2-digit'});
+    function l101(d){ return (GAL_BELLS.forDate(d)||[]).filter(function(b){return /^[146]$/.test(b.p);}); }
+    var list=l101(todayLA());
     for(var i=0;i<list.length;i++) if(hm<=list[i].e) return list[i].p;
+    if(list.length) return list[list.length-1].p;
+    for(var k=1;k<=7;k++){ var nx=l101(todayLA(k)); if(nx.length) return nx[0].p; }
   }catch(e){}
-  return '4';
+  return '1';
 }
 function cell(L,isTest,skip){
   if(skip&&(L.state==='none'||L.state==='open')) return '<span class="mut" title="skipped: test started">–</span>';
