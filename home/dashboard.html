@@ -145,6 +145,10 @@ a.nowon{font-weight:900;color:#1d4f91;text-decoration:underline}
 .nx:hover{color:#b3261e}
 .nmore{font:inherit;font-size:.78rem;font-weight:800;background:none;border:0;color:var(--blue);cursor:pointer;padding:0;text-align:left}
 .nerr{color:var(--red);font-weight:800;font-size:.86rem;margin:4px 0}
+button.chip{cursor:pointer;font:inherit;font-size:.84rem;font-weight:800}
+#lv578{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:center;justify-content:center;padding:16px}
+#lv578 .lvbox{background:#fff;border:2px solid #22302b;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:620px;width:100%;padding:14px 18px;position:relative}
+#lv578 h3{margin:0 30px 6px 0}#lv578 .lvx{position:absolute;top:8px;right:10px;font:inherit;font-size:1.1rem;font-weight:900;border:2px solid #22302b;border-radius:8px;background:#fff;cursor:pointer}
 </style></head>
 <body>
 <div class="gate" id="gate"><form class="gbox" id="gform"><h1>🍎 Teacher Home</h1><p class="mut">Mr. Toby's page. Type the password once; this computer remembers it.</p><input id="pw" type="password" placeholder="Password" autofocus><p class="err" id="perr"></p><button class="btn go" style="width:100%">Open</button></form></div>
@@ -338,8 +342,8 @@ function addGB(c){var k=canon(c.email),sl=canonSlug(c.slug);GB[k]=GB[k]||{};var 
 function loadTests(){
   var mid=iso(pacificMidnight());
   return Promise.all([
-    soft(get('landlady_responses?select=email,student_name,period,guide_key,answered,total,submitted,updated_at,sc:payload->score,e:payload->eScore,lv:payload->leaves&guide_key=in.(landlady_test,landlady_test_practice)&updated_at=gte.'+encodeURIComponent(mid))),
-    soft(get('reel_tests?select=email,student_name,period,test_key,episode,mode,turned_in,updated_at,scores,lv:work->log->leaves&updated_at=gte.'+encodeURIComponent(mid)))
+    soft(get('landlady_responses?select=email,student_name,period,guide_key,answered,total,submitted,updated_at,sc:payload->score,e:payload->eScore,lv:payload->leaves,ll:payload->leaveLog,aw:payload->away&guide_key=in.(landlady_test,landlady_test_practice)&updated_at=gte.'+encodeURIComponent(mid))),
+    soft(get('reel_tests?select=email,student_name,period,test_key,episode,mode,turned_in,updated_at,scores,lv:work->log->leaves,ll:work->log->leaveLog&updated_at=gte.'+encodeURIComponent(mid)))
   ]).then(function(r){LLT=r[0]||[];RT=r[1]||[];OK.tests=(r[0]!=null||r[1]!=null);});
 }
 function loadSlow(){
@@ -386,11 +390,11 @@ function testGroups(){
   var G={};
   LLT.forEach(function(r){var pr=r.guide_key==='landlady_test_practice';var k='ll|'+r.guide_key;var g=G[k]=G[k]||{k:k,name:pr?'The Landlady: Test practice (hints on)':'The Landlady: Test',pg:/^landlady\/test/,href:R+'landlady/test/'+(pr?'?practice=1':''),dash:R+'landlady/test/dashboard.html',how:pr?'pick "The practice test" at the top':'',rows:[],course:'103'};
     var sc=r.sc||{},e=(typeof r.e==='number')?r.e:null,mx=(+sc.autoMax||0)+(e!=null?4:0);
-    g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.submitted,prog:(r.answered||0)+'/'+(r.total||'?'),pct:mx?Math.round(100*((+sc.auto||0)+(e||0))/mx):null,lv:+r.lv||0});});
+    g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.submitted,prog:(r.answered||0)+'/'+(r.total||'?'),pct:mx?Math.round(100*((+sc.auto||0)+(e||0))/mx):null,lv:+r.lv||0,ll:r.ll||null,aw:+r.aw||0});});
   RT.forEach(function(r){var m=/^ep(\d+)-(test|practice)$/.exec(r.test_key||'');if(!m)return;var k='rt|'+r.test_key,slug='reel-test/'+r.test_key;var a=ACT[slug];
     var g=G[k]=G[k]||{k:k,name:(a&&a.title)||((m[2]==='test'?'TEST: ':'TEST PRACTICE: ')+'Story Check '+(+m[1])),href:R+'reel-test/ep'+m[1]+'/'+(m[2]==='test'?'?mode=test':''),pg:new RegExp('^reel-test\\/ep0*'+(+m[1])+'(\\b|\\/|\\?|$)'),dash:R+'reel-test/ep'+m[1]+'/dashboard.html',how:m[2]==='test'?'press Test at the top':'',rows:[],course:'101'};
     var s=r.scores||{},dn=0,tt=0;for(var x in s){if(s[x]&&typeof s[x]==='object'&&'total' in s[x]){dn+=+s[x].done||0;tt+=+s[x].total||0;}}
-    g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.turned_in,prog:dn+'/'+(tt||'?'),pct:s.max?Math.round(100*(+s.total||0)/s.max):null,lv:+r.lv||0});});
+    g.rows.push({u:canon(r.email),name:r.student_name,period:String(r.period||''),at:r.updated_at,done:!!r.turned_in,prog:dn+'/'+(tt||'?'),pct:s.max?Math.round(100*(+s.total||0)/s.max):null,lv:+r.lv||0,ll:r.ll||null});});
   return Object.keys(G).map(function(k){return G[k];});
 }
 function runningIn(g,p){var cut=Date.now()-40*60e3;return g.rows.some(function(r){return perOf(r.u,r.period)===p&&Date.parse(r.at)>cut;});}
@@ -459,7 +463,7 @@ function wTest(p){
       (avg!=null?' <span class="small">class so far: '+bchip(band(avg))+' ('+avg+'%)</span>':'')+
       '<div class="small" style="margin-top:4px">Full dashboard: <a href="'+g.dash+'" target="_blank">https://tobiasrugger.github.io'+g.dash+'</a> (password galileo2026)'+(g.how?' — '+esc(g.how):'')+'</div></div></div>'+
       '<table class="t"><tr><th>Student</th><th>Where they are now</th><th>Answered</th><th>Score so far</th><th>Last saved</th><th>Notes</th></tr>'+
-      list.filter(function(x){return !f||x.w.k===f;}).map(function(x){var r=x.r,w=x.w;return '<tr class="r-'+w.k+'"><td><b>'+esc(x.s.first)+'</b> '+esc(x.s.last)+msgBtn(x.s.u,p,'t',g.k)+'</td><td class="wh '+w.k+'">'+w.html+(r&&r.lv?' <span class="chip red" title="times the test page noticed them leaving">left ×'+r.lv+'</span>':'')+'</td><td>'+(r?esc(r.prog):'')+'</td><td>'+(r&&r.pct!=null?bchip(band(r.pct))+' <span class="small mut">'+r.pct+'%</span>':'')+'</td><td class="small">'+(r?ago(r.at):'')+'</td>'+noteCell(x.s.u,p,'t'+gi)+'</tr>';}).join('')+'</table></div>';
+      list.filter(function(x){return !f||x.w.k===f;}).map(function(x){var r=x.r,w=x.w;return '<tr class="r-'+w.k+'"><td><b>'+esc(x.s.first)+'</b> '+esc(x.s.last)+msgBtn(x.s.u,p,'t',g.k)+'</td><td class="wh '+w.k+'">'+w.html+(r&&r.lv?' '+lvChip578(r,x.s):'')+'</td><td>'+(r?esc(r.prog):'')+'</td><td>'+(r&&r.pct!=null?bchip(band(r.pct))+' <span class="small mut">'+r.pct+'%</span>':'')+'</td><td class="small">'+(r?ago(r.at):'')+'</td>'+noteCell(x.s.u,p,'t'+gi)+'</tr>';}).join('')+'</table></div>';
   }).join('')+'<p class="small mut">"Score so far" is the computer\'s score for the questions answered. Your scores on the dashboard (Part E, read-alouds) are added there and win.</p></div>';
 }
 /* --- 1b. the class right now (T-554): every student, what they're on, what's still open --- */
@@ -758,6 +762,29 @@ function start(){
 var REM=false;try{REM=localStorage.getItem('home_ok')==='1'||sessionStorage.getItem('gal_teacher')==='1'||sessionStorage.getItem('gb_ok')==='1';}catch(e){}
 $('gform').onsubmit=function(e){e.preventDefault();if($('pw').value===PASS){try{localStorage.setItem('home_ok','1');}catch(x){}start();}else $('perr').textContent='Not right — try again.';};
 if(REM)start();
+/* ---------- T-578: "left ×N" opens the leave log (time, question, seconds away). Browsers never tell a page WHERE a student went. ---------- */
+var LV578={},LVN578=0;
+function lvChip578(r,st){var id='lv'+(++LVN578);LV578[id]={r:r,name:(st.first||'')+' '+(st.last||'')};
+  return '<button class="chip red lv578" data-lv="'+id+'" title="Click: when they left, on which question, and for how long">left ×'+r.lv+' ▸</button>';}
+function secs578(s){if(s==null)return 'not back yet';s=+s;return s<60?s+' s':Math.floor(s/60)+' min '+(s%60)+' s';}
+function showLv578(id){var d=LV578[id];if(!d)return;var r=d.r,L=Array.isArray(r.ll)?r.ll:[],h='';
+  var tot=0,n=0,sh=0;L.forEach(function(e){if(e.s!=null){tot+=+e.s;n++;if(+e.s<=20)sh++;}});
+  h+='<h3>'+esc(d.name)+' · left ×'+r.lv+'</h3>';
+  h+='<p class="small">A web page can only see that the student left and came back. It can never see <b>where</b> they went (another tab, Google Translate, a game). To see the sites, use the school\'s Chromebook monitoring or watch the screen.</p>';
+  if(!L.length){h+='<p><b>No details for these leaves.</b> The leave log started Dec 10, 2026 (T-578); earlier leaves were only counted.'+(r.aw?' Total time away so far: <b>'+secs578(Math.round(r.aw))+'</b>.':'')+'</p>';}
+  else{
+    if(L.length<r.lv)h+='<p class="small">'+(r.lv-L.length)+' earlier leave(s) were only counted, before the log started.</p>';
+    h+='<p><b>'+L.length+'</b> logged · total away <b>'+secs578(tot)+'</b>'+(n?' · average <b>'+secs578(Math.round(tot/n))+'</b>':'')+' · <b>'+sh+'</b> were 20 s or less'+(n&&sh/n>=.6?' <span class="chip amb">many quick trips: looks like looking things up</span>':'')+'</p>';
+    var byQ={};L.forEach(function(e){byQ[e.q]=(byQ[e.q]||0)+1;});
+    var top=Object.keys(byQ).sort(function(a,b){return byQ[b]-byQ[a];}).slice(0,5);
+    h+='<p class="small">Most leaves on: '+top.map(function(q){return '<b>'+esc(q)+'</b> ×'+byQ[q];}).join(' · ')+'</p>';
+    h+='<div style="max-height:50vh;overflow:auto"><table class="t"><tr><th>#</th><th>Time</th><th>Question</th><th>Away</th></tr>'+
+      L.map(function(e,i){var t=new Date(e.t);return '<tr><td>'+(i+1)+'</td><td>'+t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit',timeZone:'America/Los_Angeles'})+'</td><td>'+esc(e.q)+'</td><td>'+secs578(e.s)+'</td></tr>';}).join('')+'</table></div>';}
+  var o=$('lv578');if(!o){o=document.createElement('div');o.id='lv578';document.body.appendChild(o);}
+  o.innerHTML='<div class="lvbox"><button class="lvx" aria-label="Close">✕</button>'+h+'</div>';o.style.display='flex';}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.lv578');if(b){showLv578(b.dataset.lv);return;}
+  var o=$('lv578');if(o&&o.style.display==='flex'&&(e.target===o||e.target.closest('.lvx')))o.style.display='none';});
+document.addEventListener('keydown',function(e){var o=$('lv578');if(e.key==='Escape'&&o)o.style.display='none';});
 </script>
 <!-- ✎ counts: the same files the Teacher's Desk uses -->
 <script src="/readings/landlady/marks.js"></script>

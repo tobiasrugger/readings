@@ -771,7 +771,14 @@ window.addEventListener('pagehide',function(){
     if(body.length<60000) fetch(SUPA_URL+'/rest/v1/'+TABLE+'?on_conflict=email,test_key',{method:'POST',keepalive:true,headers:H({Prefer:'resolution=merge-duplicates,return=minimal'}),body:new Blob([body],{type:'application/json'})});
   }catch(e){}
 });
-document.addEventListener('visibilitychange',function(){ if(document.hidden&&ME.email){ S.log.leaves=(S.log.leaves||0)+1; S.log.lastLeave=new Date().toISOString(); touch(); save(); } });
+/* T-578: leave log — when, which question, seconds away (a browser never says WHERE they went) */
+var AWAY578=0;
+function q578(){ try{ return CUR&&CUR.k?(CUR.ext?CUR.k:CUR.k+' #'+((CUR.i||0)+1)):'menu'; }catch(e){ return '?'; } }
+document.addEventListener('visibilitychange',function(){ if(!ME.email) return;
+  if(document.hidden){ S.log.leaves=(S.log.leaves||0)+1; S.log.lastLeave=new Date().toISOString(); AWAY578=Date.now();
+    var L=S.log.leaveLog||(S.log.leaveLog=[]); L.push({t:S.log.lastLeave,q:q578(),s:null}); if(L.length>150) L.splice(0,L.length-150); touch(); save(); }
+  else if(AWAY578){ var L2=S.log.leaveLog||[], e2=L2[L2.length-1]; if(e2&&e2.s==null) e2.s=Math.round((Date.now()-AWAY578)/1000); AWAY578=0; touch(); save(); }
+});
 setInterval(function(){ var h=document.documentElement; if(/translated-(ltr|rtl)/.test(h.className)&&!S.log._tr){ S.log._tr=1; S.log.translated=(S.log.translated||0)+1; touch(); } if(!/translated-(ltr|rtl)/.test(h.className)) S.log._tr=0; },3000);
 
 /* ======================= SIGN-IN ======================= */

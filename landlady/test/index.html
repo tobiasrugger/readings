@@ -337,7 +337,7 @@ function trDirs(root){
    STATE + LOAD BEFORE SAVE
    =================================================================== */
 function freshState(){ return {email:'',first:'',last:'',name:'',period:'',lang:'',mode:'easy',perm:{},order0:[],ans:{},aLocked:false,
-       leaves:0,away:0,fsExits:0,tr:{},startedAt:'',submitted:false,eScore:null,screen:0,events:null,dOrder:null,
+       leaves:0,leaveLog:[],away:0,fsExits:0,tr:{},startedAt:'',submitted:false,eScore:null,screen:0,events:null,dOrder:null,
        miss:{},wrong:{},bok:[],bfirst:null}; }
 var S=freshState();
 var GAL_LOADED=false, dirty=false, saving=false;
@@ -402,7 +402,7 @@ $('btnSign').onclick=function(){
     var hadRow=false;   /* T-517: "Welcome back" only when saved work really came back */
     if(row && row.payload && row.payload.perm){
       var p=row.payload; hadRow=true; S.mode=p.mode||'easy'; S.perm=p.perm; S.order0=p.order0||makeOrder(); S.ans=p.ans||{}; S.aLocked=!!p.aLocked;
-      S.leaves=p.leaves||0; S.away=p.away||0; S.fsExits=p.fsExits||0; S.tr=p.tr||{}; S.startedAt=p.startedAt||''; S.eScore=p.eScore;
+      S.leaves=p.leaves||0; S.leaveLog=p.leaveLog||[]; S.away=p.away||0; S.fsExits=p.fsExits||0; S.tr=p.tr||{}; S.startedAt=p.startedAt||''; S.eScore=p.eScore;
       S.events=p.events||null; S.dOrder=p.dOrder||null; S.screen=p.screen||0; S.submitted=!!row.submitted;
       S.miss=p.miss||{}; S.wrong=p.wrong||{}; S.bok=p.bok||[]; S.bfirst=(p.bfirst==null?null:p.bfirst);
     } else {
@@ -459,7 +459,7 @@ function payload(){
   var sc=score();
   window.GAL_SCORE=sc.auto+(typeof S.eScore==='number'?S.eScore:0);
   window.GAL_MAX=sc.autoMax+(typeof S.eScore==='number'?4:0);
-  return {mode:S.mode,perm:S.perm,order0:S.order0,events:S.events,dOrder:S.dOrder,ans:S.ans,aLocked:S.aLocked,leaves:S.leaves,away:Math.round(S.away),
+  return {mode:S.mode,perm:S.perm,order0:S.order0,events:S.events,dOrder:S.dOrder,ans:S.ans,aLocked:S.aLocked,leaves:S.leaves,leaveLog:S.leaveLog||[],away:Math.round(S.away),
     fsExits:S.fsExits,ipad:!!S.ipad,tr:S.tr,startedAt:S.startedAt,screen:S.screen,score:sc,eScore:S.eScore,lang:S.lang,at:new Date().toISOString(),
     practice:!!window.PRACTICE,miss:S.miss,wrong:S.wrong,bok:S.bok,bfirst:S.bfirst};
 }
@@ -754,8 +754,12 @@ $('btnHandYes').onclick=function(){
 var awayAt=0;
 document.addEventListener('visibilitychange',function(){
   if(window.PRACTICE||$('scrTest').classList.contains('hidden')) return;
-  if(document.hidden){ awayAt=Date.now(); }
-  else if(awayAt){ S.leaves++; S.away+=(Date.now()-awayAt)/1000; awayAt=0; touch(); save(); $('ovLeft').classList.remove('hidden'); trDirs($('ovLeft')); }
+  /* T-578: leave log — when, which question, seconds away (a browser never says WHERE they went) */
+  if(document.hidden){ awayAt=Date.now();
+    try{ var sc578=SCREENS[S.screen]; var L=S.leaveLog||(S.leaveLog=[]); L.push({t:new Date().toISOString(),q:'Part '+sc578.part+' #'+(S.screen-partStart(sc578.part)+1),s:null}); if(L.length>150) L.splice(0,L.length-150); touch(); save(); }catch(e){} }
+  else if(awayAt){ var sec578=(Date.now()-awayAt)/1000; S.leaves++; S.away+=sec578; awayAt=0;
+    try{ var L2=S.leaveLog||[], e2=L2[L2.length-1]; if(e2&&e2.s==null) e2.s=Math.round(sec578); }catch(e){}
+    touch(); save(); $('ovLeft').classList.remove('hidden'); trDirs($('ovLeft')); }
 });
 /* T-544: on iPad/iPhone, tapping a text box opens the keyboard, which knocks Safari out of full screen.
    That is not leaving. On those devices: no full screen, and only a real tab/app switch counts.
