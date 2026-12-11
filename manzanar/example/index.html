@@ -25,7 +25,6 @@ button{font-family:inherit}
 #lang{font-family:inherit;font-size:14px;font-weight:800;border:0;border-radius:9px;padding:7px 8px;background:#e8dfc8;color:var(--green)}
 .stat{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:4px 10px;font-weight:900;font-size:15px;white-space:nowrap}
 .stat .lbl{font-size:11px;font-weight:800;opacity:.8;text-transform:uppercase;letter-spacing:.5px}
-#tclock.idle{opacity:.6}
 #ring{width:30px;height:30px}
 #who{font-size:13px;font-weight:800;opacity:.9}
 #dot{width:11px;height:11px;border-radius:50%;background:#7ddc7d;display:inline-block}
@@ -233,7 +232,6 @@ table.gt th{background:#e8dfc8}
  <div class="row1">
   <h1>Farewell to Manzanar · Ch. 1<small>What is Pearl Harbor?</small></h1>
   <a class="tb teach" href="dashboard.html" target="_blank" title="Opens in a new tab">📊 Teacher Dashboard</a>
-  <span class="stat" title="Time working on this page (stops when you leave or stop working)"><span class="lbl">Time</span><span id="tclock">0:00</span></span>
   <span class="stat" title="Your score"><svg id="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="5"/><circle id="ringv" cx="18" cy="18" r="15" fill="none" stroke="#7ddc7d" stroke-width="5" stroke-dasharray="0 100" transform="rotate(-90 18 18)" stroke-linecap="round"/></svg><span class="lbl">Score</span><span id="tscore">0 / 0</span></span>
   <button class="tb on" id="bEasy">Easier</button><button class="tb" id="bHard">Harder</button>
   <select id="lang" aria-label="Your language"></select>
@@ -508,7 +506,7 @@ function drawChap(){
  $('pbar').firstChild.style.width=(pct*100).toFixed(1)+'%';
 }
 function go(id,noscroll){
- CUR=id;W.sec=id;document.querySelectorAll('.sec').forEach(function(s){s.classList.toggle('show',s.id==='s_'+id);});
+ CUR=id;W.sec=id;$('pop').style.display='none';document.querySelectorAll('.sec').forEach(function(s){s.classList.toggle('show',s.id==='s_'+id);});
  if(!noscroll)scrollTo(0,0);
  drawChap();drawRail();nextStep();log('open:'+id);save();
  if(id==='finish')drawFinish();
@@ -785,8 +783,6 @@ function paintRw(r){var t=r.querySelector('.t');if(t.getAttribute('data-done')==
 function drawRail(){
  var R=$('rail');R.innerHTML='';
  var sc=score(),c=secCount(CUR);
- var top=el('div','rbox');top.innerHTML='<h4>This part</h4><div class="statgrid" style="grid-template-columns:1fr 1fr;margin:0"><div class="sg"><b id="rTime">'+fmt(W.secs[CUR]||0)+'</b><span>time here</span></div><div class="sg"><b>'+(c[1]?c[0]+'/'+c[1]:'—')+'</b><span>done</span></div></div>';
- R.appendChild(top);
  var m=/^p(\d)$/.exec(CUR);
  if(m){
   var pi=+m[1]-1,ws=partWords(pi),col=colorFor(pi),txt=PARTS[pi][LVL].join(' ');
@@ -804,9 +800,14 @@ function drawRail(){
   var hk=el('div','rbox');hk.innerHTML='<h4 data-en="Highlighter">Highlighter</h4><div class="hlkey"><span style="background:#fff3b0">important</span><span style="background:#ffd9e6">a feeling</span><span style="background:#d6ecff">a question I have</span></div><div style="font-size:13px;font-weight:700;color:#5a5547;margin-top:4px">Tap a paragraph number to change its color.</div>';
   R.appendChild(hk);
  } else {
-  var tb=el('div','rbox');tb.innerHTML='<h4>Your time</h4>';var bars=el('div','tbars');var mx=Math.max.apply(null,SECS.map(function(s){return W.secs[s.id]||0;}).concat([60]));
-  SECS.forEach(function(s){var v=W.secs[s.id]||0;var d=el('div','');d.innerHTML='<span style="width:86px">'+esc(s.label)+'</span><span class="b" style="width:'+Math.round(v/mx*120)+'px"></span><span>'+fmt(v)+'</span>';bars.appendChild(d);});
-  tb.appendChild(bars);R.appendChild(tb);
+  var tb=el('div','rbox');tb.innerHTML='<h4 data-en="Words in this chapter">Words in this chapter</h4>';
+  WORDCARDS.concat(['orders','compete','cooperate','squint','documents','license','resist','submarine']).forEach(function(k,ix){
+   var r=el('div','rw');r.setAttribute('data-k',k);r.style.setProperty('--c',COLORS[ix%COLORS.length]);
+   var w=el('div','w');w.textContent=k+' ';w.appendChild(spk(k));r.appendChild(w);
+   r.appendChild(el('div','d',esc(GLOSS[k]||'')));r.appendChild(el('div','t','…'));
+   r.onclick=function(e){if(e.target.closest('.spk'))return;r.classList.toggle('open');if(r.classList.contains('open'))paintRw(r);};
+   tb.appendChild(r);});
+  R.appendChild(tb);
   var rc=el('div','rbox');var n=Object.keys(W.rec).length;rc.innerHTML='<h4>My recordings</h4>'+(n?'':'<div style="font-size:14px;font-weight:700;color:#5a5547">None yet. Look for 🎤 in Parts 1, 2, 5 and Think &amp; write.</div>');
   Object.keys(W.rec).forEach(function(id){var x=W.rec[id];var row=el('div','');row.style.cssText='font-size:13px;font-weight:700;margin:5px 0';row.textContent=id.toUpperCase()+' · '+x.secs+' s ';var au=el('audio','');au.controls=true;au.style.cssText='height:30px;width:100%';getAudio(recKey(id)).then(function(bl){if(bl)au.src=URL.createObjectURL(bl);});row.appendChild(au);rc.appendChild(row);});
   R.appendChild(rc);
@@ -822,7 +823,7 @@ function drawFinish(){
  var F=$('finishBox');if(!F)return;var sc=score();
  var first=0,tot=0;allItems().forEach(function(p){var it=p[1];if(!visible(it)||['mc','multi','fill'].indexOf(it.t)<0)return;tot++;var a=W.ans[it.id];if(a&&a.first)first++;});
  var wrote=0;allItems().forEach(function(p){if(p[1].t==='text'&&W.ans[p[1].id])wrote+=words(W.ans[p[1].id].v);});
- F.innerHTML='<span class="lab">Finish</span><h2>You read Chapter 1!</h2><div class="statgrid"><div class="sg"><b>'+sc.s+' / '+sc.m+'</b><span>score</span></div><div class="sg"><b>'+fmt(W.total)+'</b><span>time working</span></div><div class="sg"><b>'+first+' / '+tot+'</b><span>right on the first try</span></div><div class="sg"><b>'+wrote+'</b><span>words written</span></div><div class="sg"><b>'+Object.keys(W.rec).length+'</b><span>recordings</span></div><div class="sg"><b>'+Object.values(W.hl).filter(Boolean).length+'</b><span>paragraphs highlighted</span></div></div>';
+ F.innerHTML='<span class="lab">Finish</span><h2>You read Chapter 1!</h2><div class="statgrid"><div class="sg"><b>'+sc.s+' / '+sc.m+'</b><span>score</span></div><div class="sg"><b>'+first+' / '+tot+'</b><span>right on the first try</span></div><div class="sg"><b>'+wrote+'</b><span>words written</span></div><div class="sg"><b>'+Object.keys(W.rec).length+'</b><span>recordings</span></div><div class="sg"><b>'+Object.values(W.hl).filter(Boolean).length+'</b><span>paragraphs highlighted</span></div></div>';
  var miss=SECS.filter(function(s){var c=secCount(s.id);return c[1]&&c[0]<c[1];});
  if(miss.length){var p=el('div','fb show hint');p.innerHTML='Not finished yet: ';miss.forEach(function(s){var b=el('button','chip','');b.style.cssText='background:#fff;color:#1f4d38;margin:2px';var c=secCount(s.id);b.textContent=s.label+' '+c[0]+'/'+c[1];b.onclick=function(){go(s.id);};p.appendChild(b);});F.appendChild(p);}
  var t=el('button','btn gold','📤 Turn in Chapter 1');t.id='turnin';t.style.marginTop='12px';t.style.fontSize='19px';
@@ -847,9 +848,8 @@ document.addEventListener('click',function(e){var l=e.target.closest&&e.target.c
 setInterval(function(){
  if(!W||$('gate').style.display!=='none')return;
  var active=!document.hidden&&Date.now()-lastAct<90000;
- $('tclock').classList.toggle('idle',!active);
- if(!active){$('tclock').textContent=fmt(W.total)+' ⏸';return;}
- W.total++;W.secs[CUR]=(W.secs[CUR]||0)+1;$('tclock').textContent=fmt(W.total);var rt=$('rTime');if(rt)rt.textContent=fmt(W.secs[CUR]);
+ if(!active)return;
+ W.total++;W.secs[CUR]=(W.secs[CUR]||0)+1; /* for the teacher dashboard only; never shown to students */
  if(W.total%10===0)save();
 },1000);
 
