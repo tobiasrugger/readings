@@ -103,6 +103,7 @@
   var BASE = '/readings/assign/';
   window.__CATALOG_SPLIT = true;
   var w = function(src){ document.write('<script src="' + src + '"><\/script>'); };
+  w(BASE + 'catalog/auto.js');   /* T-594: pages found automatically, loaded FIRST so every hand-written entry wins */
   if (!window.__CATALOG_LEGACY) w(BASE + 'catalog.js');
   FILES.forEach(function(f){ w(BASE + 'catalog/' + f + '.js'); });
   w(BASE + 'catalog/merge.js');

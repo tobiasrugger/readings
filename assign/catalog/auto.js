@@ -1,0 +1,13 @@
+/* assign/catalog/auto.js — WRITTEN BY assign/scan_catalog.py (GitHub Action, after every push). Do not edit.
+   Student pages that no hand-written catalog file lists yet. A hand-written entry for the same path wins. */
+(window.CATALOG = window.CATALOG || []).push(
+{"p": "/readings/skill-practice/", "t": "Skill Practice (list of skills)", "d": "Found automatically. ELD 101. No description written yet.", "m": "went live 2026-12-09", "g": "New on the site · found automatically", "o": -1000, "added": "2026-12-09", "auto": true},
+{"p": "/readings/landlady/places/", "t": "Where will Billy sleep? (The Landlady helper)", "d": "Found automatically. class not tagged. No description written yet.", "m": "went live 2026-11-20", "g": "New on the site · found automatically", "o": -999, "added": "2026-11-20", "auto": true},
+{"p": "/readings/landlady/words/", "t": "12 words, one row each (The Landlady)", "d": "Found automatically. class not tagged. No description written yet.", "m": "went live 2026-11-20", "g": "New on the site · found automatically", "o": -998, "added": "2026-11-20", "auto": true},
+{"p": "/readings/telltale/words/", "t": "12 words, one row each (The Tell-Tale Heart)", "d": "Found automatically. class not tagged. No description written yet.", "m": "went live 2026-11-20", "g": "New on the site · found automatically", "o": -997, "added": "2026-11-20", "auto": true},
+{"p": "/readings/thank-you-maam/", "t": "Thank You, Ma’am", "d": "Found automatically. class not tagged. No description written yet.", "m": "went live 2026-11-16", "g": "New on the site · found automatically", "o": -996, "added": "2026-11-16", "auto": true},
+{"p": "/readings/thank-you-maam/compare/", "t": "Two Boys, Two Doors", "d": "Found automatically. class not tagged. No description written yet.", "m": "went live 2026-11-16", "g": "New on the site · found automatically", "o": -995, "added": "2026-11-16", "auto": true},
+{"p": "/readings/thank-you-maam/poem/", "t": "Mother to Son", "d": "Found automatically. class not tagged. No description written yet.", "m": "went live 2026-11-16", "g": "New on the site · found automatically", "o": -994, "added": "2026-11-16", "auto": true},
+{"p": "/readings/diagnostic/report.html", "t": "Grammar Checks &middot; Teacher report", "d": "Found automatically. class not tagged. No description written yet.", "m": "went live 2026-09-28", "g": "Found automatically (older pages)", "o": 900000, "added": "2026-09-28", "auto": true},
+{"p": "/readings/student/v2/", "t": "Assignments &middot; Mr. Toby", "d": "Found automatically. class not tagged. No description written yet.", "m": "went live 2026-09-14", "g": "Found automatically (older pages)", "o": 900000, "added": "2026-09-14", "auto": true}
+);

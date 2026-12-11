@@ -61,6 +61,8 @@ table.t{border-collapse:separate;border-spacing:0;border:2px solid #1d2433;borde
 .btn{font:inherit;font-size:.88rem;font-weight:800;border:2px solid #1d2433;border-radius:8px;padding:9px 12px;background:#fff;color:#1d2433;text-align:left;cursor:pointer;text-decoration:none;display:block}
 .btn.go{background:#1d2433;color:#fff}
 .mut{color:#4b5563;font-size:.8rem}
+.hsub{display:block;font-size:.68rem;font-weight:600;color:#cbd2de;margin-top:3px}
+.pill{display:inline-block;font-size:.64rem;font-weight:800;padding:1px 7px;border-radius:99px;margin-top:4px}.pl-p{background:#d9f2df;color:#14532d}.pl-np{background:#fff3c4;color:#713f12}.pl-ns{background:#eceef2;color:#374151}
 .gate{max-width:360px;margin:60px auto}
 .gate input{width:100%;padding:10px;border:2px solid #1d2433;border-radius:8px;font:inherit;margin:8px 0}
 textarea{width:100%;font:inherit;border:2px solid #1d2433;border-radius:8px;padding:8px;min-height:60px}
@@ -86,7 +88,7 @@ textarea{width:100%;font:inherit;border:2px solid #1d2433;border-radius:8px;padd
   <div class="box row" id="flt"></div>
   <div class="main">
     <div class="tw"><table class="t" id="grid"></table>
-      <p class="mut" style="margin:8px 2px 0">Big number = mark 0–4.5 (best attempt). Small line = minutes that page was on the student's screen this week. Orange outline = mark 0–1 after 20+ minutes. Grey <b>A</b> = you ticked Absent in Class time. Tap a row for the student card. Updates every minute.</p>
+      <p class="mut" style="margin:8px 2px 0">Big number = mark 0–4.5 (best attempt). Small line = minutes that page was on the student's screen this week. Orange outline = mark 0–1 after 20+ minutes. Grey <b>A</b> = you ticked Absent in Class time. Tap a row for the student card. Updates every minute.<br>Columns = the pages this period used most this week (pushed or not), plus up to 2 live pushes nobody has opened yet. Pushes past their end date drop off.</p>
     </div>
     <div class="box card" id="card"><p class="mut" style="margin:0">Tap a student to see their card.</p></div>
   </div>
@@ -149,7 +151,7 @@ function load(){
       STU[k]={u:k,mail:String(s.email||'').trim().toLowerCase(),first:s.first_name||k,last:s.last_name||'',period:String(s.period),ro:s.roster_order==null?null:+s.roster_order};});
     BEST={};(r[2]||[]).forEach(function(c){var u=canon(c.email);(BEST[u]=BEST[u]||{})[c.slug]=c;});
     ACT={};(r[3]||[]).forEach(function(x){ACT[x.slug]=x.title;});
-    PUSH=(r[4]||[]).map(function(x){return {period:String(x.period),sl:slugBase(x.href),title:x.title,at:Date.parse(x.created_at)};});
+    PUSH=(r[4]||[]).map(function(x){return {period:String(x.period),sl:slugBase(x.href),title:x.title,at:Date.parse(x.created_at),exp:x.expires_at?Date.parse(x.expires_at):null};});
     ABS=(r[5]&&r[5][0]&&r[5][0].value)||{};
     setPres(r[6]||[]);
     if(!PER)PER=nowPeriod()||firstPeriod();
@@ -178,15 +180,38 @@ function firstPeriod(){return periods()[0]||'1';}
 function paintPers(){var h='<span class="lbl">Period</span>';periods().forEach(function(p){h+='<button type="button" class="chip'+(p===PER?' on':'')+'" data-p="'+p+'">P'+p+'</button>';});
   $('pers').innerHTML=h;[].forEach.call($('pers').querySelectorAll('[data-p]'),function(b){b.onclick=function(){PER=b.dataset.p;SEL=null;paintPers();render();};});}
 
-/* the assignment columns: the 5 newest pushed to this period, topped up with what the period did most recently */
+/* the assignment columns (T-594, Dec 11): what THIS period actually worked on this week, busiest first
+   (students on the page, then minutes), pushed or not; live pushes nobody has opened yet keep up to 2 slots
+   ("pushed, not started"); pushes past their end date no longer hold a column. Mockup: PulseColumns artboard
+   on https://claude.ai/artifact/JkdXCxwwB9ZWUGxV3mJdYz */
+var NOT_WORK=/^(home|student|student\/.*|assign|assign\/.*|pulse|monitor|time|desk|grades|push)$|dashboard|\/print$|^print\//;
+function liveFor(p){var now=Date.now();return PUSH.filter(function(x){return (x.period===p||x.period==='all')&&!(x.exp&&x.exp<now);}).sort(function(a,b){return b.at-a.at;});}
 function columns(list){
-  var cols=[],seen={};
-  PUSH.filter(function(x){return x.period===PER||x.period==='all';}).sort(function(a,b){return b.at-a.at;}).forEach(function(x){var s=x.sl;if(!s||seen[canonSlug(s)])return;
-    var key=findSlug(list,s);seen[canonSlug(s)]=1;cols.push({sl:key||s,title:x.title||ACT[s]||s});});
-  if(cols.length<5){var last={};list.forEach(function(s){var b=BEST[s.u]||{};for(var sl in b){var t=Date.parse(b[sl].last_at)||0;if(!last[sl]||last[sl]<t)last[sl]=t;}});
-    Object.keys(last).sort(function(a,b){return last[b]-last[a];}).forEach(function(sl){if(cols.length>=5||seen[canonSlug(sl)])return;seen[canonSlug(sl)]=1;cols.push({sl:sl,title:ACT[sl]||(BEST[list[0]&&list[0].u]||{})[sl]&&BEST[list[0].u][sl].title||sl});});}
-  return cols.slice(0,5);
+  var act={},inPer={};list.forEach(function(s){inPer[s.u]=1;});
+  Object.keys(PRES).forEach(function(u){if(!inPer[u])return;PRES[u].forEach(function(x){if(x.focus===false||DAYS.indexOf(x.ds)<0)return;
+    var sl=slugBase('/readings/'+x.page);if(!sl||NOT_WORK.test(sl))return;var k=canonSlug(sl),a=act[k]||(act[k]={sl:sl,stu:{},min:0,tt:{}});
+    a.stu[u]=1;a.min++;if(x.title)a.tt[x.title]=(a.tt[x.title]||0)+1;});});
+  var live=liveFor(PER),pushOf=function(sl){for(var i=0;i<live.length;i++)if(sameWork(live[i].sl,sl))return live[i];return null;};
+  var ranked=Object.keys(act).map(function(k){var a=act[k];a.n=Object.keys(a.stu).length;return a;}).sort(function(a,b){return b.n-a.n||b.min-a.min;});
+  var seen={},unstarted=[];
+  live.forEach(function(x){if(!x.sl||seen[canonSlug(x.sl)])return;seen[canonSlug(x.sl)]=1;
+    if(!ranked.some(function(a){return sameWork(a.sl,x.sl);}))unstarted.push({sl:findSlug(list,x.sl)||x.sl,title:x.title||ACT[x.sl]||x.sl,n:0,min:0,push:x,unstarted:true});});
+  unstarted=unstarted.slice(0,2);
+  var cols=[],taken={};
+  ranked.forEach(function(a){if(cols.length>=5-unstarted.length||taken[canonSlug(a.sl)])return;
+    var top=Object.keys(a.tt).sort(function(x,y){return a.tt[y]-a.tt[x];})[0],key=findSlug(list,a.sl)||a.sl,ps=pushOf(a.sl);
+    taken[canonSlug(a.sl)]=1;cols.push({sl:key,title:ACT[key]||ACT[a.sl]||(ps&&ps.title)||top||a.sl,n:a.n,min:a.min,push:ps});});
+  unstarted.forEach(function(c){if(cols.length<5&&!taken[canonSlug(c.sl)]){taken[canonSlug(c.sl)]=1;cols.push(c);}});
+  if(!cols.length){/* nothing on screen yet this week (Monday morning): newest marks this period earned */
+    var last={};list.forEach(function(s){var b=BEST[s.u]||{};for(var sl in b){var t=Date.parse(b[sl].last_at)||0;if(!last[sl]||last[sl]<t)last[sl]=t;}});
+    Object.keys(last).sort(function(a,b){return last[b]-last[a];}).forEach(function(sl){if(cols.length>=5||taken[canonSlug(sl)])return;taken[canonSlug(sl)]=1;
+      var ps=pushOf(sl);cols.push({sl:sl,title:ACT[sl]||(ps&&ps.title)||sl,n:0,min:0,push:ps,earlier:true});});}
+  return cols;
 }
+function shortDate(ms){var d=laParts(ms).ds.split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+d[1]-1]+' '+(+d[2]);}
+function colHead(c){var sub=c.earlier?'last marks earned':c.unstarted?'nobody yet':(c.n+' student'+(c.n===1?'':'s')+' · '+c.min+' min');
+  var pill=c.unstarted?'<span class="pill pl-ns">pushed '+shortDate(c.push.at)+', not started</span>':(c.push?'<span class="pill pl-p">pushed '+shortDate(c.push.at)+'</span>':'<span class="pill pl-np">not pushed</span>');
+  return esc(c.title)+'<span class="hsub">'+sub+'</span>'+pill;}
 function findSlug(list,s){for(var i=0;i<list.length;i++){var b=BEST[list[i].u]||{};for(var sl in b)if(sameWork(sl,s))return sl;}return null;}
 function bestFor(u,sl){var b=BEST[u]||{},hit=null;for(var k in b)if(sameWork(k,sl)){if(!hit||(+b[k].pct||0)>(+hit.pct||0))hit=b[k];}return hit;}
 function minsOn(u,sl){return (PRES[u]||[]).filter(function(x){return x.focus!==false&&sameWork(slugBase('/readings/'+x.page),sl);}).length;}
@@ -224,7 +249,7 @@ function render(){
   $('flt').innerHTML=f;[].forEach.call($('flt').querySelectorAll('[data-f]'),function(b){b.onclick=function(){FLT=b.dataset.f;render();};});
   var shown=list.filter(function(s){var x=ST[s.u];return FLT==='all'||(FLT==='abs'?x.ad.length>0:x.flag===FLT);});
   var h='<thead><tr><th scope="col">Student</th><th scope="col">Right now</th><th scope="col">This week</th><th scope="col">Absent</th>'+
-    cols.map(function(c){return '<th scope="col" title="'+esc(c.sl)+'">'+esc(c.title)+'</th>';}).join('')+'</tr></thead><tbody>';
+    cols.map(function(c){return '<th scope="col" title="'+esc(c.sl)+'">'+colHead(c)+'</th>';}).join('')+'</tr></thead><tbody>';
   if(!shown.length)h+='<tr><td colspan="'+(4+cols.length)+'" class="mut">Nobody in this list right now.</td></tr>';
   shown.forEach(function(s){var x=ST[s.u],n=NOW[s.u],live=isLive(s.u);
     var tag=x.flag?'<span class="tag tg-'+x.flag+'">'+NAMES[x.flag]+'</span>':(x.ad.length?'<span class="tag tg-abs">Absent '+x.ad.length+' day'+(x.ad.length>1?'s':'')+'</span>':'');
