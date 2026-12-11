@@ -9,5 +9,6 @@
  * group (Data, Reading, Vocabulary, Speaking, Writing, Grammar, Unit), note.
  */
 window.DASHBOARDS = (window.DASHBOARDS || []).concat([
-{url:'manzanar/dashboard.html',         name:'Farewell to Manzanar',          course:'103', group:'Reading'}
+{url:'manzanar/dashboard.html',         name:'Farewell to Manzanar',          course:'103', group:'Reading'},
+{url:'manzanar/example/dashboard.html', name:'Manzanar Ch. 1 — shareable example (sample students)', course:'103', group:'Reading', note:'Standalone demo for other teachers. No password, made-up students; works in the browser only. Student page: manzanar/example/'}
 ]);
