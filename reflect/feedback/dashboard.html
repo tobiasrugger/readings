@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class feedback · teacher</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- Dec 14 2026: teacher page for reflect/feedback (Class feedback survey). Reads eld103_donow unit class-feedback-<term>.
+     Shows class totals for every choice question, everyone's writing, and the PRIVATE partner picks (only here). -->
+<style>
+:root{--pine:#1b4332;--pine2:#2d6a4f;--moss:#40916c;--paper:#f4f5f2;--ink:#1c2640;--muted:#5c6b62;--plum:#7d4f9e}
+*{box-sizing:border-box}body{margin:0;font-family:'Nunito',system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--pine);color:#fff;padding:12px 16px}header h1{margin:0;font-size:1.3rem}
+main{max-width:1200px;margin:0 auto;padding:12px}
+.box{background:#fff;border:2px solid var(--ink);border-radius:12px;padding:12px 14px;margin:12px 0}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,button,input{font-family:inherit;font-size:1rem;font-weight:800;padding:6px 10px;border:2px solid var(--ink);border-radius:8px;background:#fff;cursor:pointer}
+button.on{background:var(--pine2);color:#fff}
+.sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.sq{border:1px solid #cfd8d2;border-radius:10px;padding:8px 10px}.sq b{display:block;margin-bottom:4px}
+.bar{display:flex;align-items:center;gap:6px;font-size:.9rem;margin:2px 0}.bar .l{flex:0 0 46%}.bar .t{flex:1;background:#eef2ef;border-radius:5px;height:16px;overflow:hidden}.bar .t i{display:block;height:100%;background:var(--moss)}.bar .n{flex:0 0 2.5em;text-align:right;font-weight:800}
+table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{border:1px solid #cfd8d2;padding:5px 7px;vertical-align:top;text-align:left}th{background:#eef2ef;position:sticky;top:0}
+td.w{min-width:200px;max-width:340px}
+.priv{background:#fbf8ff}.priv th{background:#efe6f7}
+.yes{color:#1f7a4d;font-weight:800}.no{color:#b5451b;font-weight:800}
+.muted{color:var(--muted)}
+#gate{position:fixed;inset:0;background:rgba(27,67,50,.96);display:flex;align-items:center;justify-content:center;z-index:9}#gate.hide{display:none}
+#gate .in{background:#fff;border-radius:14px;padding:20px;border:3px solid var(--ink)}
+.err{color:#b5451b;font-weight:800}
+</style>
+</head>
+<body>
+<div id="gate"><div class="in"><h2 style="margin-top:0">Teacher page</h2><input type="password" id="pw" placeholder="Password"> <button id="pwGo">Open</button><p id="pwMsg" class="err"></p></div></div>
+<header><h1>Class feedback &mdash; teacher</h1><div style="opacity:.85">Student page: <a style="color:#fff" href="/readings/reflect/feedback/" target="_blank">/readings/reflect/feedback/</a>. The &ldquo;work with&rdquo; answers are private: only this page shows them.</div></header>
+<main>
+  <div class="box ctrl">
+    <label>Period <select id="per"><option value="">All</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+    <label>Term <select id="term"></select></label>
+    <button id="reload">Refresh</button>
+    <button id="csv">Download CSV</button>
+    <span id="status" class="muted"></span>
+  </div>
+  <div class="box"><h2 style="margin-top:0">Class totals</h2><div class="sum" id="sum"></div></div>
+  <div class="box"><h2 style="margin-top:0">Writing</h2><div style="overflow-x:auto"><table id="wt"></table></div></div>
+  <div class="box priv"><h2 style="margin-top:0">&#128274; Partners (private)</h2><div style="overflow-x:auto"><table id="pt"></table></div></div>
+</main>
+<script>
+(function(){
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PASS='galileo2026', ALL=[], NAMES={};
+var CHOICE=[['like','What did you like?'],['improve','Did your English get better?'],['paper','More paper & pencil, less computer?'],['help_listen','Listening/recording helped listening or speaking?'],['help_read','Reading on the computer helped reading?'],['help_write','Writing on the computer helped writing?'],['boring','How boring were the activities?'],['speak_other','Will practice speaking with other-language students?'],['topics','Topics they want']];
+var ORDER={improve:['No','A little','Some','A lot'],paper:['Yes','No'],help_listen:['Not at all','A little','Somewhat','A lot','I don’t know'],help_read:['Not at all','A little','Somewhat','A lot','I don’t know'],help_write:['Not at all','A little','Somewhat','A lot','I don’t know'],boring:['Insanely boring','Boring','A little boring','Not boring'],speak_other:['Yes','Maybe','No']};
+var WRITE=[['like_why','Liked most, why'],['improve_why','Better? Why / why not'],['change','Want different'],['topics_more','Other topics'],['else','Anything else']];
+var PART=[['same_yes','Same language: WANT'],['same_no','Same language: NOT'],['diff_yes','Different language: WANT'],['diff_no','Different language: NOT']];
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function H(){return {apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY};}
+function lp(e){return String(e||'').toLowerCase().split('@')[0];}
+function curTerm(){var d=new Date(),m=d.getMonth()+1,y=d.getFullYear();return m>=8?y+'-fall':m===1?(y-1)+'-fall':y+'-spring';}
+$('pwGo').onclick=function(){ if($('pw').value===PASS){ $('gate').classList.add('hide'); try{sessionStorage.setItem('fb_ok','1');}catch(e){} load(); } else $('pwMsg').textContent='Wrong password.'; };
+$('pw').onkeydown=function(e){ if(e.key==='Enter') $('pwGo').onclick(); };
+try{ if(sessionStorage.getItem('fb_ok')==='1'){ $('gate').classList.add('hide'); setTimeout(load,0); } }catch(e){}
+$('reload').onclick=load; $('per').onchange=draw; $('term').onchange=draw;
+function load(){ $('status').textContent='Loading…';
+  Promise.all([
+    fetch(SUPA_URL+'/rest/v1/eld103_donow?unit=like.class-feedback-*&select=email,name,period,unit,score,max_score,turned_in,payload,updated_at&order=updated_at.desc',{headers:H()}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}),
+    fetch(SUPA_URL+'/rest/v1/students?select=email,first_name,last_name',{headers:H()}).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})
+  ]).then(function(res){ var seen={}; ALL=res[0].filter(function(r){var k=lp(r.email)+'|'+r.unit; if(seen[k])return false; seen[k]=1; return true;});
+    NAMES={}; res[1].forEach(function(s){ NAMES[lp(s.email)]=(s.first_name||'')+' '+(s.last_name||''); });
+    var terms={}; ALL.forEach(function(r){terms[r.unit.slice(15)]=1;}); terms[curTerm()]=1; var cur=$('term').value||curTerm();
+    $('term').innerHTML=Object.keys(terms).sort().reverse().map(function(t){return '<option'+(t===cur?' selected':'')+'>'+t+'</option>';}).join('');
+    draw(); }).catch(function(e){ $('status').textContent='Could not load: '+e.message; }); }
+function rows(){ var p=$('per').value, u='class-feedback-'+$('term').value; return ALL.filter(function(r){return r.unit===u&&(!p||String(r.period)===p);}).sort(function(a,b){return String(a.period).localeCompare(String(b.period))||String(a.name).localeCompare(String(b.name));}); }
+function nm(e){ return e==='__none'?'<span class="muted">nobody</span>':esc((NAMES[lp(e)]||e).trim()); }
+function draw(){ var R=rows(), done=R.filter(function(r){return r.turned_in;}).length;
+  $('status').textContent=R.length+' started · '+done+' done';
+  $('sum').innerHTML=CHOICE.map(function(c){ var cnt={}, n=0; R.forEach(function(r){ var v=((r.payload||{}).a||{})[c[0]]; if(v==null||v==='') return; n++; (Array.isArray(v)?v:[v]).forEach(function(x){cnt[x]=(cnt[x]||0)+1;}); });
+    var keys=ORDER[c[0]]||Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a];}); var mx=Math.max(1,n);
+    return '<div class="sq"><b>'+esc(c[1])+' <span class="muted">('+n+')</span></b>'+keys.map(function(k){var v=cnt[k]||0;return '<div class="bar"><span class="l">'+esc(k)+'</span><span class="t"><i style="width:'+Math.round(100*v/mx)+'%"></i></span><span class="n">'+v+'</span></div>';}).join('')+'</div>'; }).join('');
+  $('wt').innerHTML='<tr><th>Student</th><th>P</th><th>Done</th>'+WRITE.map(function(w){return '<th>'+esc(w[1])+'</th>';}).join('')+'</tr>'+R.map(function(r){ var a=(r.payload||{}).a||{};
+    return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.period)+'</td><td>'+(r.turned_in?'✓':(r.score||0)+'/'+(r.max_score||'?'))+'</td>'+WRITE.map(function(w){return '<td class="w">'+esc(a[w[0]]||'')+'</td>';}).join('')+'</tr>'; }).join('');
+  $('pt').innerHTML='<tr><th>Student</th><th>P</th><th>Speak w/ others</th>'+PART.map(function(p){return '<th>'+esc(p[1])+'</th>';}).join('')+'</tr>'+R.map(function(r){ var a=(r.payload||{}).a||{};
+    return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.period)+'</td><td>'+esc(a.speak_other||'')+'</td>'+PART.map(function(p){ var list=(a[p[0]]||[]).map(nm); if(a[p[0]+'_other']) list.push(esc(a[p[0]+'_other'])); return '<td class="'+(/NOT/.test(p[1])?'no':'yes')+'">'+list.join(', ')+'</td>'; }).join('')+'</tr>'; }).join('');
+}
+$('csv').onclick=function(){ var R=rows(), keys=['like','like_why','improve','improve_why','change','paper','help_listen','help_read','help_write','boring','speak_other','same_yes','same_no','diff_yes','diff_no','topics','topics_more','else'];
+  var q=function(s){return '"'+String(s==null?'':s).replace(/"/g,'""')+'"';};
+  var lines=[['name','email','period','done'].concat(keys).map(q).join(',')].concat(R.map(function(r){ var a=(r.payload||{}).a||{};
+    return [r.name,r.email,r.period,r.turned_in?'yes':'no'].concat(keys.map(function(k){ var v=a[k]; if(/_(yes|no)$/.test(k)&&k!=='speak_other'){ v=(v||[]).map(function(e){return e==='__none'?'nobody':(NAMES[lp(e)]||e).trim();}); if(a[k+'_other']) v.push(a[k+'_other']); } return Array.isArray(v)?v.join('; '):v; })).map(q).join(','); }));
+  var b=new Blob([lines.join('\n')],{type:'text/csv'}), l=document.createElement('a'); l.href=URL.createObjectURL(b); l.download='class-feedback-'+$('term').value+($('per').value?'-p'+$('per').value:'')+'.csv'; l.click(); };
+})();
+</script>
+</body>
+</html>
