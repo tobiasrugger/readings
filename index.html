@@ -49,6 +49,21 @@ a.c .m{margin-top:4px;font-size:.68rem;color:var(--dim);font-weight:700}
 mark{background:var(--pine);color:#231029;border-radius:3px;padding:0 2px}
 .none{color:var(--muted);font-size:.9rem;padding:22px 0;display:none}
 .hide{display:none !important}
+/* T-596 (Dec 14): Story Reel box at the top — one row per episode */
+#reelbox{background:var(--card);border:2px solid #864D9E;border-radius:12px;padding:12px 14px 10px;margin:0 0 16px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+#reelbox .rh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+#reelbox .rh b{font-size:.72rem;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);font-weight:800}
+#reelbox .rh a{font-size:.72rem;font-weight:800;color:var(--dim);border-bottom:1px dotted var(--dim)}
+#reelbox .rh a:hover{color:var(--text)}
+.rrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--edge)}
+.rrow .rt{flex:1 1 230px;font-weight:800;font-size:.9rem;line-height:1.25}
+.rrow .rt span{color:var(--dim);font-size:.72rem;font-weight:800;margin-right:6px}
+.rrow .rl{display:flex;gap:6px;flex-wrap:wrap}
+.rrow .rl a{font-size:.74rem;font-weight:800;border:1px solid var(--edge);border-radius:8px;padding:4px 10px;background:var(--bg2)}
+.rrow .rl a:hover{border-color:#864D9E;background:#452453}
+.rrow .rl a.test{border-color:#c0392b;color:#ffb3a8}
+.rrow .rl a.dash{color:var(--dim)}
+#reelbox details summary{cursor:pointer;font-size:.74rem;font-weight:800;color:var(--muted);padding:7px 0 2px;border-top:1px solid var(--edge)}
 footer{margin-top:40px;border-top:1px solid var(--edge);padding-top:14px}
 footer .lbl{color:var(--dim);font-size:.7rem;font-weight:800;letter-spacing:.8px;margin-bottom:8px}
 footer a{color:var(--dim);font-size:.72rem;font-weight:700;border:1px solid var(--edge);
@@ -73,6 +88,17 @@ header .lion{margin-bottom:10px}
   <div id="chips"><a href="#novels-and-long-texts">Novels and long texts</a><a href="#short-stories">Short stories</a><a href="#fables">Fables</a><a href="#poems-letters-gratitude">Poems, letters, gratitude</a><a href="#history-and-the-world">History and the world</a><a href="#ideas-and-nonfiction">Ideas and nonfiction</a><a href="#academic-writing-and-grammar">Academic writing and grammar</a><a href="#survival-english-and-daily-life">Survival English and daily life</a><a href="#vocabulary">Vocabulary</a><a href="#do-nows">Do Nows</a><a href="#speaking">Speaking</a><a href="#every-week">Every week</a><a href="#songs">Songs</a><a href="#other-apps">Other apps</a></div>
 </div>
 <div id="count"></div>
+<!-- T-596 (Dec 14): Story Reel box. Newest episode first. New episodes show up by themselves:
+     the script checks reel-v2/ep06/, ep07/… and adds a row (and its Do Now / Story Check links) when they exist.
+     To give a new row its real title, add it to REEL below. -->
+<div id="reelbox" data-find="story reel episodes do now story check test practice watch">
+  <div class="rh"><b>&#127916; Story Reel</b>
+    <a href="reel-v2/">All episodes page</a>
+    <a href="reel-v2/#teacher">Teacher tab</a>
+    <a href="donow/dashboard.html">Do Now results</a>
+  </div>
+  <div id="reelrows"></div>
+</div>
 <div id="out">
 <section class="sec" data-sec="Novels and long texts">
 <h2 class="group" id="novels-and-long-texts">Novels and long texts</h2>
@@ -431,6 +457,63 @@ header .lion{margin-bottom:10px}
   q.addEventListener('input',draw);
   q.addEventListener('keydown',function(e){ if(e.key==='Escape'){ q.value=''; draw(); }});
   draw();
+})();
+</script>
+<script>
+/* T-596: Story Reel rows */
+(function(){
+  var REEL=[
+    {n:1,t:'The New Student'},{n:2,t:'The Backpack'},{n:3,t:'What Class Do We Have Now?'},
+    {n:4,t:'What\u2019s for Lunch Today?'},{n:5,t:'Where Is Room 318?'}
+  ];
+  var OPEN=3, box=document.getElementById('reelrows');
+  function pad(n){return n<10?'0'+n:''+n;}
+  function row(e){
+    var nn=pad(e.n), d=document.createElement('div'); d.className='rrow';
+    d.innerHTML='<div class="rt"><span>Ep '+e.n+'</span>'+e.t+'</div><div class="rl">'+
+      '<a href="reel-v2/ep'+nn+'/">&#9654; Watch</a>'+
+      (e.dn===false?'':'<a href="donow/reel-'+nn+'/">Do Now</a>')+
+      (e.sc===false?'':'<a href="reel-test/ep'+nn+'/">Story Check practice</a>'+
+        '<a class="test" href="reel-test/ep'+nn+'/?mode=test">Story Check TEST</a>'+
+        '<a class="dash" href="reel-test/ep'+nn+'/dashboard.html">&#128202; Results</a>')+
+      '</div>';
+    return d;
+  }
+  function draw(){
+    box.innerHTML='';
+    var list=REEL.slice().sort(function(a,b){return b.n-a.n;});
+    list.slice(0,OPEN).forEach(function(e){box.appendChild(row(e));});
+    if(list.length>OPEN){
+      var det=document.createElement('details'), sm=document.createElement('summary');
+      sm.textContent='Older episodes ('+(list.length-OPEN)+')'; det.appendChild(sm);
+      list.slice(OPEN).forEach(function(e){det.appendChild(row(e));});
+      box.appendChild(det);
+    }
+  }
+  draw();
+  /* find episodes added after this list was written */
+  function has(u){return fetch(u,{method:'HEAD',cache:'no-store'}).then(function(r){return r.ok;},function(){return false;});}
+  function probe(n){
+    if(n>REEL[REEL.length-1].n+6)return;
+    if(REEL.some(function(e){return e.n===n;}))return probe(n+1);
+    var nn=pad(n);
+    has('reel-v2/ep'+nn+'/').then(function(ok){
+      if(!ok)return;
+      return Promise.all([has('donow/reel-'+nn+'/'),has('reel-test/ep'+nn+'/')]).then(function(r){
+        REEL.push({n:n,t:'Episode '+n,dn:r[0],sc:r[1]}); draw(); probe(n+1);
+      });
+    });
+  }
+  probe(REEL[REEL.length-1].n+1);
+  /* hide the box while a search or section filter is on, unless the search is about it */
+  var q=document.getElementById('q'), rb=document.getElementById('reelbox');
+  function sync(){
+    var t=q.value.trim().toLowerCase(), f=!!document.querySelector('#chips button.on:not(:first-child)');
+    rb.classList.toggle('hide', (t && rb.getAttribute('data-find').indexOf(t)<0) || (f&&!t));
+  }
+  q.addEventListener('input',sync);
+  document.getElementById('chips').addEventListener('click',function(){setTimeout(sync,0);});
+  document.getElementById('clear').addEventListener('click',function(){setTimeout(sync,0);});
 })();
 </script>
 <script src="/readings/track.js"></script>
