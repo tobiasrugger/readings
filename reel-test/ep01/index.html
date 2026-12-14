@@ -195,8 +195,8 @@ details.help summary{font-weight:900;cursor:pointer}
       <button class="btn" id="turnBtn" disabled>Turn in</button>
       <span id="turnMsg" class="dir"></span>
     </div>
-    <h2 class="grp">Part 2 &mdash; extra challenges <span class="ext-tag">after Turn in</span></h2>
-    <div class="grid" id="extGrid"></div>
+    <h2 class="grp hide" id="extHead">Part 2 &mdash; extra challenges <span class="ext-tag">after Turn in</span></h2>
+    <div class="grid hide" id="extGrid"></div>
   </section>
   <section id="sec" class="hide">
     <div class="box">
@@ -243,6 +243,12 @@ var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 var PROXY='https://script.google.com/macros/s/AKfycbwbFr3oopIITlxKDhI5wGhEZdomWc3tmB5ZSK6NpBVisPAz-CMA4uKiruXDkCEU3T0Q/exec';
 var BUCKET='fluency-recordings';
 var TABLE='reel_tests';
+/* Dec 14 2026: Mr. Toby's switch for Part 2 (extra challenges) on ALL Story Checks: gal_settings key 'reel_extras' {on:false} hides them.
+   Hidden until the switch is read; if it can't be read, they show (the old behavior). */
+var EXTRAS_ON=null;
+fetch(SUPA_URL+'/rest/v1/gal_settings?key=eq.reel_extras&select=value',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
+  .then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})
+  .then(function(rows){ var v=rows&&rows[0]&&rows[0].value; EXTRAS_ON=!(v&&v.on===false); var m=document.getElementById('menu'); if(m&&!m.classList.contains('hide')&&window.__reelMenu) window.__reelMenu(); });
 var MODE=/[?&]mode=test\b/.test(location.search)?'test':'practice';
 var TEST_KEY=CFG.ep+'-'+MODE;
 var PRACTICE=MODE==='practice';
@@ -886,16 +892,17 @@ function renderMenu(){
   }).join('');
   var cd=coreDone();
   $('turnBtn').disabled=!cd||S.turned; $('turnBtn').textContent=S.turned?'\u2713 Turned in':'Turn in';
-  $('turnMsg').textContent=S.turned?'Thank you! Now try the extra challenges.':(cd?'You finished Part 1. Tap Turn in.':'Finish all six parts, then tap Turn in.');
+  $('turnMsg').textContent=S.turned?(EXTRAS_ON===false?'Thank you! You finished this Story Check.':'Thank you! Now try the extra challenges.'):(cd?'You finished Part 1. Tap Turn in.':'Finish all six parts, then tap Turn in.');
   $('extGrid').innerHTML=EXTS.map(function(s){
     var d=extDone(s.k);
     return '<button class="card'+(S.turned?'':' locked')+(d?' done':'')+'" data-ext="'+s.k+'"'+(S.turned?'':' disabled')+'><div class="cpic">'+picFor(s.pic)+'</div><div class="ctx"><b translate="no">'+esc(s.t)+(d?' \u2713':'')+'</b><span class="cnt">'+(d?'done':'')+'</span></div>'+(S.turned?'':'<span class="lock">\ud83d\udd12</span>')+'</button>';
   }).join('');
+  var xOn=EXTRAS_ON!==false&&EXTRAS_ON!==null; $('extHead').classList.toggle('hide',!xOn); $('extGrid').classList.toggle('hide',!xOn);
   placeLion();
 }
 function extDone(k){ var x=S.ext[k]; if(!x) return false; if(k==='summary') return (x.text||'').trim().split(/\s+/).length>=25; if(k==='describe'||k==='compare') return !!(x.checked&&(x.text||'').trim().length>10); if(k==='order') return !!x.checked; return !!x.done; }
 $('coreGrid').addEventListener('click',function(e){var b=e.target.closest('[data-sec]');if(b)openSec(b.getAttribute('data-sec'));});
-$('extGrid').addEventListener('click',function(e){var b=e.target.closest('[data-ext]');if(b&&S.turned)openExt(b.getAttribute('data-ext'));});
+$('extGrid').addEventListener('click',function(e){var b=e.target.closest('[data-ext]');if(b&&S.turned&&EXTRAS_ON!==false)openExt(b.getAttribute('data-ext'));});
 $('toMenu').onclick=function(){stopAnyRec();renderMenu();window.scrollTo(0,0);};
 $('turnBtn').onclick=function(){ if(!coreDone())return; S.turned=true; S.turnedAt=new Date().toISOString(); setGal(); save(true).then(function(){renderMenu();fireworks(window.innerWidth/2,200);}); };
 
@@ -1424,6 +1431,7 @@ fetch('../../reel-v2/'+CFG.ep+'/index.html').then(function(r){return r.ok?r.text
   var box={}; try{ new Function('window',m[1])(box); EP=box.EP||null; }catch(e){}
   if(CUR&&CUR.k==='read') showItem(CUR.i); else if(!$('menu').classList.contains('hide')) renderMenu();
 }).catch(function(){});
+window.__reelMenu=renderMenu;
 renderMenu();
 window.__STORYCHECK__={S:S,ME:ME,totals:totals,secScore:secScore,READ:READ,alignText:alignText,fixGrade:fixGrade,nx:function(){return window.__T379next();},pic:picFor};
 nxRefresh();

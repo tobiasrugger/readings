@@ -55,7 +55,7 @@ h3{margin:14px 0 6px}
   <div class="box ctrl">
     <label>Period <select id="per"><option value="">All</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
     <span class="seg" id="modeSeg"><button data-m="practice" class="on">Practice</button><button data-m="test">Test</button></span>
-    <button class="btn alt" id="reload">Refresh</button>
+    <button class="btn alt" id="reload">Refresh</button> <button class="btn alt" id="extSw" title="Turns Part 2 on or off on ALL five Story Checks, for every student">Extras: …</button>
     <span id="status"></span>
     <span class="mut" id="links"></span>
   </div>
@@ -72,6 +72,14 @@ var MODE='practice', ROWS=[], STUDENTS=[], CUR=null, T=null;
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'};for(var k in x)h[k]=x[k];return h;}
+/* Dec 14 2026: one switch for Part 2 (extra challenges) on all five Story Checks: gal_settings key 'reel_extras'. */
+(function(){ var on=true, b=document.getElementById('extSw');
+  function show(){ b.textContent=on?'Extras: ON (tap to hide)':'Extras: OFF (tap to show)'; b.style.background=on?'':'#fde2e0'; }
+  fetch(SUPA_URL+'/rest/v1/gal_settings?key=eq.reel_extras&select=value',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.ok?r.json():[];}).then(function(rows){ var v=rows&&rows[0]&&rows[0].value; on=!(v&&v.on===false); show(); }).catch(show);
+  b.onclick=function(){ var want=!on; b.disabled=true;
+    fetch(SUPA_URL+'/rest/v1/gal_settings?on_conflict=key',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{key:'reel_extras',value:{on:want},updated_at:new Date().toISOString()}])})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); on=want; show(); }).catch(function(err){ alert('Could not save the switch: '+err.message); }).then(function(){ b.disabled=false; }); };
+})();
 function canon(e){return String(e||'').trim().toLowerCase().replace(/@s\.sfusd\.edu$/,'@sfusd.edu');}
 function sb(p){return fetch(SUPA_URL+'/rest/v1/'+p,{headers:H()}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(r.status+' '+t.slice(0,140));});return r.json();});}
 function pref(k,v){try{if(v===undefined)return sessionStorage.getItem('sc'+CFG.num+'_'+k);sessionStorage.setItem('sc'+CFG.num+'_'+k,v);}catch(e){return null;}}
