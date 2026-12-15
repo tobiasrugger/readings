@@ -186,6 +186,19 @@ dialog{border:1px solid var(--edge);border-radius:12px;padding:18px;max-width:56
 dialog textarea{width:100%;min-height:200px;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--edge);border-radius:8px;padding:8px}
 dialog h3{margin:0 0 8px}
 dialog .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+/* T-604: Mr. Toby's own columns (Paper Test 1 ...) */
+thead th.myc{background:#fff1bf !important;border-top:3px solid #8a6a00;cursor:pointer;min-width:96px}
+thead th.myc .pen{color:#8a6a00;font-weight:800}
+td.myc{background:#fffbea;text-align:center;white-space:nowrap}
+td.myc.off{background:#f3f3f0}
+.mycbox{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:2px solid #1F4D3D;border-radius:6px;background:#fff;color:#fff;font-weight:900;font-size:15px;cursor:pointer;padding:0;vertical-align:middle}
+.mycbox.on{background:#16803c;border-color:#16803c}
+.mycg{display:inline-block;margin-left:5px;min-width:30px;padding:1px 5px;border-radius:6px;font-weight:800;font-size:.72rem;cursor:pointer;border:0;vertical-align:middle;font-family:inherit}
+.mycg.empty{background:transparent;color:#9aa1ad;font-weight:700}
+thead th.mycghost{background:#fff !important;border:2px dashed #8a9a93 !important;color:#1F4D3D;cursor:pointer;min-width:110px;font-weight:800}
+td.mycghost{background:#fafcfb;border-right:2px dashed #c9d3ce}
+#mycdlg label{display:block;font-weight:800;margin-top:10px}
+#mycdlg input,#mycdlg select{font:inherit;padding:7px;border:1px solid var(--edge);border-radius:8px;width:100%;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -217,6 +230,7 @@ dialog .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
       <button class="btn" id="syn">Synergy export</button>
       <a class="btn" href="synergy.html" style="text-decoration:none;background:#b5820c" title="T-489: Synergy's own columns and student order, big marks, gold = changed">⌨ Synergy typing view</a>
       <button class="btn sec" id="csv">Download CSV</button>
+      <button class="btn sec" id="mycadd" title="T-604: a column you make yourself, like Paper Test 1">＋ Add column</button>
       <button class="btn sec" id="reload">Reload</button>
       <button class="btn sec" id="showhid" style="display:none">Show hidden (0)</button><button class="btn sec" id="showhidx" style="display:none" title="Close the preview without changing anything">Cancel</button>
       <button class="btn" id="edit" style="background:#b5820c">✏ Edit students</button>
@@ -226,7 +240,14 @@ dialog .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
     <div id="typekey"></div>
     <div class="gridwrap"><table id="grid"></table></div>
     <div id="tray" style="display:none"></div>
-    <p class="legend"><b>Green dot</b> under a name = the page that student has open right now (tap it to see their screen, read-only); the same dot sits in that assignment's score cell. Grey = last page they had open. Updates every minute. Cell = best attempt as a mark out of 4 (4 = 90%+, 3 = 75–89, 2 = 60–74, 1 = anything started, 0 = nothing right; ✓ = done but the activity reports no number). Press <b>Show percents</b> to switch back. A dotted outline means a completion score: parts done over parts on the page, for activities with no quiz number. Hover a cell for attempts and date. <b>Click an activity header</b> to copy that column for Synergy in roster order. Change a student's period with the dropdown in their row; it saves. Sort order inside a period = roster order if set, else last name. <span class="goldkey">Gold</span> = new since you pressed <b>✓ In Synergy</b> for that column.</p>
+    <dialog id="mycdlg"><h3 id="mych">New column</h3>
+      <label for="mycttl">Title</label><input id="mycttl" placeholder="Paper Test 1" maxlength="40">
+      <label for="mycdate">Date</label><input id="mycdate" placeholder="Dec 15" maxlength="20">
+      <label for="mycper">Show for</label><select id="mycper"></select>
+      <p style="color:var(--muted);font-size:.78rem;margin:8px 0 0">A checkbox for each student. A grade can sit beside each box (from scanned tests, or type your own). Not part of the Avg or the Synergy export.</p>
+      <div class="row"><button class="btn sec" id="mycdel" style="display:none;background:#fff;color:#a12;border:1px solid #a12">Delete column</button><span style="flex:1"></span><button class="btn sec" id="myccancel">Cancel</button><button class="btn" id="mycok">Add</button></div>
+    </dialog>
+    <p class="legend"><b>Green dot</b> under a name = the page that student has open right now (tap it to see their screen, read-only); the same dot sits in that assignment's score cell. Grey = last page they had open. Updates every minute. Cell = best attempt as a mark out of 4 (4 = 90%+, 3 = 75–89, 2 = 60–74, 1 = anything started, 0 = nothing right; ✓ = done but the activity reports no number). Press <b>Show percents</b> to switch back. A dotted outline means a completion score: parts done over parts on the page, for activities with no quiz number. Hover a cell for attempts and date. <b>Click an activity header</b> to copy that column for Synergy in roster order. Change a student's period with the dropdown in their row; it saves. Sort order inside a period = roster order if set, else last name. <b>Yellow columns</b> are ones you made with ＋ Add column (or the dashed column at the right): click a box to check it, click the grade beside it to type or change it, click the header to rename or delete. They save at once and stay out of the Avg and the Synergy export. <span class="goldkey">Gold</span> = new since you pressed <b>✓ In Synergy</b> for that column.</p>
   </div>
 </div>
 
@@ -367,8 +388,10 @@ function load(){
     getAll('class_assignments?select=area,period,href,title,created_at,expires_at&area=in.(site,vocab)&period=neq.extra').catch(function(){return [];}),
     getAll('gal_settings?key=eq.gradebook_t459&select=value').catch(function(){return [];}),
     getAll('synergy_col_marks?select=slug,email,shown,pct,entered_at&order=entered_at').catch(function(){return [];}),
-    getAll('gal_settings?key=eq.gradebook_hidden&select=value').catch(function(){return [];})
+    getAll('gal_settings?key=eq.gradebook_hidden&select=value').catch(function(){return [];}),
+    getAll('gal_settings?key=eq.gradebook_mycols&select=value').then(function(x){MYC_OK=true;return x;},function(){MYC_OK=false;return [];})
   ]).then(function(r){
+    MYC=mycNorm(r[8]&&r[8][0]&&r[8][0].value);   // T-604
     var hv=r[7]&&r[7][0]&&r[7][0].value; HIDDEN={cols:(hv&&Array.isArray(hv.cols))?hv.cols.map(String):[]};   // T-534
     T459=t459Norm(r[5]&&r[5][0]&&r[5][0].value);
     PUSHES=pushCols(r[4]||[]);
@@ -1056,6 +1079,82 @@ function paintNow(){
   });
 }
 setInterval(function(){var a=document.getElementById('app');if(document.visibilityState==='visible'&&a&&a.style.display!=='none')loadNow();},60e3);
+/* T-604: Mr. Toby's own columns. gal_settings key gradebook_mycols =
+   {cols:[{id,title,date,period('all'|'1'..'7'),created}], marks:{colId:{username:{c:bool,g:'3/4'}}}}.
+   Saved only after it loaded (MYC_OK). Never in the Avg, CSV or Synergy export. */
+var MYC={cols:[],marks:{}}, MYC_OK=false, MYC_EDIT=null, mycTimer=null;
+function mycNorm(v){ v=v||{}; return {cols:Array.isArray(v.cols)?v.cols:[], marks:(v.marks&&typeof v.marks==='object')?v.marks:{}}; }
+function mycSave(){
+  if(!MYC_OK){ toast('Your columns did not load — not saving. Press Reload.',true); return; }
+  clearTimeout(mycTimer);
+  mycTimer=setTimeout(function(){
+    fetch(SUPA_URL+'/rest/v1/gal_settings?on_conflict=key',{method:'POST',headers:H({Prefer:'resolution=merge-duplicates,return=minimal'}),
+      body:JSON.stringify({key:'gradebook_mycols',value:MYC})})
+    .then(function(r){ if(!r.ok) throw r.status; })
+    .catch(function(e){ toast('Could not save your column ('+e+'). Try again.',true); });
+  },400);
+}
+function mycShown(per){ return MYC.cols.filter(function(c){ return !per || per==='none' || c.period==='all' || String(c.period)===per; }); }
+function mycMark(cid,key){ var m=MYC.marks[cid]||(MYC.marks[cid]={}); return m[key]||(m[key]={}); }
+function mycCell(c,s){
+  if(c.period!=='all' && String(s.period)!==String(c.period)) return '<td class="myc off"></td>';
+  var m=(MYC.marks[c.id]||{})[s.email]||{};
+  var g=m.g?'<button class="mycg '+mycGradeClass(m.g)+'" data-mycg="'+esc(c.id)+'" data-u="'+esc(s.email)+'" title="Click to change the grade">'+esc(m.g)+'</button>'
+           :'<button class="mycg empty" data-mycg="'+esc(c.id)+'" data-u="'+esc(s.email)+'" title="Click to type a grade">'+(m.c?'not scanned':'+ grade')+'</button>';
+  return '<td class="myc"><button class="mycbox'+(m.c?' on':'')+'" data-mycb="'+esc(c.id)+'" data-u="'+esc(s.email)+'" aria-label="checked">'+(m.c?'✓':'')+'</button>'+g+'</td>';
+}
+function mycGradeClass(g){
+  var t=String(g).match(/^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/), p=null;
+  if(t&&+t[2]>0) p=100*t[1]/t[2]; else if(/^\s*\d+(\.\d+)?\s*%?\s*$/.test(g)) p=parseFloat(g);
+  return p==null?'g0':grade(Math.round(p));
+}
+function mycOpen(cid){
+  var c=cid?MYC.cols.filter(function(x){return x.id===cid;})[0]:null, per=document.getElementById('period').value;
+  MYC_EDIT=c?c.id:null;
+  document.getElementById('mych').textContent=c?'Change column':'New column';
+  document.getElementById('mycok').textContent=c?'Save':'Add';
+  document.getElementById('mycdel').style.display=c?'':'none';
+  document.getElementById('mycttl').value=c?c.title:'';
+  var d=new Date(); document.getElementById('mycdate').value=c?(c.date||''):d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  var sel=document.getElementById('mycper'), cur=c?String(c.period):((per&&per!=='none')?per:'all');
+  sel.innerHTML='<option value="all">All periods</option>'+[1,2,3,4,5,6,7].map(function(p){return '<option value="'+p+'">Period '+p+' only</option>';}).join('');
+  sel.value=cur;
+  document.getElementById('mycdlg').showModal(); document.getElementById('mycttl').focus();
+}
+function mycInit(){
+  document.getElementById('mycadd').onclick=function(){ mycOpen(null); };
+  document.getElementById('myccancel').onclick=function(){ document.getElementById('mycdlg').close(); };
+  document.getElementById('mycttl').addEventListener('keydown',function(e){ if(e.key==='Enter') document.getElementById('mycok').click(); });
+  document.getElementById('mycok').onclick=function(){
+    var t=document.getElementById('mycttl').value.trim(); if(!t){ document.getElementById('mycttl').focus(); return; }
+    var dt=document.getElementById('mycdate').value.trim(), pr=document.getElementById('mycper').value;
+    if(MYC_EDIT){ MYC.cols.forEach(function(c){ if(c.id===MYC_EDIT){ c.title=t; c.date=dt; c.period=pr; } }); }
+    else MYC.cols.push({id:'c'+Date.now().toString(36),title:t,date:dt,period:pr,created:new Date().toISOString()});
+    document.getElementById('mycdlg').close(); render(); mycSave(); toast(MYC_EDIT?'Column saved':'Column added: '+t);
+  };
+  document.getElementById('mycdel').onclick=function(){
+    var c=MYC.cols.filter(function(x){return x.id===MYC_EDIT;})[0]; if(!c) return;
+    if(!confirm('Delete the column "'+c.title+'" and every check and grade in it?')) return;
+    MYC.cols=MYC.cols.filter(function(x){return x.id!==c.id;}); delete MYC.marks[c.id];
+    document.getElementById('mycdlg').close(); render(); mycSave(); toast('Column deleted');
+  };
+}
+function mycBind(){
+  document.querySelectorAll('[data-myce]').forEach(function(th){ th.onclick=function(ev){ ev.stopPropagation(); mycOpen(th.dataset.myce); }; });
+  document.querySelectorAll('[data-mycnew]').forEach(function(th){ th.onclick=function(ev){ ev.stopPropagation(); mycOpen(null); }; });
+  document.querySelectorAll('button[data-mycb]').forEach(function(b){ b.onclick=function(ev){ ev.stopPropagation();
+    var m=mycMark(b.dataset.mycb,b.dataset.u); m.c=!m.c; m.at=new Date().toISOString();
+    b.classList.toggle('on',m.c); b.textContent=m.c?'✓':'';
+    var g=b.nextElementSibling; if(g&&g.classList.contains('empty')) g.textContent=m.c?'not scanned':'+ grade';
+    mycSave(); }; });
+  document.querySelectorAll('button[data-mycg]').forEach(function(b){ b.onclick=function(ev){ ev.stopPropagation();
+    var m=mycMark(b.dataset.mycg,b.dataset.u), st=students[b.dataset.u];
+    var v=prompt('Grade for '+(st?studentName(st):b.dataset.u)+' (for example 3/4, 85%, or leave empty):', m.g||'');
+    if(v===null) return; v=v.trim().slice(0,12);
+    if(v) { m.g=v; if(!m.c) m.c=true; } else delete m.g;
+    m.at=new Date().toISOString(); render(); mycSave(); }; });
+}
+
 function render(){
   if(EDIT){ var tr=document.getElementById('tray'); if(tr) tr.style.display='none'; return renderEdit(); }
   var per=document.getElementById('period').value, course=document.getElementById('course').value, unit=document.getElementById('unit').value;
@@ -1126,6 +1225,8 @@ function render(){
        (hd?'<label class="hidebtn un" title="Tick, then press Save to show this column again"><input type="checkbox" data-unh="'+esc(sl)+'"'+(UNH[sl]?' checked':'')+'> \ud83d\udc41 show</label>'
           :'<button class="hidebtn" data-hide="'+esc(sl)+'" title="Hide this column (saved for you; Show hidden brings it back)">\u2715</button>')+
        '<span class="synwhen'+(w==='mixed'?' mixed':'')+'">'+esc(w)+'</span></th>'; });
+  var mycs=mycShown(per);   // T-604
+  mycs.forEach(function(){ h+='<th class="syn"></th>'; }); h+='<th class="syn"></th>';
   h+='</tr><tr class="titles"><th class="corner">Student</th><th class="corner" style="left:auto">Per.</th><th>Avg</th>';
   disp.forEach(function(s){
     if(s===BASICS_SUM){
@@ -1137,6 +1238,11 @@ function render(){
        esc(a.title||pushed[s]||s)+'<small>'+esc(a.unit||'')+'</small>'+(x?'<em>optional \u00b7 not in the average</em>':'')+
        (s in pushed?'<span class="pushtag" title="Pushed to this period from the Push page">pushed</span>':'')+
        (courseTag(s,byCellAny(s))?'':'<span class="notag" title="This activity has no course tag (101 / 103 / both), so it shows in every course view">no course tag</span>')+'</th>';});
+  mycs.forEach(function(c){
+    var nC=0; rows.forEach(function(s){ var m=(MYC.marks[c.id]||{})[s.email]; if(m&&m.c&&(c.period==='all'||String(s.period)===String(c.period))) nC++; });
+    h+='<th class="myc" data-myce="'+esc(c.id)+'" title="Your column — click to rename or delete">'+esc(c.title)+' <span class="pen">✎</span><small>'+esc((c.date?c.date+' · ':'')+(c.period==='all'?'all periods':'P'+c.period)+' · '+nC+' ✓')+'</small></th>';
+  });
+  h+='<th class="mycghost" data-mycnew="1" title="Make your own column">＋ New column<small>click to add a title</small></th>';
   h+='</tr></thead><tbody>';
   var done=0,total=0,newN=0;
   rows.forEach(function(s){
@@ -1171,6 +1277,7 @@ function render(){
       var gd=isNewCell(s.email,slug,c); if(gd) newN++;
       line+='<td class="c'+(gd?' gold':'')+'" title="'+esc((gd?goldTip(s.email,slug,c)+' \u00b7 ':'')+pcttip+(c.score!=null?c.score+' / '+(c.max_score||'?'):'')+(c.completion?' · completion (parts done / parts on the page)':'')+' · '+c.attempts+' attempt'+(c.attempts==1?'':'s')+' · '+(c.last_at||'').slice(0,10))+'"><span class="'+(SHOW04?bandClass(b):grade(c.pct))+(c.completion?' cmp':'')+'">'+label+'</span></td>';
     });
+    mycs.forEach(function(c){ line+=mycCell(c,s); }); line+='<td class="mycghost"></td>';   // T-604
     var avgRaw=n?(sum/n):null;
     var bonus=avgRaw!=null?extrasBonus(s,allCols,n):0;
     var avg=avgRaw!=null?Math.min(100,Math.round(avgRaw+bonus)):null;
@@ -1184,6 +1291,7 @@ function render(){
   h+='</tbody>';
   document.getElementById('grid').innerHTML=h;
   GB_DISP=disp; paintNow();   // T-583
+  mycBind();   // T-604
   document.getElementById('tally').innerHTML='<div><b>'+rows.length+'</b>students</div><div><b>'+cols.length+'</b>activities</div><div><b>'+done+'</b>scores in view</div><div><b>'+rows.filter(function(s){return !s.period;}).length+'</b>without a period</div>'+(newN?'<div style="border-color:#c9930a"><b style="color:#9a6b00">'+newN+'</b>new since Synergy</div>':'');
   document.querySelectorAll('th.act').forEach(function(th){th.onclick=function(){ if(th.classList.contains('bsumh')){ BASICS_OPEN=!BASICS_OPEN; render(); return; } openCopy(th.dataset.slug);};});
   document.querySelectorAll('button[data-hide]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();setHidden(b.dataset.hide,true);};});
@@ -1769,7 +1877,7 @@ document.getElementById('showhidx').onclick=function(){ SHOWHID=false; UNH={}; r
 ['period','course','unit','since','hideempty','onlynew'].forEach(function(id){document.getElementById(id).addEventListener('change',render);});
 document.getElementById('q').addEventListener('input',render);
 document.getElementById('reload').onclick=load;
-gate();
+mycInit(); gate();
 </script>
 <script src="https://tobiasrugger.github.io/readings/grade04.js"></script>
 </body>
