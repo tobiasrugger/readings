@@ -265,7 +265,7 @@ function partScore(k){
   if(k==='mem'){ EP.mem.forEach(function(q,i){ m++; tot++; var c=S.mem[i]; if(c!=null){done++; if(c===0)s++;} }); }
   if(k==='find'){ EP.find.forEach(function(q,i){ m+=2; tot++; var f=S.find[i]||{}; if(okTap(q,f.tap))s++; if(words(f.own)>=3)s++; if(f.tap&&words(f.own)>=3)done++; }); }
   if(k==='order'){ var sl=S.order.slots; for(var i=0;i<5;i++){ m++; tot++; if(sl[i]!=null){done++; if(sl[i]===i)s++;} } }
-  if(k==='cmp'){ cmpCells().forEach(function(c){ m++; tot++; var v=S.cmp[c[0]+','+c[1]]; if(v){done++; if(v===c[2])s++;} });
+  if(k==='cmp'){ cmpCells().forEach(function(c){ m++; tot++; var v=S.cmp[c[0]+','+c[1]]; if(v){done++; if(v===c[2]||(EP.cmp.open||[]).indexOf(c[1])>=0)s++;} });
     if(EP.cmp.me){ m++; tot++; var any=EP.cmp.cols.some(function(_,ci){return (S.me[ci]||'').trim();}); if(any){s++;done++;} }
     m+=2; tot++; if(words(S.frame)>=5){s+=2;done++;} }
   if(k==='write'){ m+=EP.wpts; tot++; var n=words(S.write.text); if(S.write.pick!=null&&n>=EP.wmin){s+=EP.wpts;done++;} else if(n>=EP.whalf) s+=EP.wpts/2; }
@@ -433,11 +433,11 @@ function renderPart(){
   }
   if(k==='cmp'){
     var C=EP.cmp;
-    h+='<p class="qt">'+tapWords(C.title,C.title)+'</p><p class="dir hint">Use the story to fill in the table.'+(C.me?' The “Me” row is about you, so any honest answer is right.':'')+'</p><div class="dir-tr"></div>';
+    h+='<p class="qt">'+tapWords(C.title,C.title)+'</p><p class="dir hint">Use the story to fill in the table.'+((C.open||[]).length?' Cozy or creepy is your opinion, so any answer you can explain is right.':'')+(C.me?' The “Me” row is about you, so any honest answer is right.':'')+'</p><div class="dir-tr"></div>';
     h+='<div style="overflow-x:auto"><table class="cmp"><tr><th></th>'+C.cols.map(function(c){return '<th>'+tapWords(c,c)+'</th>';}).join('')+'</tr>';
     C.rows.forEach(function(r,ri){ h+='<tr><td><b>'+esc(r.n)+'</b></td>'+C.cols.map(function(_,ci){
       var pre=C.pre.some(function(p){return p[0]===ri&&p[1]===ci;}); if(pre) return '<td>'+esc(r.a[ci])+'</td>';
-      var v=S.cmp[ri+','+ci]||''; var cls=(PRACTICE&&v&&v===r.a[ci])?' class="right"':'';
+      var v=S.cmp[ri+','+ci]||''; var cls=(PRACTICE&&v&&(v===r.a[ci]||(C.open||[]).indexOf(ci)>=0))?' class="right"':'';
       return '<td><select'+cls+' data-cell="'+ri+','+ci+'"><option value="">choose…</option>'+C.opts[ci].map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select></td>'; }).join('')+'</tr>'; });
     if(C.me) h+='<tr><td><b>Me 🙂</b></td>'+C.cols.map(function(_,ci){ return '<td><input class="tx" data-me="'+ci+'" value="'+esc(S.me[ci]||'')+'"></td>'; }).join('')+'</tr>';
     h+='</table></div>';

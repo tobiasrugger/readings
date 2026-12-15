@@ -28,7 +28,7 @@ window.FINAL103 = {
  cmp:{title:'Cozy or creepy?', cols:['Cozy or creepy?','Paragraph'],
   rows:[{n:'a bright fire in the hearth',a:['cozy','¶9']},{n:'a big sofa and plump armchairs',a:['cozy','¶10']},{n:'a parrot in a cage',a:['creepy','¶10']},{n:'a warm, welcoming smile',a:['cozy','¶15']},
         {n:'no hats or coats in the hall',a:['creepy','¶19']},{n:'only two other names in the guest book',a:['creepy','¶28']},{n:'the guests are “still here” on the third floor',a:['creepy','¶41']},{n:'the tea tastes of bitter almonds',a:['creepy','¶48']}],
-  opts:[['cozy','creepy'],['¶9','¶10','¶15','¶19','¶28','¶41','¶48']], pre:[[0,0],[0,1]], me:false,
+  opts:[['cozy','creepy'],['¶9','¶10','¶15','¶19','¶28','¶41','¶48']], pre:[[0,0],[0,1]], me:false, open:[0],
   frame:'At first, the house seems ____ because ____. But later, it seems ____ because ____.'},
  write:[
   {t:'Was it Billy’s fault?', p:'Was Billy’s death his own fault, or was it all the landlady’s fault? Write a paragraph (5–7 sentences). Give your claim, two pieces of evidence with paragraph numbers (¶), and explain them.', st:'I think … In paragraph ¶__, … This shows that … Also, in ¶__, … Some people might say … but …'},
