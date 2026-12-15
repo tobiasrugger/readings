@@ -1,6 +1,6 @@
 /* finals/landlady/part2/data.js — T-603 Part 2 (extra credit): Thank You, Ma'am by Langston Hughes + compare with The Landlady.
-   The story text is NOT stored here: it loads from song_lyrics slug 'tyma-story' (47 paragraphs, the same text and ¶ numbers
-   as https://tobiasrugger.github.io/readings/thank-you-maam/). Find-it answers are key phrases found at load time;
+   The story text is NOT stored here: it loads from song_lyrics slug 'tyma-story' (47 short paragraphs), joined here into longer
+   reading paragraphs numbered ¶1, ¶2 … for the test. Find-it answers are key phrases found at load time;
    if a key isn't found, any sentence earns the "found it" point (the explanation still counts). Never renumber items. */
 window.FINALTYMA = {
  id:'tyma', title:'Thank You, Ma’am', author:'Langston Hughes',
@@ -43,7 +43,20 @@ window.FINALTYMA = {
   function split(t){ var out=[]; clean(t).split(/(?<=[.!?…][”"’]?)\s+(?=[“"‘A-Z(])/).forEach(function(s){ if(s.trim()) out.push(s.trim()); }); return out; }
   function build(lines){
     var F=window.FINALTYMA, all=(lines||[]).map(clean).filter(Boolean), paras=[], pn=[], sec={};
-    all.forEach(function(t,i){ var n=i+1; F.sections.forEach(function(s){ if(s.from===n) sec[paras.length]=s.h; }); paras.push(split(t)); pn.push(n); });
+    /* Join the story's short dialogue paragraphs into longer reading paragraphs (about 90+ words each, never across a
+       story part), numbered ¶1, ¶2 … straight through, like the Story Reel finals. */
+    var cur=null, words=0;
+    function close(){ if(cur&&cur.length){ paras.push(cur); pn.push(paras.length); } cur=null; words=0; }
+    all.forEach(function(t,i){ var n=i+1, h='';
+      F.sections.forEach(function(s){ if(s.from===n) h=s.h; });
+      if(h){ close(); sec[paras.length]=h; }
+      if(!cur) cur=[];
+      cur.push.apply(cur,split(t)); words+=t.split(' ').length;
+      if(words>=90) close();
+    });
+    close();
+    /* a tiny last paragraph in a part joins the one before it */
+    for(var q=paras.length-1;q>0;q--){ if(sec[q]===undefined && paras[q].join(' ').split(' ').length<35 && (q+1>=paras.length || sec[q+1]!==undefined)){ paras[q-1]=paras[q-1].concat(paras[q]); paras.splice(q,1); pn.pop(); var ns={}; Object.keys(sec).forEach(function(k){ k=+k; ns[k>q?k-1:k]=sec[k]; }); sec=ns; } }
     function at(keys){ var out=[]; paras.forEach(function(p,pi){ p.forEach(function(l,li){ if(keys.some(function(k){ return l.toLowerCase().indexOf(k.toLowerCase())>=0; })) out.push([pi,li]); }); }); return out; }
     window.FINALS={}; window.FINALS.tyma={ep:'tyma', num:'', title:F.title, label:'Thank You, Ma’am', author:F.author, paras:paras, pn:pn, sec:sec,
       mem:F.mem.map(function(m){ return {q:m.q,o:m.o,a:0}; }),
