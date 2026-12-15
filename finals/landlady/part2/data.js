@@ -4,14 +4,14 @@
    if a key isn't found, any sentence earns the "found it" point (the explanation still counts). Never renumber items. */
 window.FINALTYMA = {
  id:'tyma', title:'Thank You, Ma’am', author:'Langston Hughes',
- sections:[{h:'Part 1 · The purse (¶1–22)',from:1},{h:'Part 2 · Inside her room (¶23–38)',from:23},{h:'Part 3 · Dinner and the door (¶39–47)',from:39}],
+ sections:[{h:'Story Part 1 · The purse',from:1},{h:'Story Part 2 · Inside her room',from:23},{h:'Story Part 3 · Dinner and the door',from:39}],
  mem:[
-  {q:'Part 1: What happens when Roger grabs the purse?', o:['The strap breaks and he falls down.','He runs away fast with the purse.','The woman gives him the purse.','A police officer catches him.']},
-  {q:'Part 1: How does Mrs. Jones act at first?', o:['tough and in control','afraid of Roger','happy to see him','sad and tired']},
-  {q:'Part 2: What did Roger want the money for?', o:['blue suede shoes','food for his family','a bus ticket','school books']},
-  {q:'Part 2: Mrs. Jones leaves the door open and her purse nearby. Why?', o:['She gives Roger the choice to stay or run.','She forgot to close the door.','She wants him to steal the purse.','She is going to sleep.']},
-  {q:'Part 3: What do they eat together?', o:['lima beans, ham and cake','rice and fish','pizza and soda','soup and bread']},
-  {q:'Part 3: What does Mrs. Jones give Roger at the end?', o:['ten dollars','new shoes','a job in the beauty shop','a warm coat']},
+  {q:'Story Part 1: What happens when Roger grabs the purse?', o:['The strap breaks and he falls down.','He runs away fast with the purse.','The woman gives him the purse.','A police officer catches him.']},
+  {q:'Story Part 1: How does Mrs. Jones act at first?', o:['tough and in control','afraid of Roger','happy to see him','sad and tired']},
+  {q:'Story Part 2: What did Roger want the money for?', o:['blue suede shoes','food for his family','a bus ticket','school books']},
+  {q:'Story Part 2: Mrs. Jones leaves the door open and her purse nearby. Why?', o:['She gives Roger the choice to stay or run.','She forgot to close the door.','She wants him to steal the purse.','She is going to sleep.']},
+  {q:'Story Part 3: What do they eat together?', o:['lima beans, ham and cake','rice and fish','pizza and soda','soup and bread']},
+  {q:'Story Part 3: What does Mrs. Jones give Roger at the end?', o:['ten dollars','new shoes','a job in the beauty shop','a warm coat']},
   {q:'Langston Hughes is the author of the story. Why is it called “Thank You, Ma’am”?', o:['Roger can only say those words at the end, but they mean a lot.','Roger says it every time she talks.','It is the name of the beauty shop.','Mrs. Jones says it to the police.']}
  ],
  find:[
