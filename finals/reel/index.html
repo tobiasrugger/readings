@@ -470,7 +470,7 @@ $('turnBtn').onclick=function(){ S.turned=true; S.turnedAt=new Date().toISOStrin
 function printView(){
   document.getElementById('app').style.display='none'; var P=$('print'); P.style.display='block';
   var keys=Object.keys(FINALS), k=EPK||keys[0], E=FINALS[k];
-  var h='<div class="pbar"><b>🖨️ Paper version</b> <select id="pep">'+keys.map(function(x){return '<option value="'+x+'"'+(x===k?' selected':'')+'>Episode '+FINALS[x].num+': '+esc(FINALS[x].title)+'</option>';}).join('')+'</select> <button class="btn" onclick="window.print()">Print</button> <span style="font-size:13px">The story prints on its own sheet. The questions start on a new sheet (print double-sided). The answer key is the last page.</span></div>';
+  var h='<div class="pbar"><b>🖨️ Paper version</b> <select id="pep">'+keys.map(function(x){return '<option value="'+x+'"'+(x===k?' selected':'')+'>Episode '+FINALS[x].num+': '+esc(FINALS[x].title)+'</option>';}).join('')+'</select> <button class="btn" onclick="window.print()">Print</button> <span style="font-size:13px">The story prints on its own sheet. The questions start on a new sheet (print double-sided). No answer key here: it is on its own page.</span></div>';
   var HDR='<div class="hdr"><b>Name</b><span></span><b>Period</b><span style="flex:.25"></span><b>Date</b><span style="flex:.5"></span></div>';
   h+='<div class="pp"><div id="pStory">';
   h+='<h1>FINAL: Story Reel Episode '+E.num+': '+esc(E.title)+'</h1><h2>Part 1 · Read</h2>';
@@ -492,11 +492,7 @@ function printView(){
   E.write.forEach(function(w,i){ h+='<p><b>'+'AB'[i]+'. '+esc(w.t)+':</b> '+esc(w.p)+' <i>('+esc(w.st)+')</i></p>'; });
   for(var i=0;i<9;i++) h+='<div class="line"></div>';
   h+='</div>';
-  h+='<div class="key pgb"><h1>Answer key · Episode '+E.num+': '+esc(E.title)+'</h1>';
-  h+='<p><b>Part 2:</b> '+E.mem.map(function(q,i){return (i+1)+'. '+esc(q.o[0]);}).join(' · ')+'</p>';
-  h+='<p><b>Part 3:</b></p><ol>'+E.find.map(function(q){return '<li>¶'+(q.at[0]+1)+': “'+esc(E.paras[q.at[0]][q.at[1]])+'”</li>';}).join('')+'</ol>';
-  h+='<p><b>Part 4:</b></p><ol>'+E.order.map(function(o){return '<li>'+esc(o)+'</li>';}).join('')+'</ol>';
-  h+='<p><b>Part 5:</b> '+C.rows.map(function(r){return esc(r.n)+': '+r.a.map(esc).join(', ');}).join(' · ')+'</p><p><b>Part 6:</b> 4 = 3–5 clear sentences on the topic; 2 = 1–2 sentences.</p></div></div>';
+  h+='</div>';
   /* every printed page: Name / Period top-left, "Reel N · p X" top-right (Chrome @page margin boxes) */
   var st=document.createElement('style'); st.textContent='@page{@top-left{content:"Name ______________________   Period ____";font:13px Nunito,Arial,sans-serif;vertical-align:bottom;padding-bottom:6px}@top-right{content:"Reel '+E.num+' · page " counter(page);font:bold 13px Nunito,Arial,sans-serif;vertical-align:bottom;padding-bottom:6px}}'; document.head.appendChild(st);
   P.innerHTML=h; $('pep').onchange=function(){ location.search='?print=1&ep='+this.value; };
@@ -505,8 +501,25 @@ function printView(){
   $('pBlank').style.display=(pages%2===1)?'':'none';
 }
 
+
+/* ======================= ANSWER KEYS (separate page: ?key=1, password) ======================= */
+function keyHTML(E){ var C=E.cmp, h='<div class="key pgb"><h1>Answer key · Episode '+E.num+': '+esc(E.title)+'</h1>';
+  h+='<p><b>Part 2:</b> '+E.mem.map(function(q,i){return (i+1)+'. '+esc(q.o[0]);}).join(' · ')+'</p>';
+  h+='<p><b>Part 3:</b></p><ol>'+E.find.map(function(q){return '<li>¶'+(q.at[0]+1)+': “'+esc(E.paras[q.at[0]][q.at[1]])+'”</li>';}).join('')+'</ol>';
+  h+='<p><b>Part 4:</b></p><ol>'+E.order.map(function(o){return '<li>'+esc(o)+'</li>';}).join('')+'</ol>';
+  h+='<p><b>Part 5:</b> '+C.rows.map(function(r){return esc(r.n)+': '+r.a.map(esc).join(', ');}).join(' · ')+'</p><p><b>Part 6:</b> 4 = 3–5 clear sentences on the topic; 2 = 1–2 sentences.</p></div>';
+  return h; }
+function keyView(){
+  document.getElementById('app').style.display='none'; var P=$('print'); P.style.display='block';
+  var st=document.createElement('style'); st.textContent='@page{@top-right{content:"ANSWER KEY · page " counter(page);font:bold 13px Nunito,Arial,sans-serif}} .key.pgb:first-of-type{page-break-before:auto}'; document.head.appendChild(st);
+  function show(){ P.innerHTML='<div class="pbar"><b>🔑 Answer keys · Story Reel final</b> <button class="btn" onclick="window.print()">Print</button> <span style="font-size:13px">Teacher only. One episode per page.</span></div><div class="pp">'+Object.keys(FINALS).map(function(k){return keyHTML(FINALS[k]);}).join('')+'</div>'; }
+  if(sessionStorage.getItem('finals_ok')==='1') return show();
+  P.innerHTML='<div class="pp" style="max-width:360px"><h2>Answer keys</h2><p>Password</p><input id="kpw" type="password" style="font:inherit;padding:8px;border:2px solid #111;border-radius:8px;width:100%"><p><button class="btn" id="kgo">Open</button> <span id="kmsg"></span></p></div>';
+  $('kgo').onclick=function(){ if($('kpw').value==='galileo2026'){ sessionStorage.setItem('finals_ok','1'); show(); } else $('kmsg').textContent='Not it.'; };
+  $('kpw').addEventListener('keydown',function(e){ if(e.key==='Enter') $('kgo').click(); });
+}
 /* ======================= START ======================= */
-if(PRINT){ printView(); }
+if(Q.get('key')==='1'){ keyView(); } else if(PRINT){ printView(); }
 </script>
 <script src="/readings/track.js"></script>
 </body>
