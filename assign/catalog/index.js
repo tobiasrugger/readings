@@ -56,6 +56,7 @@
  "omelas-easy",
  "omelas-hard",
  "oral-histories",
+ "penthouse",
  "phonics",
  "pronouns",
  "psychology",
