@@ -45,20 +45,20 @@ window.FINALTYMA = {
     var F=window.FINALTYMA, all=(lines||[]).map(clean).filter(Boolean), paras=[], pn=[], sec={};
     /* Join the story's short dialogue paragraphs into longer reading paragraphs (about 90+ words each, never across a
        story part), numbered ¶1, ¶2 … straight through, like the Story Reel finals. */
-    var cur=null, words=0;
-    function close(){ if(cur&&cur.length){ paras.push(cur); pn.push(paras.length); } cur=null; words=0; }
+    var cur=null, words=0, cb=null, brk=[];
+    function close(){ if(cur&&cur.length){ paras.push(cur); brk.push(cb); pn.push(paras.length); } cur=null; cb=null; words=0; }
     all.forEach(function(t,i){ var n=i+1, h='';
       F.sections.forEach(function(s){ if(s.from===n) h=s.h; });
       if(h){ close(); sec[paras.length]=h; }
-      if(!cur) cur=[];
+      if(!cur){ cur=[]; cb=[]; } else cb.push(cur.length);
       cur.push.apply(cur,split(t)); words+=t.split(' ').length;
       if(words>=90) close();
     });
     close();
     /* a tiny last paragraph in a part joins the one before it */
-    for(var q=paras.length-1;q>0;q--){ if(sec[q]===undefined && paras[q].join(' ').split(' ').length<35 && (q+1>=paras.length || sec[q+1]!==undefined)){ paras[q-1]=paras[q-1].concat(paras[q]); paras.splice(q,1); pn.pop(); var ns={}; Object.keys(sec).forEach(function(k){ k=+k; ns[k>q?k-1:k]=sec[k]; }); sec=ns; } }
+    for(var q=paras.length-1;q>0;q--){ if(sec[q]===undefined && paras[q].join(' ').split(' ').length<35 && (q+1>=paras.length || sec[q+1]!==undefined)){ var off=paras[q-1].length; brk[q-1]=brk[q-1].concat([off],brk[q].map(function(x){return x+off;})); brk.splice(q,1); paras[q-1]=paras[q-1].concat(paras[q]); paras.splice(q,1); pn.pop(); var ns={}; Object.keys(sec).forEach(function(k){ k=+k; ns[k>q?k-1:k]=sec[k]; }); sec=ns; } }
     function at(keys){ var out=[]; paras.forEach(function(p,pi){ p.forEach(function(l,li){ if(keys.some(function(k){ return l.toLowerCase().indexOf(k.toLowerCase())>=0; })) out.push([pi,li]); }); }); return out; }
-    window.FINALS={}; window.FINALS.tyma={ep:'tyma', num:'', title:F.title, label:'Thank You, Ma’am', author:F.author, paras:paras, pn:pn, sec:sec,
+    window.FINALS={}; window.FINALS.tyma={ep:'tyma', num:'', title:F.title, label:'Thank You, Ma’am', author:F.author, paras:paras, pn:pn, sec:sec, brk:brk,
       mem:F.mem.map(function(m){ return {q:m.q,o:m.o,a:0}; }),
       find:F.find.map(function(f){ var a=at(f.keys); return {q:f.q,at:a[0]||[0,0],ok:a,any:!a.length,st:f.st}; }),
       order:F.order, cmp:(function(C){ C.opts=C.cols.map(function(_,ci){ return C.rows.map(function(r){return r.a[ci];}).slice().sort(); }); return C; })(F.cmp), write:F.write, wpts:F.wpts, wmin:F.wmin, whalf:F.whalf};
