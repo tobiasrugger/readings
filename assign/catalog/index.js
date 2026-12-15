@@ -25,6 +25,7 @@
  "false-friends",
  "favorite-songs",
  "favorites",
+ "finals",
  "fluency",
  "four-agreements",
  "games",
