@@ -34,6 +34,7 @@ window.DASHBOARD_FILES = [
   'fables',
   'false-friends',
   'favorite-songs',
+  'finals',
   'finished',
   'fluency',
   'four-agreements',
