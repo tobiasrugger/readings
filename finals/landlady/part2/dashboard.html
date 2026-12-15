@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate"><title>FINAL Part 2: Thank You, Ma’am — dashboard</title>
+<script src="/readings/icon.js" data-teacher></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- T-603: teacher view of the ELD 103 Landlady final (finals/landlady/). Reads reel_tests rows with test_key final103-landlady. -->
+<style>body{margin:0;background:#eef2f7;font-family:Nunito,system-ui,sans-serif;color:#111}
+.wrap{max-width:1300px;margin:0 auto;padding:16px}
+.box{background:#fff;border:2px solid #1d2433;border-radius:12px;box-shadow:0 3px 0 #9ca3af;padding:12px 14px;margin-bottom:14px}
+.back{display:inline-block;background:#fff;border:2px solid #1d2433;border-radius:8px;padding:4px 10px;color:#111;text-decoration:none;font-weight:800;font-size:14px}
+h1{margin:8px 0 2px;font-size:26px}.mut{color:#4b5563;font-size:14px}
+select,button,input{font:inherit}select{padding:4px 6px;border:2px solid #1d2433;border-radius:8px}
+table{border-collapse:collapse;width:100%}td,th{border:1.5px solid #1d2433;padding:5px 7px;font-size:14px;text-align:left;vertical-align:top}th{background:#e5e7eb;position:sticky;top:0}
+tr.st{cursor:pointer}tr.st:hover td{background:#f8fafc}.det td{background:#fafafa}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-weight:800;font-size:12px}.y{background:#dcfce7}.n{background:#fee2e2}
+.gate{max-width:360px;margin:60px auto}.gate input{width:100%;box-sizing:border-box;padding:10px;border:2px solid #1d2433;border-radius:8px;margin:8px 0}
+.btn{border:2px solid #1d2433;background:#fff;border-radius:8px;padding:4px 12px;font-weight:800;cursor:pointer}
+</style></head><body>
+<div id="gate" class="box gate"><h2 style="margin:0 0 6px">FINAL Part 2: Thank You, Ma’am</h2><label for="pw" class="mut">Password</label><input id="pw" type="password" autocomplete="current-password"><button class="btn" id="go" type="button">Open</button><p id="pwmsg" class="mut"></p></div>
+<div id="app" class="wrap" style="display:none">
+<a class="back" id="gal04-back" href="/readings/dashboards/">← All dashboards</a>
+<h1>FINAL Part 2 (extra credit): Thank You, Ma’am</h1>
+<div class="mut">Student page: <a href="/readings/finals/landlady/part2/">tobiasrugger.github.io/readings/finals/landlady/part2/</a> · Paper: <a href="/readings/finals/landlady/part2/?print=1">print version</a> · 🔑 <a href="/readings/finals/landlady/part2/?key=1">answer key</a> · Part 1: <a href="/readings/finals/landlady/dashboard.html">Landlady results</a> · Planning: <a href="/readings/finals/">finals/</a></div>
+<div class="box" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+ <select id="fEp" class="hide" style="display:none"><option value="">All</option></select>
+ <label>Period <select id="fPer"><option value="">All</option><option>3</option><option>5</option><option>1</option><option>2</option><option>4</option><option>6</option><option>7</option></select></label>
+ <button class="btn" id="reload">↻ Refresh</button><span class="mut" id="stat"></span>
+</div>
+<div class="box" style="overflow-x:auto"><table id="tbl"></table><p class="mut">Tap a row to read that student's answers. Part 5 (Write) counts 6 points once a student writes 60+ words (3 points at 25+); read it and adjust in Synergy if needed.</p></div>
+</div>
+<script src="/readings/finals/landlady/part2/data.js"></script>
+<script>
+var PASS='galileo2026',SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co',SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+var ROWS=[];
+whenReady(function(){}); [].forEach(function(k){ $('fEp').insertAdjacentHTML('beforeend','<option value="'+k+'">Ep '+FINALS[k].num+': '+esc(FINALS[k].title)+'</option>'); });
+function gate(){ if(sessionStorage.getItem('finals_ok')==='1')return open();
+ $('go').onclick=function(){ if($('pw').value===PASS){sessionStorage.setItem('finals_ok','1');open();} else $('pwmsg').textContent='Not it.'; };
+ $('pw').addEventListener('keydown',function(e){if(e.key==='Enter')$('go').click();}); }
+function open(){ $('gate').style.display='none'; $('app').style.display='block'; whenReady(load); }
+function load(){ $('stat').textContent='Loading…';
+ fetch(SUPA_URL+'/rest/v1/reel_tests?select=email,test_key,episode,student_name,period,lang,work,scores,turned_in,updated_at&test_key=eq.final103-tyma&order=updated_at.desc',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
+ .then(function(r){return r.json();}).then(function(r){ ROWS=Array.isArray(r)?r:[]; draw(); }).catch(function(e){ $('stat').textContent='Could not load: '+e.message; }); }
+function draw(){
+ var ep=$('fEp').value, per=$('fPer').value;
+ var rows=ROWS.filter(function(r){ return (!per||String(r.period)===per); }).sort(function(a,b){ return (a.period+'').localeCompare(b.period+'')||(a.student_name||'').localeCompare(b.student_name||''); });
+ $('stat').textContent=rows.length+' students';
+ var h='<tr><th>Student</th><th>P</th><th>Score</th><th>Understand</th><th>Evidence</th><th>Order</th><th>Compare</th><th>Write</th><th>Turned in</th><th>Left page</th><th>Last saved</th></tr>';
+ rows.forEach(function(r,i){ var s=r.scores||{}, p=s.parts||{}, w=r.work||{};
+  h+='<tr class="st" data-i="'+i+'"><td><b>'+esc(r.student_name)+'</b><br><span class="mut">'+esc((r.email||'').split('@')[0])+'</span></td><td>'+esc(r.period)+'</td><td><b>'+(s.total!=null?s.total+' / '+s.max:'')+'</b></td><td>'+esc(p.mem||'')+'</td><td>'+esc(p.find||'')+'</td><td>'+esc(p.order||'')+'</td><td>'+esc(p.cmp||'')+'</td><td>'+esc(p.write||'')+'</td><td>'+(r.turned_in?'<span class="pill y">yes</span>':'<span class="pill n">no</span>')+'</td><td>'+((w.log&&w.log.leaves)||0)+'×</td><td class="mut">'+new Date(r.updated_at).toLocaleString()+'</td></tr>';
+  h+='<tr class="det" id="d'+i+'" style="display:none"><td colspan="11">'+detail(r)+'</td></tr>'; });
+ $('tbl').innerHTML=h; $('tbl').__rows=rows;
+}
+function detail(r){ var E=FINALS.tyma, w=r.work||{}; if(!E) return '';
+ var h='<b>Find it:</b><ol>'+E.find.map(function(q,i){ var f=(w.find||{})[i]||{}, ok=!!f.tap&&(q.ok&&q.ok.length?q.ok:[q.at]).some(function(a){return a[0]===f.tap[0]&&a[1]===f.tap[1];});
+   return '<li>'+esc(q.q)+' — '+(f.tap?(ok?'✓ right sentence':'✗ chose ¶'+E.pn[f.tap[0]]+': “'+esc(E.paras[f.tap[0]][f.tap[1]])+'”'):'no sentence')+'<br><i>“'+esc(f.own||'')+'”</i></li>'; }).join('')+'</ol>';
+ h+='<b>Order:</b> '+((w.order&&w.order.slots)||[]).map(function(v,i){return (i+1)+'. '+(v==null?'—':esc(E.order[v])+(v===i?' ✓':' ✗'));}).join(' · ');
+ h+='<br><b>Me row:</b> '+esc(Object.values(w.me||{}).join(' | '))+'<br><b>Sentence:</b> '+esc(w.frame||'');
+ var wr=w.write||{}; h+='<br><b>Write ('+(wr.pick!=null?'AB'[wr.pick]+'. '+esc(E.write[wr.pick].t):'not chosen')+'):</b><div style="white-space:pre-wrap;border:1.5px solid #1d2433;border-radius:8px;padding:6px 8px;background:#fff;margin-top:4px">'+esc(wr.text||'')+'</div>';
+ return h; }
+$('tbl').addEventListener('click',function(e){ var t=e.target.closest('tr.st'); if(!t)return; var d=$('d'+t.getAttribute('data-i')); d.style.display=d.style.display==='none'?'':'none'; });
+$('fEp').onchange=draw; $('fPer').onchange=draw; $('reload').onclick=load;
+gate();
+</script></body></html>
