@@ -192,7 +192,8 @@ function doImport(){
   .then(function(pdf){
     if(R.pdf_pages&&pdf.numPages!==R.pdf_pages) throw new Error('This PDF has '+pdf.numPages+' pages but the results file expects '+R.pdf_pages+'. Use the sorted PDF from the same chat reply.');
     var have={}; ROWS.forEach(function(r){have[r.id]=1;});
-    var todo=R.students.filter(function(s){ return rep||!have[R.batch+'-'+s.pages[0]]; });
+    R.students.forEach(function(s){ if(!s.id) s.id=R.batch+'-'+s.pages[0]; });
+    var todo=R.students.filter(function(s){ return rep||!have[s.id]; });
     var token=PT.rid(20), pathOf={}, need={}; todo.forEach(function(s){ s.pages.forEach(function(p){need[p]=1;}); });
     var pages=Object.keys(need).map(Number).sort(function(a,b){return a-b;}), i=0;
     function next(){ if(i>=pages.length) return Promise.resolve();
@@ -203,7 +204,7 @@ function doImport(){
       }).then(function(blob){ var path=token+'/'+PT.rid(16)+'.jpg'; pathOf[pn]=path; return PT.upload(path,blob); }).then(next); }
     return next().then(function(){
       var rows=todo.map(function(s){ var u=s.username&&ROSTER[s.username]?s.username:''; if(!u){ var mt=matchName(s.name_read,s.period,s.course||PT.test(s.test_key).course); if(mt.u){ u=mt.u; if(!mt.sure) s.name_conf='guess'; } else s.name_conf='guess'; } var ro=ROSTER[u];
-        return {id:R.batch+'-'+s.pages[0],username:u,email:ro?ro.email:(s.email||null),name:ro?ro.name:(s.name_read||'(no name)'),period:String(s.period||(ro&&ro.period)||''),
+        return {id:s.id,username:u,email:ro?ro.email:(s.email||null),name:ro?ro.name:(s.name_read||'(no name)'),period:String(s.period||(ro&&ro.period)||''),
           course:s.course||PT.test(s.test_key).course,test_key:s.test_key,batch:R.batch,pages:s.pages.map(function(p){return {path:pathOf[p],pdf_page:p};}),
           items:s.items||[],notes:(s.notes||[]).map(function(n){ if(!n.id) n.id=PT.rid(8); return n; }),score:s.score,max:s.max,
           name_read:s.name_read||null,name_conf:s.name_conf||(u?'sure':'guess'),name_box:s.name_box||null,flags:s.flags||[],shared:s.shared!==false,updated_at:new Date().toISOString()}; });
