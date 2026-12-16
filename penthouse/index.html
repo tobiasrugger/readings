@@ -8,7 +8,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Penthouse · Story Game</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<!-- T-600 (Dec 15 2026): "The Penthouse", a story game for ELD 101 (Toby's idea: GTA-style life + friends + a haunted penthouse).
+<!-- T-606 (Dec 16 2026): detailed people (dog Do Now style) + creepy green light in the elevator; warm light at home, park, dinner.
+     🌙 Less scary button (ST.calm, saved with the student's work; ?calm=1 starts it ON) turns every creepy overlay off.
+     The flat-drawing version (T-600) is kept at /readings/penthouse/_phases/v1-flat/ (same saves).
+     T-600 (Dec 15 2026): "The Penthouse", a story game for ELD 101 (Toby's idea: GTA-style life + friends + a haunted penthouse).
      This is Act 1, part 1: start screen (your name; Alex is a man / woman / nonbinary → he/she/they all game) + 4 scenes:
      the elevator (Leo), texting Alex, Golden Gate Park (Dee + Biscuit), dinner + Leo's party invitation + the phone calendar.
      Talking: tap "Say this" (+1 friendship, then a pop-up offers +1 more for reading it into the microphone) or speak first (+2).
@@ -27,6 +30,7 @@ body{font-family:'Nunito',system-ui,sans-serif;background:var(--night);color:var
 #bar{position:sticky;top:0;z-index:60;background:#0E1426;border-bottom:2px solid #2E3A57;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #bar .brand{font-family:'Fredoka',sans-serif;font-weight:600;font-size:1.35rem;color:var(--gold);margin-right:auto}
 #bar .brand small{display:block;font-family:'Nunito',sans-serif;font-weight:700;font-size:.72rem;color:var(--muted)}
+#calmBtn[aria-pressed="true"]{background:#2E8B3E!important;border-color:#F59F00!important}
 #bar button,#bar select,#bar a.home{font-family:inherit;font-size:.84rem;font-weight:800;cursor:pointer;background:#26324F;color:#fff;border:2px solid var(--line);border-radius:10px;padding:6px 11px;text-decoration:none}
 #bar select option{color:#000}
 #saveDot{width:10px;height:10px;border-radius:50%;background:#7d8a83;display:inline-block;margin-right:4px;vertical-align:middle}
@@ -141,6 +145,7 @@ body.printing{background:#fff;color:#000}body.printing #app,body.printing #bar,b
     <option value="Darija">الدارجة</option><option value="Urdu">اردو</option><option value="Tagalog">Tagalog</option><option value="French">Français</option>
     <option value="Korean">한국어</option><option value="Hindi">हिन्दी</option><option value="Somali">Soomaali</option>
   </select>
+  <button type="button" id="calmBtn" onclick="toggleCalm()" aria-pressed="false" title="Turn off the creepy light and shadows">🌙 Less scary</button>
   <a class="home" href="?print=1" target="_blank" rel="noopener">🖨️ Print</a>
 </div>
 <div id="app"><main>
@@ -185,7 +190,7 @@ var TV=P.get('view')==='teacher'&&!!P.get('email'),TV_EMAIL=TV?String(P.get('ema
 var PRINT=P.get('print')==='1';
 var NSTEPS=G.SCENES.reduce(function(n,s){return n+s.steps.length;},0);
 /* ===================== STATE ===================== */
-var ST;function blankST(){return {name:'',email:'',period:'',pname:'',g:'',sc:-1,reach:-1,D:{},fr:{leo:3,alex:6,dee:2},up:{},clues:[],hs:{},cal:{gone:[],day:false,text:'',done:false,opened:false,app:false},finished:null,log:[],browserTranslated:false};}
+var ST;function blankST(){return {name:'',email:'',period:'',pname:'',g:'',calm:P.get('calm')==='1',sc:-1,reach:-1,D:{},fr:{leo:3,alex:6,dee:2},up:{},clues:[],hs:{},cal:{gone:[],day:false,text:'',done:false,opened:false,app:false},finished:null,log:[],browserTranslated:false};}
 ST=blankST();
 var LOADED=false,ROW_EMAIL='';
 function $(i){return document.getElementById(i);}
@@ -253,7 +258,7 @@ function loadServer(email,then){
  .then(function(rows){if(gone)return;clearTimeout(t);gone=true;
   var bestRow=null;(rows||[]).forEach(function(r){if(r.payload&&(!bestRow||workOf(r.payload)>workOf(bestRow.payload)))bestRow=r;});
   var keep={name:ST.name,email:ST.email,period:ST.period,pname:ST.pname};ST=blankST();ST.name=keep.name;ST.email=keep.email;ST.period=keep.period;ST.pname=keep.pname;
-  if(bestRow){var p=bestRow.payload;ROW_EMAIL=bestRow.email;['pname','g','sc','reach','D','fr','up','clues','hs','cal','finished','log','browserTranslated'].forEach(function(k){if(p[k]!=null)ST[k]=p[k];});if(TV)ST.name=p.name||'';}
+  if(bestRow){var p=bestRow.payload;ROW_EMAIL=bestRow.email;['pname','g','calm','sc','reach','D','fr','up','clues','hs','cal','finished','log','browserTranslated'].forEach(function(k){if(p[k]!=null)ST[k]=p[k];});if(TV)ST.name=p.name||'';}
   LOADED=true;srvBar(false);dot('on');setGal();if(then)then();})
  .catch(fail);}
 
@@ -344,7 +349,7 @@ function calHTML(live){var c=ST.cal,h='<div class="phone">';
  else{h+='<div style="font-weight:900;color:var(--gold)">Saturday</div><div class="day pick">'+esc(c.text)+' <span>✓</span></div><div style="color:var(--ok);font-weight:800">Saved!</div>';}
  return h+'</div>'+(c.done&&ST.D[key(ST.sc,curStep(ST.sc)-1)]&&ST.D[key(ST.sc,curStep(ST.sc)-1)].wait&&live?'':'')+(c.done&&live&&anyWait()?'<div style="text-align:right">'+goBtn('Next','id="stepNext"')+'</div>':'');}
 function anyWait(){return Object.keys(ST.D).some(function(k){return ST.D[k].wait;});}
-function render(){var h='',s=ST.sc;drawTop();READY=false;
+function render(){var h='',s=ST.sc;drawTop();READY=false;ART.calm=!!ST.calm;var cb=$('calmBtn');if(cb){cb.setAttribute('aria-pressed',ST.calm?'true':'false');cb.textContent=ST.calm?'🌙 Less scary: ON':'🌙 Less scary';}
  if(s<0||!ST.g){h+=startHTML();$('stage').innerHTML=h;wireStart();updateNext();return;}
  if(s>=G.SCENES.length){$('stage').innerHTML=endHTML();updateNext();return;}
  var sc=G.SCENES[s],k=curStep(s),waitK=Object.keys(ST.D).filter(function(x){return ST.D[x].wait&&x.indexOf(sc.id+'.')===0;})[0];
@@ -373,6 +378,7 @@ function endHTML(){var s=SC(),h='<div class="box"><p class="lbl">Act 1 · part 1
  '<p style="font-weight:800">Clues: '+ST.clues.length+' · Spoken lines: '+spokenN()+' · Score: '+s.score+' / '+s.max+'</p>'+
  '<a class="go" href="/readings/student/" style="text-decoration:none">← Assignments'+ICO.arrow+'</a></div>';return h;}
 
+function toggleCalm(){ST.calm=!ST.calm;log('calm:'+(ST.calm?1:0));render();if(LOADED)save();}
 /* ===================== NEXT LINE + ARROW ===================== */
 var NX_EN='',NX_T=null;
 function updateNext(){var t='',target=null,s=ST.sc;
@@ -482,7 +488,7 @@ var SENT_T='';function checkCanary(){var c=$('canary'),got=c?(c.textContent||'')
 
 
 /* ===================== PRINT (paper version: no sign-in) ===================== */
-function buildPrint(){document.body.classList.add('printing');ST.g='n';ST.pname='____';var L='ABCD',h='';
+function buildPrint(){document.body.classList.add('printing');ART.calm=true;ST.g='n';ST.pname='____';var L='ABCD',h='';
  h+='<div class="noprint" style="margin:0 0 12px"><button onclick="window.print()">🖨️ Print</button> <a href="./">← back to the game</a></div>';
  h+='<div class="pg"><h1>The Penthouse · Act 1, part 1</h1><p>Name: ______________________ &nbsp; Period: ____ &nbsp; Date: __________</p>';
  h+='<p><b>Alex is your partner.</b> Circle: a man (he) · a woman (she) · nonbinary (they). Use that word when you talk about Alex.</p>';
