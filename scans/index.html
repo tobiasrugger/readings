@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate">
+<title>My tests</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="/readings/icon.js"></script>
+<script src="/readings/scans/pt.js"></script>
+<script>window.GAL_META={course:'both',kind:'results'};</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,system-ui,sans-serif;background:#f6f8f7;color:#1d2b24}
+.wrap{max-width:900px;margin:0 auto;padding:14px 14px 60px}
+.box{border:2px solid #1d2b24;border-radius:10px;box-shadow:0 2px 0 rgba(0,0,0,.18);background:#fff;padding:12px 14px;margin-bottom:12px}
+.back{display:inline-block;background:#1f7a4a;color:#fff;border:2px solid #145233;border-radius:10px;padding:7px 14px;font-weight:900;text-decoration:none;font-size:16px}
+.btn{border:2px solid #1d2b24;border-radius:8px;padding:6px 12px;font:800 15px Nunito,sans-serif;background:#fff;cursor:pointer;color:#1d2b24;text-decoration:none;display:inline-block}
+.btn.go{background:#1f7a4a;color:#fff;border-color:#145233}
+.lbl{font-size:12px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:#4b5a52;margin:0 0 6px}
+.test{display:flex;gap:12px;align-items:center}
+.big{font-size:30px;font-weight:900}
+.cover{position:absolute;background:#fff;border:1.5px solid #888;display:flex;align-items:center;padding-left:8px;font:900 20px Nunito,sans-serif}
+.head{font:900 20px Nunito,sans-serif;margin:0 0 8px}
+.next{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px}
+.next svg{animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.next svg{animation:none}}
+@media print{.noprint{display:none!important}body{background:#fff}.wrap{max-width:none;padding:0}.head{page-break-before:always}.head:first-child{page-break-before:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p>Loading…</p></div>
+<script>
+'use strict';
+PT.injectCSS();
+var Q=new URLSearchParams(location.search), app=document.getElementById('app'), esc=PT.esc;
+var LANGS={es:'Spanish',zh:'Mandarin',yue:'Cantonese',ar:'Arabic',vi:'Vietnamese',th:'Thai',ne:'Nepali',ru:'Russian',tl:'Tagalog',fr:'French',ko:'Korean',hi:'Hindi',so:'Somali',ur:'Urdu'};
+function lang(){ var l=''; try{ l=localStorage.getItem('vocab_lang')||localStorage.getItem('gal_lang')||''; }catch(e){} return LANGS[l]||l; }
+function teacherOK(){ try{ if(sessionStorage.getItem('gal_tv_ok')==='1') return true; }catch(e){}
+  var p=prompt('Teacher password'); if(p==='galileo2026'){ try{sessionStorage.setItem('gal_tv_ok','1');}catch(e){} return true; } return false; }
+
+if(Q.get('clean')) clean(); else student();
+
+/* ---- clean copy for colleagues: marks + total only ---- */
+function clean(){
+  if(!teacherOK()){ app.innerHTML='<div class="box">This page needs the teacher password.</div>'; return; }
+  var ids=(Q.get('ids')||'').split(',').filter(Boolean), nm=Q.get('nm')||'full';
+  PT.get('paper_tests?select=*&id=in.('+ids.map(function(i){return '"'+i.replace(/"/g,'')+'"';}).join(',')+')').then(function(rows){
+    rows=PT.sortRows(rows);
+    var h='<div class="box noprint" style="display:flex;gap:10px;align-items:center"><b>Clean copy · '+rows.length+' tests</b><span style="flex:1"></span><button class="btn go" onclick="print()">🖨️ Print / Save as PDF</button></div>';
+    rows.forEach(function(r){ var parts=String(r.name||'').split(/\s+/), show=nm==='first'?parts[0]:nm==='init'?parts.map(function(p){return p[0]?p[0].toUpperCase()+'.':'';}).join(' '):r.name;
+      h+='<div class="head">'+esc(show)+' · '+esc(PT.test(r.test_key).title)+' · Period '+esc(r.period||'?')+'</div>'+PT.pagesHTML(r,'clean');
+    });
+    app.innerHTML=h;
+    if(nm==='init') coverNames(rows);
+  }).catch(function(e){ app.innerHTML='<div class="box">Could not load: '+esc(e.message)+'</div>'; });
+}
+function coverNames(rows){ var pages=app.querySelectorAll('.ptpage'), k=0;
+  rows.forEach(function(r){ var n=(r.pages||[]).length; for(var i=0;i<n;i++){ var pg=pages[k+i], b=r.name_box;
+      if(pg&&b&&b.page===i){ var d=document.createElement('div'); d.className='cover'; d.style.cssText='left:'+100*b.x+'%;top:'+100*b.y+'%;width:'+100*b.w+'%;height:'+100*b.h+'%';
+        d.textContent=String(r.name||'').split(/\s+/).map(function(p){return p[0]?p[0].toUpperCase()+'.':'';}).join(' '); pg.appendChild(d); } }
+    k+=n; }); }
+
+/* ---- student: my tests ---- */
+function student(){
+  var em=Q.get('email')||(function(){try{return localStorage.getItem('gal_student_email');}catch(e){return '';}})();
+  var u=PT.key(em);
+  if(!u){ app.innerHTML='<div class="box"><p>Please sign in on Assignments first.</p><a class="back" href="/readings/student/">← Assignments</a></div>'; return; }
+  PT.get('paper_tests?select=*&username=eq.'+encodeURIComponent(u)+'&shared=eq.true').then(function(rows){
+    rows=PT.sortRows(rows); var want=Q.get('t');
+    if(want){ var one=rows.filter(function(r){return r.test_key===want||r.id===want;})[0]; if(one) return showOne(one,rows.length>1); }
+    if(rows.length===1) return showOne(rows[0],false);
+    var h='<p><a class="back" href="/readings/student/">← Assignments</a></p><div class="box"><div class="lbl">Your tests are back</div>';
+    if(!rows.length) h+='<p>No tests yet.</p>';
+    h+=rows.map(function(r){ return '<div class="test" style="margin:8px 0"><b style="flex:1">'+esc(PT.test(r.test_key).title)+'</b><span>'+PT.fmt(PT.band(r.score,r.max))+' / 4.5</span><a class="btn go" href="?t='+encodeURIComponent(r.test_key)+(Q.get('email')?'&email='+encodeURIComponent(em):'')+'">Open</a></div>'; }).join('')+'</div>';
+    app.innerHTML=h;
+  }).catch(function(e){ app.innerHTML='<div class="box" style="border-color:#b3261e"><b>Can\u2019t reach the server.</b> Try again in a minute.</div><p><a class="back" href="/readings/student/">← Assignments</a></p>'; });
+}
+function showOne(r,many){
+  var soft=r.course==='101';
+  document.title=PT.test(r.test_key).title;
+  var h='<p class="noprint" style="display:flex;gap:8px;flex-wrap:wrap"><a class="back" href="/readings/student/">← Assignments</a>'+(many?'<a class="btn" href="?'+(Q.get('email')?'email='+encodeURIComponent(Q.get('email')):'')+'">All my tests</a>':'')+'</p>'
+   +'<div class="box"><div class="lbl">'+esc(PT.test(r.test_key).title)+'</div><div class="test"><span class="big">'+PT.fmt(PT.band(r.score,r.max))+' / 4.5</span><span>'+PT.fmt(r.score)+' of '+PT.fmt(r.max)+' points</span></div>'
+   +'<div class="next" style="margin-top:8px"><svg width="34" height="28" viewBox="0 0 34 28" aria-hidden="true"><path d="M3 4 C 14 4, 22 10, 26 20" stroke="#1f7a4a" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M18 18 L27 23 L29 13" stroke="#1f7a4a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+   +'<span>Read Mr. Toby\u2019s notes. '+(soft?'✏️ = try this again.':'✗ = fix this.')+' Tap 🔊 to listen, 🌐 to translate.</span></div></div>'
+   +PT.pagesHTML(r,'student',{soft:soft,speak:true,total:true});
+  app.innerHTML=h;
+  [].forEach.call(app.querySelectorAll('.ptnote'),function(el){ var t=el.querySelector('.pttext').innerText;
+    var sp=el.querySelector('.ptspk'); if(sp) sp.onclick=function(){ try{ speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(t.replace(/\bI\b/g,'eye')); u.lang='en-US'; u.rate=.9; speechSynthesis.speak(u); }catch(e){} };
+    var tr=el.querySelector('.pttr'); if(tr) tr.onclick=function(){ var L=lang(); var out=el.querySelector('.pttrout'); if(!L){ out.textContent='Choose your language on Assignments first.'; return; }
+      out.textContent='…'; fetch('https://script.google.com/macros/s/AKfycbwbFr3oopIITlxKDhI5wGhEZdomWc3tmB5ZSK6NpBVisPAz-CMA4uKiruXDkCEU3T0Q/exec?action=translate&idiom='+encodeURIComponent(t)+'&meaning='+encodeURIComponent(t)+'&lang='+encodeURIComponent(L))
+        .then(function(x){return x.json();}).then(function(j){ var tt=j&&j.translation; out.textContent=(tt&&(tt.equiv||tt.meaning))||'(no translation)'; }).catch(function(){ out.textContent='(translation not available)'; }); };
+  });
+}
+</script>
+</body>
+</html>
