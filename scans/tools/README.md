@@ -52,3 +52,9 @@ Questions later ("errors for Bao", "errors period 1", "errors ELD 103"): ask Tob
 - Paper Reel test = pages 1 (story) – 3. Points: mem 3, find 3×2, order 5, cmp (cells minus pre-filled), write 4.
   Accept a different ¶ when it really supports the answer (Reel 5 Q2 ¶1 "hallway is very loud" is fine).
 - Order: grade slot by slot like the digital final; say in the note that 1 = what happens first.
+
+## Importing without Toby (since Dec 16): Claude's workspace can reach Supabase
+`python3 scans/tools/import.py <batch>-results.json <batch>-sorted.pdf` renders, uploads and upserts,
+matching names to `students` (one row per canonical username via student_aliases). Rows go in with
+`shared=false`; Toby shares them after review. Unmatched/guessed names show on the Confirm names tab.
+Students with two accounts (e.g. Eliezer Mendez) need Toby's pick.
