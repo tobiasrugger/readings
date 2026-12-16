@@ -39,3 +39,16 @@ the student fills, "write" EP.wpts (4 for reels). Score shown on the gradebook's
 
 Questions later ("errors for Bao", "errors period 1", "errors ELD 103"): ask Toby for the
 **All results for Claude** file from the Import tab (it carries his edits) and answer from it.
+
+## Notes from the first batch (Dec 16, phone photos, Genius Scan)
+- Blank backs are left out (not in any student's `src`). Landscape photos need `rotate` 90 or 270 —
+  check every page upright before building.
+- A page with no name and no period (e.g. TYM page 5) goes with the same student's pages before/after it
+  in the scan when the handwriting matches; add a `flags` line saying so.
+- Paper TYM test = pages 4–6 (pages 1–3 are the reference sheet, not handed in). Points: mem 7×1,
+  find 4×2 (1 for the ¶, 1 for the answer), order 5, cmp 10 (2 boxes pre-filled), write 6 → 36.
+  ¶ keys (reference sheet numbering): Q1 wash your face ¶6 (¶3, ¶4 also say it) · Q2 blue suede shoes ¶7 ·
+  Q3 ¶8 (¶9 also) · Q4 ¶12. Order key: strap 1, drags home 2, washes face 3, dinner 4, ten dollars 5.
+- Paper Reel test = pages 1 (story) – 3. Points: mem 3, find 3×2, order 5, cmp (cells minus pre-filled), write 4.
+  Accept a different ¶ when it really supports the answer (Reel 5 Q2 ¶1 "hallway is very loud" is fine).
+- Order: grade slot by slot like the digital final; say in the note that 1 = what happens first.
