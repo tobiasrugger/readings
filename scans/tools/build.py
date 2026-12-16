@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """scans/tools/build.py — turn Claude's grading into the two files Toby imports (T-605).
 
-  python3 build.py grading.json roster.json out_dir/
+  python3 build.py grading.json out_dir/ [roster.json]   (roster optional — the dashboard matches names itself)
 
 grading.json (written by Claude while reading the scans):
   {"batch": "2026-12-17a",
@@ -27,9 +27,9 @@ from pypdf import PdfReader, PdfWriter
 
 ORDER = ['reel1', 'reel2', 'reel3', 'reel4', 'reel5', 'landlady', 'tym']
 
-def main(gpath, rpath, out):
+def main(gpath, out, rpath=None):
     g = json.load(open(gpath))
-    roster = {s['username']: s for s in json.load(open(rpath))['students']}
+    roster = {s['username']: s for s in json.load(open(rpath))['students']} if rpath else {}
     readers = {k: PdfReader(v) for k, v in g['sources'].items()}
     studs = g['students']
     for s in studs:
@@ -42,10 +42,10 @@ def main(gpath, rpath, out):
             s.setdefault('flags', []).append('period guessed')
     def key(s):
         r = roster.get(s.get('username') or '')
-        return (0 if r else 1, str(s.get('course', '')),
+        return (str(s.get('course', '')),
                 ORDER.index(s['test_key']) if s['test_key'] in ORDER else 99,
                 int(s.get('period') or 9) if str(s.get('period') or '').isdigit() else 9,
-                (r or {}).get('roster_order') or 999, s.get('name_read') or '')
+                (r or {}).get('roster_order') or 999, (s.get('name_read') or '').split()[-1:] , s.get('name_read') or '')
     studs.sort(key=key)
     w = PdfWriter(); n = 0
     for s in studs:

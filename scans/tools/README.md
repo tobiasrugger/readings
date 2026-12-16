@@ -1,8 +1,10 @@
 # Scanned paper tests — how Claude grades a batch (T-605, Dec 2026)
 
-Toby scans students' paper tests (any order, double-sided) and uploads the PDF(s) plus the
-**Roster for Claude** file from https://tobiasrugger.github.io/readings/scans/dashboard.html
-(Import tab, password galileo2026). Claude returns two files; Toby imports both on that tab.
+Toby scans students' paper tests (any order, double-sided; phone photos also fine — turn them into
+one PDF first) and uploads them. No roster file needed: write `name_read` (+ period if written) and the
+Import step matches names against the Supabase roster itself; unclear ones land on Confirm names.
+(Optional: the **Roster for Claude** file from https://tobiasrugger.github.io/readings/scans/dashboard.html
+(Import tab, password galileo2026, lets Claude fill `username` itself.) Claude returns two files; Toby imports both on that tab.
 
 Tests, in Toby's order: ELD 101 `reel1`…`reel5` (one Story Reel episode each, printed from
 finals/reel/?print=1, key at finals/reel/?key=1, data finals/reel/data.js `FINALS.ep0N`),
@@ -32,7 +34,7 @@ the student fills, "write" EP.wpts (4 for reels). Score shown on the gradebook's
 6. `notes`: one short note per wrong or partial answer saying what to do differently,
    placed beside it: `{page:0, x:0.62, y:0.30, text:"Past tense: find → found.", by:"claude"}`.
    Plain words for ELD 101. Never say "Language Launch".
-7. Write grading.json and run `python3 build.py grading.json roster.json out/`.
+7. Write grading.json and run `python3 build.py grading.json out/ [roster.json]`.
    Send Toby `<batch>-sorted.pdf` and `<batch>-results.json`, plus a short list of flags.
 
 Questions later ("errors for Bao", "errors period 1", "errors ELD 103"): ask Toby for the

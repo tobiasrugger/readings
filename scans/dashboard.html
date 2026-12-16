@@ -162,6 +162,20 @@ function vImport(){
   $('dlres').onclick=function(){ dl('scans-results-'+today()+'.json',JSON.stringify({made:new Date().toISOString(),rows:ROWS.map(function(r){var o=Object.assign({},r);delete o.pages;return o;})},null,1)); };
   $('fgo').onclick=doImport;
 }
+/* match a name as written on paper to the roster Supabase already has (no roster file needed) */
+function fold(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim(); }
+function lev(a,b){ var m=[],i,j; for(i=0;i<=a.length;i++){m[i]=[i];} for(j=0;j<=b.length;j++)m[0][j]=j;
+  for(i=1;i<=a.length;i++)for(j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return m[a.length][b.length]; }
+function tokScore(t,w){ if(!t||!w) return 0; if(t===w) return 1; if(w.indexOf(t)===0&&t.length>=3) return .8; var d=lev(t,w); return d<=1&&t.length>3?.75:d<=2&&t.length>5?.55:0; }
+function matchName(read,period,course){ var toks=fold(read).split(' ').filter(Boolean); if(!toks.length) return {};
+  var best=[], top=0;
+  ROSTER_LIST.forEach(function(s){ if(course&&s.course&&s.course!==course) return;
+    var words=fold(s.first+' '+s.last).split(' ').concat([s.username]); var sc=0;
+    toks.forEach(function(t){ var b=0; words.forEach(function(w){ b=Math.max(b,tokScore(t,w)); }); sc+=b; });
+    sc=sc/Math.max(toks.length,1); if(period&&String(s.period)===String(period)) sc+=.15;
+    if(sc>top+.001){ top=sc; best=[s]; } else if(Math.abs(sc-top)<=.001) best.push(s); });
+  if(top<.5||best.length!==1) return {};
+  return {u:best[0].username,sure:top>=.95}; }
 function today(){ return new Date().toISOString().slice(0,10); }
 function dl(name,text){ var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'application/json'})); a.download=name; a.click(); }
 function loadPdfJs(){ if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -188,7 +202,7 @@ function doImport(){
         return pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise.then(function(){ return new Promise(function(ok){ c.toBlob(ok,'image/jpeg',0.8); }); });
       }).then(function(blob){ var path=token+'/'+PT.rid(16)+'.jpg'; pathOf[pn]=path; return PT.upload(path,blob); }).then(next); }
     return next().then(function(){
-      var rows=todo.map(function(s){ var u=s.username||''; var ro=ROSTER[u];
+      var rows=todo.map(function(s){ var u=s.username&&ROSTER[s.username]?s.username:''; if(!u){ var mt=matchName(s.name_read,s.period,s.course||PT.test(s.test_key).course); if(mt.u){ u=mt.u; if(!mt.sure) s.name_conf='guess'; } else s.name_conf='guess'; } var ro=ROSTER[u];
         return {id:R.batch+'-'+s.pages[0],username:u,email:ro?ro.email:(s.email||null),name:ro?ro.name:(s.name_read||'(no name)'),period:String(s.period||(ro&&ro.period)||''),
           course:s.course||PT.test(s.test_key).course,test_key:s.test_key,batch:R.batch,pages:s.pages.map(function(p){return {path:pathOf[p],pdf_page:p};}),
           items:s.items||[],notes:(s.notes||[]).map(function(n){ if(!n.id) n.id=PT.rid(8); return n; }),score:s.score,max:s.max,
