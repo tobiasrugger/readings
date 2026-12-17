@@ -1,6 +1,7 @@
 /* penthouse/content.js — T-600 (Dec 2026). Act 1, opening slice: start + 4 scenes.
    Tokens: {NAME} player name · {S}/{s} she/he/they · {o} her/him/them · {p} her/his/their · {is} is/are · {was} was/were · {works} works/work · {has} has/have
-   Step kinds: say = talk (tap → popup to record for +1; speak first → +2) · do = an action (no popup) · all = tap every choice once.
+   Step kinds (T-607 adds order + listen): order = do the jobs in the order the text says · listen = hear a talk in parts, then answer (words go to the Heard notebook)
+   say = talk (tap → popup to record for +1; speak first → +2) · do = an action (no popup) · all = tap every choice once.
    fx: friendship change for the person you talk to. clue: adds a line to your clue notebook (optional, never scored). */
 window.PH={
  slug:'penthouse', unit:'game-penthouse', TABLE:'eld103_donow', trSlug:'penthouse',
@@ -9,11 +10,14 @@ window.PH={
        f:{S:'She',s:'she',o:'her',p:'her',is:'is',was:'was',works:'works',has:'has'},
        n:{S:'They',s:'they',o:'them',p:'their',is:'are',was:'were',works:'work',has:'have'}},
  PEOPLE:{leo:'Leo',alex:'Alex',dee:'Dee'},
+ NAMES:{nb:'Neighbors',you:'You'},
  DIRS:{
   start:'Welcome to The Penthouse! Type your name. Then choose who Alex is.',
   speak:'Next: say your answer out loud. Tap the microphone.',
   next:'Next: tap the green button to go on.',
-  all:'Next: do all three jobs. Tap each green button.',
+  all:'Next: do the jobs in Alex\'s order. Tap the green buttons.',
+  listen:'Next: listen to the neighbors. Tap Listen more.',
+  question:'Next: answer the question.',
   rec:'Want +1 more? Read it into the microphone.',
   done:'You finished this part.'
  },
@@ -37,9 +41,16 @@ window.PH={
     {who:'leo',line:'Here is the lobby. Have a good day!',kind:'say',ch:[
      {t:'You too! See you later!',fx:1,note:'Friendly',r:'Bye!'},
      {t:'Bye, Leo! Have a good night.',fx:1,note:'Very friendly',r:'You too, {NAME}!'},
-     {t:'Bye.',fx:0,note:'OK',r:'(Leo smiles and leaves.)'}]}],
+     {t:'Bye.',fx:0,note:'OK',r:'(Leo smiles and leaves.)'}]},
+    {who:'nb',kind:'listen',art:'lobby',pre:['The door opens. Leo walks outside very fast.','You walk through the lobby. Two neighbors are talking at the mailboxes. Listen!'],
+     line:'Listen to the neighbors.',
+     parts:[['m','Did you see the guy from the penthouse?'],['w','Leo? He never has visitors. Never.'],['m','Well, now he talks to everybody. Strange!']],
+     q:'What does the woman say about Leo?',
+     ch:[{t:'He never has visitors.',ok:1},{t:'He has a new dog.'},{t:'He is moving away.'}],
+     hint:'Listen to part 2 again. The woman talks in part 2.',
+     clue:'A neighbor says Leo never has visitors.'}],
    hs:{phbtn:{label:'the elevator buttons',s:['There is a small red stain on the L button.','Leo pressed that button with his bandaged hand.','Is that… paint?'],clue:'There is a red stain on the L (lobby) button. Leo pressed it.'}},
-   end:['The door opens. Leo walks outside very fast.','Tap the elevator buttons if you want to look closer. Then go to class.']},
+   end:['You go outside to class.','Want to look closer? Tap the elevator buttons in the picture.']},
   {id:'apt',name:'Texting Alex',art:'apt',
    narr:['After class, you go home. Alex is at work. {S} {works} at a hospital.','Your phone buzzes. It is a text from Alex.'],
    steps:[
@@ -51,7 +62,7 @@ window.PH={
      {t:'Sure! No problem.',fx:1,note:'Alex is happy',r:'Thank you! You are the best.'},
      {t:'OK, but you cook dinner!',fx:1,note:'Alex laughs',r:'Deal! Ha ha.'},
      {t:'Ugh. Fine.',fx:0,note:'Not very nice',r:'Thanks… I think?'}]},
-    {who:'you',line:'Clean the kitchen. Do all three jobs.',kind:'all',ch:[
+    {who:'alex',phone:true,line:'First, wash the dishes. Then, take out the trash. Last, sweep the floor.',kind:'order',hint:'Read Alex\'s text again. What is first?',ch:[
      {t:'Wash the dishes.',act:'Do this',r:'The dishes are clean.'},
      {t:'Take out the trash.',act:'Do this',r:'The trash is outside.'},
      {t:'Sweep the floor.',act:'Do this',r:'The floor is clean.'}],r:'The kitchen is clean! You send Alex a picture.'},
