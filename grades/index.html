@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>Semester grades — one class at a time</title>
+<script src="/readings/icon.js" data-teacher></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<!-- T-608 (Dec 17 2026): semester grades, one period at a time, only the
+     assignments Mr. Toby ticks. Same data and same 0–4.5 bands as
+     /readings/gradebook/ (which stays the Synergy-entry page, untouched).
+     Picks saved in gal_settings key grades_pick. Duplicate names: same
+     roster_merge RPC as the gradebook's Edit → Merge. -->
+<style>
+:root{--ink:#16202c;--muted:#5a6573;--line:#1b2633;--bg:#f4f1ea;--card:#fff;--gold:#b88400}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:16px}
+button{font-family:inherit;cursor:pointer}
+#gate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+#gate .box{background:#fff;border:2px solid var(--line);border-radius:14px;padding:24px;box-shadow:0 4px 0 #0002;text-align:center}
+#gate input{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:8px}
+#app{display:none;max-width:1400px;margin:0 auto;padding:12px 16px 60px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.back{background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px 12px;font-weight:800;text-decoration:none;color:var(--ink)}
+h1{font-size:1.5rem;margin:6px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tab{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 14px;font-weight:900;font-size:1.05rem;text-decoration:none;color:var(--ink)}
+.tab small{display:block;font-size:.7rem;font-weight:700;color:var(--muted)}
+.tab.on{background:#1d4f91;color:#fff}.tab.on small{color:#dfe8f5}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;box-shadow:0 3px 0 #0002;padding:12px 14px;margin:12px 0}
+.lbl{font-size:.78rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:2px solid var(--line);background:#fff;border-radius:9px;padding:5px 11px;font-weight:800}
+.btn.pri{background:#1f6f3a;color:#fff}
+.btn.small{padding:3px 8px;font-size:.85rem}
+.dups{border-color:#8a5a00;background:#fff8e1}
+.dup{border:2px solid #8a5a00;border-radius:10px;background:#fff;padding:8px 10px;margin:8px 0}
+.dup b{font-size:1.05rem}
+.dup code{display:block;background:#1b2633;color:#e9f1ff;border-radius:6px;padding:6px 8px;margin-top:6px;font-size:.82rem;white-space:pre-wrap;user-select:all}
+.picks{display:none}
+.picks.open{display:block}
+.grp{margin:8px 0}
+.grp .gh{font-weight:900;font-size:.85rem;color:#fff;border-radius:6px;padding:2px 8px;display:inline-block;margin-bottom:4px}
+.pick{display:inline-flex;align-items:center;gap:5px;border:2px solid #c9ced6;border-radius:8px;padding:3px 8px;margin:3px;background:#fff;font-size:.9rem}
+.pick.on{border-color:var(--line);background:#e7f3ea;font-weight:800}
+.pick small{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid var(--line);border-radius:999px;padding:2px 10px;font-weight:800;font-size:.88rem;background:#fff}
+.tablewrap{overflow:auto;border:2px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 3px 0 #0002;max-height:78vh}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+th,td{border-bottom:1px solid #d6dae0;border-right:1px solid #e3e6ea;padding:6px 8px;text-align:center}
+thead th{position:sticky;top:0;background:#1b2633;color:#fff;font-size:.8rem;font-weight:800;vertical-align:bottom;max-width:118px;line-height:1.15;z-index:2}
+thead th .ty{display:block;font-size:.62rem;font-weight:900;letter-spacing:.05em;border-radius:4px;padding:1px 4px;margin-bottom:3px}
+th.nm,td.nm{position:sticky;left:0;background:#fff;text-align:left;z-index:1;min-width:210px;border-right:2px solid var(--line)}
+thead th.nm{z-index:3;background:#1b2633}
+td.nm{font-weight:800}
+td.nm small{display:block;font-weight:600;color:var(--muted);font-size:.75rem}
+td.num{font-weight:900;font-size:1.15rem;min-width:54px}
+tbody tr:nth-child(even) td{background-color:#fafbfc}
+tbody tr:nth-child(even) td.nm{background:#fafbfc}
+tbody tr:hover td{background:#eef4ff!important}
+.g45{background:#ffe9a6!important;color:#6b4c00}
+.g4{background:#cdebd5!important;color:#0d4a22}
+.g3{background:#e4f3e7!important;color:#1f5a2f}
+.g2{background:#fff3c4!important;color:#6b5300}
+.g1{background:#ffdcc2!important;color:#7a3300}
+.g0{background:#ffd0d0!important;color:#7a0d0d}
+.miss{color:#b3261e;font-weight:900;font-size:1rem}
+.miss::after{content:'—'}
+td.avg,th.avg{border-left:3px solid var(--line)}
+td.avg{font-size:1.3rem;font-weight:900;min-width:70px}
+td.mc{font-weight:900;color:#b3261e}
+tr.ta td{opacity:.45}
+tr.ta td.nm small::after{content:' · TA — no work needed'}
+.hint{color:var(--muted);font-size:.88rem}
+.legend span{display:inline-block;border:1px solid #0003;border-radius:6px;padding:1px 8px;margin-right:4px;font-weight:900}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1b2633;color:#fff;padding:8px 14px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;font-weight:800}
+#toast.on{opacity:1}#toast.bad{background:#b3261e}
+.links a{font-weight:800;color:#1d4f91}
+@media print{
+  .top,.tabs,.noprint,#toast{display:none!important}
+  body{background:#fff}.tablewrap{max-height:none;overflow:visible;box-shadow:none}
+  thead th{position:static}th.nm,td.nm{position:static}
+}
+</style>
+</head>
+<body>
+<div id="gate"><div class="box">
+  <h2 style="margin-top:0">🍎 Semester grades</h2>
+  <input id="pw" type="password" placeholder="password" autofocus> <button id="go" class="btn pri">Open</button>
+  <div id="pwmsg" style="color:#b3261e;margin-top:6px"></div>
+</div></div>
+
+<div id="app">
+  <div class="top">
+    <a class="back" href="/readings/dashboards/">← All dashboards</a>
+    <h1>Semester grades <span id="ptitle" style="color:#1d4f91"></span></h1>
+    <span class="hint" id="loaded"></span>
+  </div>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="card noprint">
+    <div class="lbl">Assignments in this grade</div>
+    <div class="chips" id="chosen"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="edit">✎ Choose assignments</button>
+      <button class="btn" id="copyCourse">Use these picks for every <span id="cname">same-course</span> period</button>
+      <label class="hint"><input type="checkbox" id="blank0" checked> Blank counts as 0 in the average</label>
+    </div>
+    <div class="picks" id="picks"></div>
+  </div>
+
+  <div class="card dups noprint" id="dupcard" style="display:none">
+    <div class="lbl">⚠ Possible duplicate names in this class</div>
+    <div class="hint">One student signed in two ways, so their work is split over two rows. For each pair, press <b>Keep</b> on the row with the <b>Synergy name</b> (the one with a roster number). The other row's work moves into it and the extra row goes. If a button fails, paste the SQL under it into Supabase → SQL editor → Run, then press Reload here.</div>
+    <div id="dups"></div>
+  </div>
+
+  <div class="row noprint" style="margin:8px 0">
+    <button class="btn pri" id="copyAvg">📋 Copy name + average (roster order)</button>
+    <button class="btn" id="print">🖨️ Print this class</button>
+    <button class="btn" id="reload">↻ Reload</button>
+    <span class="legend hint">0–4.5 scale: <span class="g45">4.5</span><span class="g4">4</span><span class="g3">3</span><span class="g2">2</span><span class="g1">1</span><span class="g0">0</span> <span style="border:none"><span class="miss"></span> = not done</span></span>
+  </div>
+
+  <div class="tablewrap"><table id="grid"></table></div>
+
+  <div class="card links noprint">
+    <div class="lbl">A link for each class (bookmark these)</div>
+    <div id="links" class="row"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+var SUPA_URL='https://lhmwtfyceilgndpygivj.supabase.co';
+var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxobXd0ZnljZWlsZ25kcHlnaXZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMzk5MDIsImV4cCI6MjA5MTcxNTkwMn0.0uIXyctHMfTN4doWYn2JJ260swD5b-t0T-oDMSIPtBU';
+var PASS='galileo2026';
+var QS=new URLSearchParams(location.search), DEMO=QS.get('demo')==='1';
+function H(x){var h={apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'};if(x)for(var k in x)h[k]=x[k];return h;}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function toast(t,bad){var s=document.getElementById('toast');s.textContent=t;s.classList.toggle('bad',!!bad);s.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(function(){s.classList.remove('on');},bad?6000:2200);}
+function getAll(path){var out=[],from=0,step=1000;
+  function next(){return fetch(SUPA_URL+'/rest/v1/'+path,{headers:H({Range:from+'-'+(from+step-1),'Range-Unit':'items'})})
+    .then(function(r){if(!r.ok)throw new Error(path.split('?')[0]+' '+r.status);return r.json();})
+    .then(function(rows){out=out.concat(rows);if(rows.length===step){from+=step;return next();}return out;});}
+  return next();}
+
+/* same rules as /readings/gradebook/ */
+var ALIAS={};
+function galKey(e){return String(e==null?'':e).trim().toLowerCase().split('@')[0].replace(/\s+/g,'');}
+function canon(e){var k=galKey(e),n=0;while(ALIAS[k]&&n++<5)k=ALIAS[k];return k;}
+var BANDS=[[95,4.5],[76,4],[56,3],[36,2],[15,1],[0,0]];
+function band(p){if(p==null)return null;p=Math.round(p);for(var i=0;i<BANDS.length;i++)if(p>=BANDS[i][0])return BANDS[i][1];return 0;}
+function bandCls(b){return b==null?'':b>=4.5?'g45':b>=4?'g4':b>=3?'g3':b>=2?'g2':b>=1?'g1':'g0';}
+var COL_TYPES=[
+  {key:'test',label:'TEST',bg:'#8b1a1a',re:/^reel-test\/[^\/]+-test$|^landlady\/test(?!.*practice)|(^|[\/-])test$/},
+  {key:'mine',label:'MY COLUMN',bg:'#b88400',re:/^myc:/},
+  {key:'practice',label:'TEST PRACTICE',bg:'#d0504a',re:/^reel-test\/|^landlady\/test.*practice/},
+  {key:'basics',label:'Basics',bg:'#c2570c',re:/^basics(\/|$)/},
+  {key:'reel',label:'Story Reel',bg:'#1f6f3a',re:/^reel(-v2)?(\/|$)/},
+  {key:'launch',label:'Launch Plus',bg:'#1d4f91',re:/^launch-plus(\/|$)/},
+  {key:'vocab',label:'Vocab',bg:'#5b2a86',re:/^vocab(\/|$)/},
+  {key:'news',label:'News',bg:'#0f6b6b',re:/^news(\/|$)/},
+  {key:'story103',label:'ELD 103 stories',bg:'#1b2a4a',re:/^(landlady|landlady-easy|landlady-hard|telltale|monkeyspaw|omelas|write|thank-you-maam|tyma|maam)(\/|$)/},
+  {key:'games',label:'Games',bg:'#6b4423',re:/^games(\/|$)/},
+  {key:'donow',label:'Do Now',bg:'#8a2a5c',re:/^donow(\/|$)/},
+  {key:'other',label:'Other',bg:'#5c6670',re:/./}];
+function colType(s){s=String(s||'');for(var i=0;i<COL_TYPES.length;i++)if(COL_TYPES[i].re.test(s))return COL_TYPES[i];}
+/* Jiahao Ma + Hager Mohamed (P5) are TAs even if their row isn't tagged */
+var TA_NAMES=['jiahao ma','hager mohamed'];
+
+var S={}, BEST={}, ACT={}, MYC={cols:[],marks:{}}, PICK={periods:{}}, PICK_OK=false, ATT={};
+var PER=QS.get('p')||'';
+
+function gate(){
+  if(sessionStorage.getItem('gb_ok')==='1'||DEMO){openApp();return;}
+  document.getElementById('go').onclick=function(){
+    if(document.getElementById('pw').value===PASS){sessionStorage.setItem('gb_ok','1');openApp();}
+    else document.getElementById('pwmsg').textContent='Not it.';};
+  document.getElementById('pw').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('go').click();});
+}
+function openApp(){document.getElementById('gate').style.display='none';document.getElementById('app').style.display='block';load();}
+
+function load(){
+  toast('Loading…');
+  var p=DEMO?Promise.resolve(demoData()):Promise.all([
+    getAll('students?select=email,first_name,last_name,period,roster_order,course,kind'),
+    getAll('gradebook_best?select=email,slug,title,course,score,max_score,pct,attempts,last_at'),
+    getAll('activities?select=slug,title,course').catch(function(){return [];}),
+    getAll('student_aliases?select=alias_email,email').catch(function(){return [];}),
+    getAll('gal_settings?key=in.(gradebook_t459,gradebook_mycols,grades_pick)&select=key,value')
+  ]);
+  p.then(function(r){
+    var set={}; (r[4]||[]).forEach(function(x){set[x.key]=x.value;});
+    ALIAS={};
+    (r[3]||[]).forEach(function(a){var f=galKey(a.alias_email),t=galKey(a.email);if(f&&t&&f!==t)ALIAS[f]=t;});
+    var t459=set.gradebook_t459||{}, known=(t459.known||[]).map(String);
+    Object.keys(t459.auto||{}).forEach(function(f){if(known.indexOf(f)<0&&!ALIAS[f])ALIAS[f]=t459.auto[f];});
+    MYC=set.gradebook_mycols||{cols:[],marks:{}}; if(!Array.isArray(MYC.cols))MYC.cols=[]; MYC.marks=MYC.marks||{};
+    PICK=set.grades_pick||{periods:{}}; PICK.periods=PICK.periods||{}; PICK_OK=true;
+    ACT={}; (r[2]||[]).forEach(function(a){ACT[a.slug]=a;});
+    /* students, folded by username (gradebook rule). Keep the raw rows too:
+       duplicate-name pairs are found among the folded students. */
+    S={}; ATT={};
+    (r[0]||[]).forEach(function(s){
+      var k=canon(s.email); if(!k)return;
+      var own=galKey(s.email)===k, cur=S[k]||(S[k]={key:k,mail:''});
+      ['first_name','last_name','period','roster_order','course','kind'].forEach(function(f){
+        if(s[f]!=null&&s[f]!==''&&(own||cur[f]==null||cur[f]===''))cur[f]=s[f];});
+      var raw=String(s.email||'').trim().toLowerCase();
+      if(!cur.mail||(own&&raw.indexOf('@s.sfusd.edu')>0))cur.mail=raw;
+    });
+    BEST={};
+    (r[1]||[]).forEach(function(c){
+      var k=canon(c.email); if(!k)return;
+      if(!S[k])S[k]={key:k,mail:String(c.email||'').toLowerCase()};
+      ATT[k]=(ATT[k]||0)+(+c.attempts||1);
+      var id=k+'|'+c.slug, old=BEST[id];
+      if(!old||(+c.pct||0)>(+old.pct||0))BEST[id]=c;
+      if(!ACT[c.slug])ACT[c.slug]={slug:c.slug,title:c.title,course:c.course};
+      else if(!ACT[c.slug].title&&c.title)ACT[c.slug].title=c.title;
+    });
+    Object.keys(S).forEach(function(k){var s=S[k];
+      var nm=(String(s.first_name||'')+' '+String(s.last_name||'')).toLowerCase().trim();
+      if(TA_NAMES.indexOf(nm)>=0)s.kind='ta';});
+    if(!PER)PER=busiestPeriod();
+    document.getElementById('loaded').textContent=DEMO?'DEMO — made-up students':'';
+    render(); toast('Loaded');
+  }).catch(function(e){toast('Load failed: '+e.message+' — press Reload',true);});
+}
+function busiestPeriod(){return '';}
+function studentsIn(per){return Object.keys(S).map(function(k){return S[k];}).filter(function(s){
+  return String(s.period==null?'':s.period)===String(per)&&!/^(test|teacher)$/.test(String(s.kind||''));});}
+function name(s){return (s.last_name||s.first_name)?((s.last_name||'')+(s.last_name&&s.first_name?', ':'')+(s.first_name||'')):s.key;}
+function courseOf(per){var n={};studentsIn(per).forEach(function(s){if(s.course)n[s.course]=(n[s.course]||0)+1;});
+  var best='',m=0;for(var c in n)if(n[c]>m){m=n[c];best=c;}return best;}
+function sortRoster(list){return list.sort(function(a,b){var ra=a.roster_order==null?9999:+a.roster_order,rb=b.roster_order==null?9999:+b.roster_order;
+  if(ra!==rb)return ra-rb;return name(a).localeCompare(name(b));});}
+
+/* ---- candidate columns for a period: anything a student here has a score in,
+   plus Mr. Toby's own columns (gradebook "+ My column") for this period ---- */
+function candidates(per){
+  var keys={},out=[];studentsIn(per).forEach(function(s){keys[s.key]=1;});
+  var seen={};
+  Object.keys(BEST).forEach(function(id){var i=id.indexOf('|'),k=id.slice(0,i),sl=id.slice(i+1);
+    if(keys[k]&&!seen[sl]){seen[sl]=1;out.push(sl);}});
+  MYC.cols.forEach(function(c){if(c.period==='all'||String(c.period)===String(per))out.push('myc:'+c.id);});
+  return out;
+}
+function colTitle(sl){
+  if(/^myc:/.test(sl)){var id=sl.slice(4),c=MYC.cols.filter(function(x){return x.id===id;})[0];return c?c.title:'(deleted column)';}
+  var a=ACT[sl];return (a&&a.title)||sl;}
+function defaultPicks(per){return candidates(per).filter(function(sl){var t=colType(sl).key;return t==='test'||t==='mine';});}
+function picksFor(per){var p=PICK.periods[String(per)];return Array.isArray(p)?p.filter(function(sl){return candidates(per).indexOf(sl)>=0;}):defaultPicks(per);}
+function savePicks(){
+  if(DEMO){toast('Demo: not saved');return;}
+  if(!PICK_OK){toast('Picks did not load — not saving. Press Reload.',true);return;}
+  fetch(SUPA_URL+'/rest/v1/gal_settings?on_conflict=key',{method:'POST',headers:H({Prefer:'resolution=merge-duplicates,return=minimal'}),
+    body:JSON.stringify({key:'grades_pick',value:PICK})})
+  .then(function(r){if(!r.ok)throw r.status;toast('Saved');}).catch(function(e){toast('Could not save picks ('+e+')',true);});
+}
+
+/* ---- one cell's 0–4.5 value ---- */
+function cellVal(s,sl){
+  if(/^myc:/.test(sl)){var m=((MYC.marks[sl.slice(4)]||{})[s.key])||{};var g=String(m.g||'').trim();if(!g)return null;
+    var t=g.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    if(t){var a=+t[1],b=+t[2];if(!(b>0))return null;return (b===4.5||b===4)?Math.min(4.5,a):band(100*a/b);}
+    var n=parseFloat(g);if(isNaN(n))return null;return (/%/.test(g)||n>4.5)?band(n):n;}
+  var c=BEST[s.key+'|'+sl];if(!c)return null;
+  if(c.pct==null)return 4;            // done, no score (a grey tick in the gradebook)
+  return band(+c.pct);
+}
+
+/* ---- duplicate names ---- */
+function toks(s){return String((s.first_name||'')+' '+(s.last_name||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
+function similar(a,b){
+  var A=toks(a),B=toks(b);if(!A.length||!B.length)return false;
+  if(A.slice().sort().join(' ')===B.slice().sort().join(' '))return true;
+  var la=String(a.last_name||'').toLowerCase().trim(),lb=String(b.last_name||'').toLowerCase().trim();
+  var fa=String(a.first_name||'').toLowerCase().trim(),fb=String(b.first_name||'').toLowerCase().trim();
+  if(la&&la===lb&&fa&&fb&&(fa.indexOf(fb)===0||fb.indexOf(fa)===0))return true;
+  if(fa&&fa===fb&&la&&lb&&(la.indexOf(lb)===0||lb.indexOf(la)===0))return true;
+  var sa=A.join(' '),sb=B.join(' ');var small=A.length<B.length?A:B,big=A.length<B.length?B:A;
+  return small.length>=2&&small.every(function(t){return big.indexOf(t)>=0;});
+}
+function dupPairs(per){
+  var here=studentsIn(per), loose=Object.keys(S).map(function(k){return S[k];}).filter(function(s){return s.period==null||s.period==='';});
+  var pool=here.concat(loose),out=[];
+  for(var i=0;i<here.length;i++)for(var j=0;j<pool.length;j++){
+    var a=here[i],b=pool[j];if(a.key===b.key)continue;
+    if(j<here.length&&j<=i)continue;
+    if(similar(a,b))out.push([a,b]);}
+  return out;
+}
+function keepFirst(a,b){ // the roster row (has roster_order) is the one to keep
+  var ra=a.roster_order!=null&&a.roster_order!=='',rb=b.roster_order!=null&&b.roster_order!=='';
+  if(ra!==rb)return ra?[a,b]:[b,a];return (ATT[a.key]||0)>=(ATT[b.key]||0)?[a,b]:[b,a];}
+function mergeSQL(keep,drop){return "select roster_merge('"+keep.mail.replace(/'/g,"''")+"', '"+drop.mail.replace(/'/g,"''")+"');";}
+function doMerge(keepKey,dropKey){
+  var k=S[keepKey],d=S[dropKey];
+  if(!confirm('Keep '+name(k)+' ('+k.mail+') and move '+name(d)+' ('+d.mail+') into it?\n\nThe extra row goes. This cannot be undone here.'))return;
+  if(DEMO){toast('Demo: no merge');return;}
+  toast('Merging…');
+  fetch(SUPA_URL+'/rest/v1/rpc/roster_merge',{method:'POST',headers:H({}),body:JSON.stringify({p_keep:k.mail,p_drop:d.mail})})
+  .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t.slice(0,80));});toast('Merged. Reloading…');load();})
+  .catch(function(e){toast('Merge failed — paste the SQL instead ('+e.message+')',true);});
+}
+
+/* ---- render ---- */
+var EDIT=false;
+function render(){
+  var pers=['1','2','3','4','5','6','7'].filter(function(p){return studentsIn(p).length;});
+  if(pers.indexOf(PER)<0&&pers.length)PER=pers[0];
+  var base=location.pathname;
+  document.getElementById('tabs').innerHTML=pers.map(function(p){var c=courseOf(p);
+    return '<a class="tab'+(p===PER?' on':'')+'" href="'+base+'?p='+p+(DEMO?'&demo=1':'')+'" data-p="'+p+'">P'+p+'<small>'+(c?'ELD '+esc(c):'')+' · '+studentsIn(p).length+'</small></a>';}).join('');
+  document.getElementById('links').innerHTML=pers.map(function(p){var u=location.origin+base+'?p='+p;
+    return '<a href="'+esc(u)+'">P'+p+' ('+(courseOf(p)?'ELD '+esc(courseOf(p)):'')+')</a>';}).join(' · ');
+  var course=courseOf(PER);
+  document.getElementById('ptitle').textContent='· Period '+PER+(course?' (ELD '+course+')':'');
+  document.getElementById('cname').textContent=course?'ELD '+course:'same-course';
+  var picks=picksFor(PER), saved=Array.isArray(PICK.periods[PER]);
+  document.getElementById('chosen').innerHTML=(picks.length?picks.map(function(sl){var t=colType(sl);
+    return '<span class="chip" style="border-color:'+t.bg+'">'+esc(colTitle(sl))+'</span>';}).join(''):'<span class="hint">None yet — press ✎ Choose assignments.</span>')+
+    (saved?'':' <span class="hint">(suggested: tests + your own columns — tick to change)</span>');
+  renderPicks(); renderDups(); renderGrid(picks);
+}
+function renderPicks(){
+  var el=document.getElementById('picks');el.classList.toggle('open',EDIT);
+  document.getElementById('edit').textContent=EDIT?'✓ Done choosing':'✎ Choose assignments';
+  if(!EDIT){el.innerHTML='';return;}
+  var picks=picksFor(PER),groups={};
+  candidates(PER).forEach(function(sl){var t=colType(sl);(groups[t.key]=groups[t.key]||{t:t,list:[]}).list.push(sl);});
+  var here=studentsIn(PER);
+  el.innerHTML='<div class="row" style="margin-top:8px"><button class="btn small" data-all="1">Tick all</button><button class="btn small" data-all="0">Untick all</button></div>'+
+    COL_TYPES.filter(function(t){return groups[t.key];}).map(function(t){var g=groups[t.key];
+    return '<div class="grp"><span class="gh" style="background:'+t.bg+'">'+esc(t.label)+'</span><br>'+
+      g.list.sort(function(a,b){return colTitle(a).localeCompare(colTitle(b));}).map(function(sl){
+        var n=here.filter(function(s){return cellVal(s,sl)!=null;}).length,on=picks.indexOf(sl)>=0;
+        return '<label class="pick'+(on?' on':'')+'"><input type="checkbox" data-sl="'+esc(sl)+'"'+(on?' checked':'')+'>'+esc(colTitle(sl))+' <small>'+n+'/'+here.length+' done</small></label>';
+      }).join('')+'</div>';}).join('');
+}
+function renderDups(){
+  var pairs=dupPairs(PER),card=document.getElementById('dupcard');
+  card.style.display=pairs.length?'':'none';
+  document.getElementById('dups').innerHTML=pairs.map(function(pr){var kd=keepFirst(pr[0],pr[1]),k=kd[0],d=kd[1];
+    function line(s){return '<b>'+esc(name(s))+'</b> — '+esc(s.mail)+' · '+(s.period?'P'+esc(s.period):'no period')+
+      (s.roster_order!=null&&s.roster_order!==''?' · roster #'+esc(s.roster_order):' · not on roster')+' · '+(ATT[s.key]||0)+' attempts';}
+    return '<div class="dup">'+line(k)+'<br>'+line(d)+
+      '<div class="row" style="margin-top:6px"><button class="btn small pri" data-keep="'+esc(k.key)+'" data-drop="'+esc(d.key)+'">Keep '+esc(name(k))+' (suggested)</button>'+
+      '<button class="btn small" data-keep="'+esc(d.key)+'" data-drop="'+esc(k.key)+'">Keep '+esc(name(d))+'</button>'+
+      '<span class="hint">Not the same person? Leave it.</span></div>'+
+      '<code>'+esc(mergeSQL(k,d))+'</code></div>';}).join('');
+}
+function renderGrid(picks){
+  var rows=sortRoster(studentsIn(PER)), b0=document.getElementById('blank0').checked, DUP={};
+  dupPairs(PER).forEach(function(pr){DUP[pr[0].key]=DUP[pr[1].key]=1;});
+  var h='<thead><tr><th class="nm">Student<br><span style="font-weight:600;font-size:.7rem">roster order</span></th>'+
+    picks.map(function(sl){var t=colType(sl);return '<th title="'+esc(sl)+'"><span class="ty" style="background:'+t.bg+'">'+esc(t.label)+'</span>'+esc(colTitle(sl))+'</th>';}).join('')+
+    '<th class="avg">Average<br>0–4.5</th><th>Not<br>done</th></tr></thead><tbody>';
+  rows.forEach(function(s){
+    var ta=s.kind==='ta',sum=0,n=0,miss=0;
+    var cells=picks.map(function(sl){var v=cellVal(s,sl);
+      if(v==null){if(!ta){miss++;if(b0)n++;}return '<td class="num"><span class="miss"></span></td>';}
+      sum+=v;n++;return '<td class="num '+bandCls(v)+'">'+v+'</td>';}).join('');
+    var avg=(!ta&&n)?sum/n:null; s._avg=avg;
+    h+='<tr'+(ta?' class="ta"':'')+'><td class="nm">'+esc(name(s))+(DUP[s.key]?' <span style="color:#8a5a00" title="Possible duplicate — see the yellow box">⚠ 2 rows?</span>':'')+'<small>'+(s.roster_order!=null&&s.roster_order!==''?'#'+esc(s.roster_order)+' · ':'')+esc(s.mail.split('@')[0])+'</small></td>'+cells+
+      '<td class="avg '+(avg==null?'':bandCls(Math.floor(avg)))+'">'+(avg==null?'':avg.toFixed(1))+'</td><td class="mc">'+(miss||'')+'</td></tr>';
+  });
+  if(!rows.length)h+='<tr><td class="nm">No students in this period.</td></tr>';
+  document.getElementById('grid').innerHTML=h+'</tbody>';
+}
+
+document.addEventListener('click',function(e){
+  var t=e.target;
+  var tab=t.closest('a.tab');if(tab&&!e.metaKey&&!e.ctrlKey){e.preventDefault();PER=tab.dataset.p;history.replaceState(null,'',tab.getAttribute('href'));EDIT=false;render();return;}
+  if(t.id==='edit'){EDIT=!EDIT;render();return;}
+  if(t.id==='reload'){load();return;}
+  if(t.id==='print'){window.print();return;}
+  if(t.dataset&&t.dataset.all!=null){PICK.periods[PER]=t.dataset.all==='1'?candidates(PER):[];savePicks();render();return;}
+  if(t.dataset&&t.dataset.keep){doMerge(t.dataset.keep,t.dataset.drop);return;}
+  if(t.id==='copyCourse'){var c=courseOf(PER),p=picksFor(PER),n=0;
+    ['1','2','3','4','5','6','7'].forEach(function(q){if(q!==PER&&courseOf(q)===c&&studentsIn(q).length){
+      PICK.periods[q]=p.slice();n++;}});
+    PICK.periods[PER]=p;savePicks();toast('Same picks for '+n+' other period'+(n===1?'':'s'));return;}
+  if(t.id==='copyAvg'){var txt=sortRoster(studentsIn(PER)).filter(function(s){return s.kind!=='ta';}).map(function(s){
+      return name(s)+'\t'+(s._avg==null?'':s._avg.toFixed(1));}).join('\n');
+    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast('Copied '+txt.split('\n').length+' rows');},function(){prompt('Copy:',txt);});return;}
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.dataset&&t.dataset.sl){var p=picksFor(PER).slice(),sl=t.dataset.sl,i=p.indexOf(sl);
+    if(t.checked&&i<0)p.push(sl);if(!t.checked&&i>=0)p.splice(i,1);PICK.periods[PER]=p;savePicks();render();return;}
+  if(t.id==='blank0')render();
+});
+
+/* ---- ?demo=1: made-up students, for checking the layout ---- */
+function demoData(){
+  var st=[],best=[],sl=['reel-test/ep04-test','reel-test/ep05-test','reel/ep05','launch-plus/u1-l7','basics/wk12'];
+  var names=[['Ana','Rivera'],['Bao','Tran'],['Carlos','Mendez'],['Dina','Saleh'],['Eli','Wong'],['Farah','Nasser'],['Gus','Ortiz'],['Hana','Lee']];
+  names.forEach(function(n,i){var e=n[0].toLowerCase()+n[1].toLowerCase()+'@s.sfusd.edu';
+    st.push({email:e,first_name:n[0],last_name:n[1],period:'3',roster_order:i+1,course:'101',kind:'student'});
+    sl.forEach(function(s,j){if((i+j)%4!==3)best.push({email:e,slug:s,title:s,pct:(37*i+23*j)%101,attempts:1});});});
+  st.push({email:'hbtran@s.sfusd.edu',first_name:'bao',last_name:'tran',period:'3',course:'101',kind:'student'});
+  best.push({email:'hbtran@s.sfusd.edu',slug:'reel-test/ep05-test',title:'',pct:88,attempts:2});
+  st.push({email:'tadem@s.sfusd.edu',first_name:'Jiahao',last_name:'Ma',period:'3',roster_order:9,course:'101',kind:'ta'});
+  return [st,best,[{slug:'reel-test/ep04-test',title:'Story Check Ep 4 — test'},{slug:'reel-test/ep05-test',title:'Story Check Ep 5 — test'},{slug:'reel/ep05',title:'Story Reel Ep 5'},{slug:'launch-plus/u1-l7',title:'Launch Plus L7'},{slug:'basics/wk12',title:'Weekly Basics 12'}],[],
+    [{key:'gradebook_mycols',value:{cols:[{id:'f1',title:'Final Test 1',period:'3'}],marks:{f1:{anarivera:{g:'4/4.5'},baotran:{g:'3'},dinasaleh:{g:'2/4.5'}}}}}]];
+}
+gate();
+</script>
+</body>
+</html>

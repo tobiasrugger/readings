@@ -40,6 +40,7 @@ window.DASHBOARD_FILES = [
   'four-agreements',
   'games',
   'gradebook',
+  'grades',
   'grasshopper-ant',
   'gratitude',
   'greater-good',
