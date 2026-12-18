@@ -246,7 +246,11 @@ function candidates(per){
   var seen={};
   Object.keys(BEST).forEach(function(id){var i=id.indexOf('|'),k=id.slice(0,i),sl=id.slice(i+1);
     if(keys[k]&&!seen[sl]){seen[sl]=1;out.push(sl);}});
-  MYC.cols.forEach(function(c){if(c.period==='all'||String(c.period)===String(per))out.push('myc:'+c.id);});
+  /* only my columns that have at least one grade in THIS period (empty ones
+     would count as 0 for everyone; ELD 103 has no Final Test 3-5) */
+  var here=studentsIn(per);
+  MYC.cols.forEach(function(c){if(c.period!=='all'&&String(c.period)!==String(per))return;
+    var mk=MYC.marks[c.id]||{};if(!here.some(function(s){return mk[s.key]&&mk[s.key].g;}))return;out.push('myc:'+c.id);});
   return out;
 }
 function colTitle(sl){
