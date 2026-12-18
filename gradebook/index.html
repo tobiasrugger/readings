@@ -1106,6 +1106,7 @@ function mycCell(c,s){
 function mycGradeClass(g){
   var t=String(g).match(/^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/), p=null;
   if(t&&+t[2]>0) p=100*t[1]/t[2]; else if(/^\s*\d+(\.\d+)?\s*%?\s*$/.test(g)) p=parseFloat(g);
+  else { var q=String(g).match(/(\d+(?:\.\d+)?)\s*%/); if(q) p=parseFloat(q[1]); }   // T-614 "B 82.3%" (Synergy grades)
   return p==null?'g0':grade(Math.round(p));
 }
 function mycOpen(cid){
@@ -1225,8 +1226,10 @@ function render(){
        (hd?'<label class="hidebtn un" title="Tick, then press Save to show this column again"><input type="checkbox" data-unh="'+esc(sl)+'"'+(UNH[sl]?' checked':'')+'> \ud83d\udc41 show</label>'
           :'<button class="hidebtn" data-hide="'+esc(sl)+'" title="Hide this column (saved for you; Show hidden brings it back)">\u2715</button>')+
        '<span class="synwhen'+(w==='mixed'?' mixed':'')+'">'+esc(w)+'</span></th>'; });
-  var mycs=mycShown(per);   // T-604
-  mycs.forEach(function(){ h+='<th class="syn"></th>'; }); h+='<th class="syn"></th>';
+  var mycs=mycShown(per).filter(function(c){ var hd=isHidden('myc:'+c.id); if(hd) hidHere++; return SHOWHID||!hd; });   // T-604; T-614 own columns can be hidden too
+  mycs.forEach(function(c){ var sl='myc:'+c.id, hd=isHidden(sl);
+    h+='<th class="syn">'+(hd?'<label class="hidebtn un" title="Tick, then press Save to show this column again"><input type="checkbox" data-unh="'+esc(sl)+'"'+(UNH[sl]?' checked':'')+'> \ud83d\udc41 show</label>'
+      :'<button class="hidebtn" data-hide="'+esc(sl)+'" title="Hide this column (saved for you; Show hidden brings it back)">\u2715</button>')+'</th>'; }); h+='<th class="syn"></th>';
   h+='</tr><tr class="titles"><th class="corner">Student</th><th class="corner" style="left:auto">Per.</th><th>Avg</th>';
   disp.forEach(function(s){
     if(s===BASICS_SUM){
