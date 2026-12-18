@@ -50,6 +50,8 @@ h1{font-size:1.5rem;margin:6px 0}
 .tablewrap{overflow:auto;border:2px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 3px 0 #0002;max-height:78vh}
 table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
 th,td{border-bottom:1px solid #d6dae0;border-right:1px solid #e3e6ea;padding:6px 8px;text-align:center}
+tr.pdiv td{background:#1d4f91!important;color:#fff;font-weight:900;font-size:1rem;padding:8px 10px;position:sticky;left:0}
+.tab.all{border-color:#1d4f91;background:#e8f0fb}.tab.all.on{background:#1d4f91;color:#fff}.tab.all.on small{color:#dbe7f7}
 thead th{position:sticky;top:0;background:#1b2633;color:#fff;font-size:.8rem;font-weight:800;vertical-align:bottom;max-width:118px;line-height:1.15;z-index:2}
 thead th .ty{display:block;font-size:.62rem;font-weight:900;letter-spacing:.05em;border-radius:4px;padding:1px 4px;margin-bottom:3px}
 th.nm,td.nm{position:sticky;left:0;background:#fff;text-align:left;z-index:1;min-width:210px;border-right:2px solid var(--line)}
@@ -231,10 +233,13 @@ function load(){
   }).catch(function(e){toast('Load failed: '+e.message+' — press Reload',true);});
 }
 function busiestPeriod(){return '';}
-function studentsIn(per){return Object.keys(S).map(function(k){return S[k];}).filter(function(s){
+function isC(per){return /^c\d+$/.test(String(per));}
+function memberPers(per){var c=String(per).slice(1);return ['1','2','3','4','5','6','7'].filter(function(p){return studentsIn(p).length&&courseOf(p)===c;});}
+function studentsIn(per){if(isC(per)){var out=[];memberPers(per).forEach(function(p){out=out.concat(studentsIn(p));});return out;}
+  return Object.keys(S).map(function(k){return S[k];}).filter(function(s){
   return String(s.period==null?'':s.period)===String(per)&&!/^(test|teacher)$/.test(String(s.kind||''));});}
 function name(s){return (s.last_name||s.first_name)?((s.last_name||'')+(s.last_name&&s.first_name?', ':'')+(s.first_name||'')):s.key;}
-function courseOf(per){var n={};studentsIn(per).forEach(function(s){if(s.course)n[s.course]=(n[s.course]||0)+1;});
+function courseOf(per){if(isC(per))return String(per).slice(1);var n={};studentsIn(per).forEach(function(s){if(s.course)n[s.course]=(n[s.course]||0)+1;});
   var best='',m=0;for(var c in n)if(n[c]>m){m=n[c];best=c;}return best;}
 function sortRoster(list){return list.sort(function(a,b){var ra=a.roster_order==null?9999:+a.roster_order,rb=b.roster_order==null?9999:+b.roster_order;
   if(ra!==rb)return ra-rb;return name(a).localeCompare(name(b));});}
@@ -242,6 +247,7 @@ function sortRoster(list){return list.sort(function(a,b){var ra=a.roster_order==
 /* ---- candidate columns for a period: anything a student here has a score in,
    plus Mr. Toby's own columns (gradebook "+ My column") for this period ---- */
 function candidates(per){
+  if(isC(per)){var u=[];memberPers(per).forEach(function(p){candidates(p).forEach(function(sl){if(u.indexOf(sl)<0)u.push(sl);});});return u;}
   var keys={},out=[];studentsIn(per).forEach(function(s){keys[s.key]=1;});
   var seen={};
   Object.keys(BEST).forEach(function(id){var i=id.indexOf('|'),k=id.slice(0,i),sl=id.slice(i+1);
@@ -257,7 +263,8 @@ function colTitle(sl){
   if(/^myc:/.test(sl)){var id=sl.slice(4),c=MYC.cols.filter(function(x){return x.id===id;})[0];return c?c.title:'(deleted column)';}
   var a=ACT[sl];return (a&&a.title)||sl;}
 function defaultPicks(per){return candidates(per).filter(function(sl){var t=colType(sl).key;return t==='test'||t==='mine';});}
-function picksFor(per){var p=PICK.periods[String(per)];return Array.isArray(p)?p.filter(function(sl){return candidates(per).indexOf(sl)>=0;}):defaultPicks(per);}
+function picksFor(per){if(isC(per)){var u=[];memberPers(per).forEach(function(q){picksFor(q).forEach(function(sl){if(u.indexOf(sl)<0)u.push(sl);});});return u;}var p=PICK.periods[String(per)];return Array.isArray(p)?p.filter(function(sl){return candidates(per).indexOf(sl)>=0;}):defaultPicks(per);}
+function setPicks(per,p){if(isC(per)){memberPers(per).forEach(function(q){PICK.periods[q]=p.filter(function(sl){return candidates(q).indexOf(sl)>=0;});});}else PICK.periods[per]=p;}
 function savePicks(){
   if(DEMO){toast('Demo: not saved');return;}
   if(!PICK_OK){toast('Picks did not load — not saving. Press Reload.',true);return;}
@@ -291,6 +298,7 @@ function similar(a,b){
   return small.length>=2&&small.every(function(t){return big.indexOf(t)>=0;});
 }
 function dupPairs(per){
+  if(isC(per)){var o=[];memberPers(per).forEach(function(p){o=o.concat(dupPairs(p));});return o;}
   var here=studentsIn(per), loose=Object.keys(S).map(function(k){return S[k];}).filter(function(s){return s.period==null||s.period==='';});
   var pool=here.concat(loose),out=[];
   for(var i=0;i<here.length;i++)for(var j=0;j<pool.length;j++){
@@ -317,14 +325,17 @@ function doMerge(keepKey,dropKey){
 var EDIT=false;
 function render(){
   var pers=['1','2','3','4','5','6','7'].filter(function(p){return studentsIn(p).length;});
-  if(pers.indexOf(PER)<0&&pers.length)PER=pers[0];
+  if(pers.indexOf(PER)<0&&!(isC(PER)&&memberPers(PER).length)&&pers.length)PER=pers[0];
   var base=location.pathname;
   document.getElementById('tabs').innerHTML=pers.map(function(p){var c=courseOf(p);
-    return '<a class="tab'+(p===PER?' on':'')+'" href="'+base+'?p='+p+(DEMO?'&demo=1':'')+'" data-p="'+p+'">P'+p+'<small>'+(c?'ELD '+esc(c):'')+' · '+studentsIn(p).length+'</small></a>';}).join('');
+    return '<a class="tab'+(p===PER?' on':'')+'" href="'+base+'?p='+p+(DEMO?'&demo=1':'')+'" data-p="'+p+'">P'+p+'<small>'+(c?'ELD '+esc(c):'')+' · '+studentsIn(p).length+'</small></a>';}).join('')+
+    ['101','103'].filter(function(c){return memberPers('c'+c).length;}).map(function(c){var k='c'+c;
+    return '<a class="tab all'+(k===PER?' on':'')+'" href="'+base+'?p='+k+(DEMO?'&demo=1':'')+'" data-p="'+k+'">All ELD '+c+'<small>P'+memberPers(k).join(', P')+' · '+studentsIn(k).length+'</small></a>';}).join('');
   document.getElementById('links').innerHTML=pers.map(function(p){var u=location.origin+base+'?p='+p;
     return '<a href="'+esc(u)+'">P'+p+' ('+(courseOf(p)?'ELD '+esc(courseOf(p)):'')+')</a>';}).join(' · ');
   var course=courseOf(PER);
-  document.getElementById('ptitle').textContent='· Period '+PER+(course?' (ELD '+course+')':'');
+  document.getElementById('ptitle').textContent=isC(PER)?'· All ELD '+course+' (P'+memberPers(PER).join(', P')+')':'· Period '+PER+(course?' (ELD '+course+')':'');
+  document.getElementById('copyCourse').style.display=isC(PER)?'none':'';
   document.getElementById('cname').textContent=course?'ELD '+course:'same-course';
   var picks=picksFor(PER), saved=Array.isArray(PICK.periods[PER]);
   document.getElementById('chosen').innerHTML=(picks.length?picks.map(function(sl){var t=colType(sl);
@@ -360,12 +371,15 @@ function renderDups(){
       '<code>'+esc(mergeSQL(k,d))+'</code></div>';}).join('');
 }
 function renderGrid(picks){
-  var rows=sortRoster(studentsIn(PER)), b0=document.getElementById('blank0').checked, DUP={};
+  var rows=isC(PER)?[].concat.apply([],memberPers(PER).map(function(p){return sortRoster(studentsIn(p));})):sortRoster(studentsIn(PER)), b0=document.getElementById('blank0').checked, DUP={};
   dupPairs(PER).forEach(function(pr){DUP[pr[0].key]=DUP[pr[1].key]=1;});
   var h='<thead><tr><th class="nm">Student<br><span style="font-weight:600;font-size:.7rem">roster order</span></th>'+
     picks.map(function(sl){var t=colType(sl);return '<th title="'+esc(sl)+'"><span class="ty" style="background:'+t.bg+'">'+esc(t.label)+'</span>'+esc(colTitle(sl))+'</th>';}).join('')+
     '<th class="avg">Average<br>0–4.5</th><th>Not<br>done</th></tr></thead><tbody>';
+  var lastP=null;
   rows.forEach(function(s){
+    if(isC(PER)&&String(s.period)!==lastP){lastP=String(s.period);
+      h+='<tr class="pdiv"><td class="nm" colspan="'+(picks.length+3)+'">Period '+esc(lastP)+' · '+studentsIn(lastP).length+' students</td></tr>';}
     var ta=s.kind==='ta',sum=0,n=0,miss=0;
     var cells=picks.map(function(sl){var v=cellVal(s,sl);
       if(v==null){if(!ta){miss++;if(b0)n++;}return '<td class="num"><span class="miss"></span></td>';}
@@ -384,7 +398,7 @@ document.addEventListener('click',function(e){
   if(t.id==='edit'){EDIT=!EDIT;render();return;}
   if(t.id==='reload'){load();return;}
   if(t.id==='print'){window.print();return;}
-  if(t.dataset&&t.dataset.all!=null){PICK.periods[PER]=t.dataset.all==='1'?candidates(PER):[];savePicks();render();return;}
+  if(t.dataset&&t.dataset.all!=null){setPicks(PER,t.dataset.all==='1'?candidates(PER):[]);savePicks();render();return;}
   if(t.dataset&&t.dataset.keep){doMerge(t.dataset.keep,t.dataset.drop);return;}
   if(t.id==='copyCourse'){var c=courseOf(PER),p=picksFor(PER),n=0;
     ['1','2','3','4','5','6','7'].forEach(function(q){if(q!==PER&&courseOf(q)===c&&studentsIn(q).length){
@@ -397,7 +411,7 @@ document.addEventListener('click',function(e){
 document.addEventListener('change',function(e){
   var t=e.target;
   if(t.dataset&&t.dataset.sl){var p=picksFor(PER).slice(),sl=t.dataset.sl,i=p.indexOf(sl);
-    if(t.checked&&i<0)p.push(sl);if(!t.checked&&i>=0)p.splice(i,1);PICK.periods[PER]=p;savePicks();render();return;}
+    if(t.checked&&i<0)p.push(sl);if(!t.checked&&i>=0)p.splice(i,1);setPicks(PER,p);savePicks();render();return;}
   if(t.id==='blank0')render();
 });
 
@@ -406,7 +420,7 @@ function demoData(){
   var st=[],best=[],sl=['reel-test/ep04-test','reel-test/ep05-test','reel/ep05','launch-plus/u1-l7','basics/wk12'];
   var names=[['Ana','Rivera'],['Bao','Tran'],['Carlos','Mendez'],['Dina','Saleh'],['Eli','Wong'],['Farah','Nasser'],['Gus','Ortiz'],['Hana','Lee']];
   names.forEach(function(n,i){var e=n[0].toLowerCase()+n[1].toLowerCase()+'@s.sfusd.edu';
-    st.push({email:e,first_name:n[0],last_name:n[1],period:'3',roster_order:i+1,course:'101',kind:'student'});
+    st.push({email:e,first_name:n[0],last_name:n[1],period:i<5?'3':'4',roster_order:i<5?i+1:i-4,course:'101',kind:'student'});
     sl.forEach(function(s,j){if((i+j)%4!==3)best.push({email:e,slug:s,title:s,pct:(37*i+23*j)%101,attempts:1});});});
   st.push({email:'hbtran@s.sfusd.edu',first_name:'bao',last_name:'tran',period:'3',course:'101',kind:'student'});
   best.push({email:'hbtran@s.sfusd.edu',slug:'reel-test/ep05-test',title:'',pct:88,attempts:2});
